@@ -38,6 +38,14 @@
   details summary{cursor:pointer;color:var(--mu);font-size:12px}
   .small td,.small th{padding:5px 8px;font-size:12px}
   input.n{width:64px}
+  .nav{display:flex;gap:6px} .navb.on{background:var(--ac);color:#000;border-color:var(--ac);font-weight:600}
+  .kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+  .kc{background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:14px 16px} .kc span{color:var(--mu);font-size:12px} .kc b{display:block;font-size:26px;margin:4px 0 2px} .kc small{color:var(--mu)}
+  .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+  .hb{display:grid;grid-template-columns:150px 1fr 80px;gap:8px;align-items:center;margin:5px 0;font-size:12px}
+  .hb .lb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .hb .tr{background:var(--s2);border-radius:4px;height:12px;overflow:hidden} .hb .tr i{display:block;height:100%;border-radius:0 4px 4px 0;background:#338ced} .hb .v{text-align:right;color:var(--mu)}
+  .leg{display:flex;gap:14px;font-size:12px;color:var(--mu);margin-bottom:6px} .leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  #tip{position:fixed;pointer-events:none;background:#000;border:1px solid var(--bd);border-radius:8px;padding:8px 10px;font-size:12px;display:none;z-index:9;line-height:1.5}
   #toast{position:fixed;bottom:18px;right:18px;background:var(--s2);border:1px solid var(--ac);padding:10px 16px;border-radius:8px;display:none}
 </style>
 </head>
@@ -45,13 +53,14 @@
 <header>
   <h1>WOODS · ÓRDENES Y DESPIECE</h1>
   <a href="woods.html">← Torres 1000</a>
+  <span class="nav"><button class="navb on" data-v="ordenes" onclick="setVista('ordenes')">📋 Órdenes</button><button class="navb" data-v="dash" onclick="setVista('dash')">📊 Dashboard</button></span>
   <span class="sp"></span>
   <span class="muted" id="who"></span>
   <button onclick="cambiarPersona()">👤 Quién captura</button>
   <label class="btn">📥 Cargar órdenes del MRP<input type="file" accept=".xlsx,.xls" hidden onchange="cargarMRP(event)"></label>
 </header>
 <main id="app"></main>
-<div id="toast"></div>
+<div id="toast"></div><div id="tip"></div>
 
 <script>
 const U='https://xzwlbrirzfogbqhywtvj.supabase.co/rest/v1/', K='sb_publishable_tCmUG5g7RZbqPPFD3G4U7w_jLrsu01G';
@@ -59,6 +68,12 @@ const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
 const ETAPAS=[['corte','Corte'],['armado','Armado'],['ensamble','Ensamble'],['empaque','Empaque'],['embarque','Embarque'],['sitio','En sitio']];
 const AREAS=[['cocina','🍳','Cocina'],['closet','👔','Closet'],['bano','🚿','Baño / Vanity'],['puerta','🚪','Puertas']];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let grupo='abiertas';
+const pendOrden=o=>(o.lineas||[]).reduce((s,l)=>s+Math.max((l.qty||0)-(l.lib||0),0),0);
+function grupoOrden(o){
+  if(!(o.qty_total>0))return 'sincant';
+  return pendOrden(o)>0?'abiertas':'completas';
+}
 let ordenes=[],avanceAll={},modelosAll={},filtro='todas',busca='',sel=null,borrador=null,areaSel=null;
 
 async function api(m,path,body,extra){
@@ -73,12 +88,12 @@ function pintaWho(){document.getElementById('who').textContent=persona()?'👤 '
 
 async function cargarTodo(){
   try{
-    ordenes=await api('GET','woods_ordenes?select=orden,cliente,po_cliente,fecha_compromiso,qty_total,despiece_archivo&order=fecha_compromiso.asc&limit=5000');
+    ordenes=await api('GET','woods_ordenes?select=orden,cliente,po_cliente,fecha_compromiso,qty_total,despiece_archivo,lineas&order=fecha_compromiso.asc&limit=5000');
     const mo=await api('GET','woods_orden_modelos?select=orden,area,modelo,cantidad&limit=20000');
     const av=await api('GET','woods_orden_avance?select=orden,area,modelo,etapa,hechas&limit=50000');
     modelosAll={};mo.forEach(m=>(modelosAll[m.orden]=modelosAll[m.orden]||[]).push(m));
     avanceAll={};av.forEach(a=>{avanceAll[a.orden+'|'+a.area+'|'+a.modelo+'|'+a.etapa]=a.hechas;});
-    pintaLista();
+    if(vista==='dash')pintaDash();else pintaLista();
   }catch(e){
     document.getElementById('app').innerHTML='<div class="msg er">No se pudieron leer las tablas. ¿Ya corriste <b>woods_ordenes_setup.sql</b> en Supabase (SQL Editor)? <br><small>'+esc(e.message)+'</small></div>';
   }
@@ -95,13 +110,17 @@ function estadoOrden(o){
   return (o.qty_total!=null&&q!==o.qty_total)?'df':'ok';
 }
 function pintaLista(){
-  sel=null;borrador=null;
-  const cnt={todas:ordenes.length,no:0,df:0,ok:0};ordenes.forEach(o=>cnt[estadoOrden(o)]++);
+  sel=null;borrador=null;vista='ordenes';document.querySelectorAll('.navb').forEach(b=>b.classList.toggle('on',b.dataset.v==='ordenes'));
+  const gc={abiertas:0,completas:0,sincant:0};ordenes.forEach(o=>gc[grupoOrden(o)]++);
+  const enGrupo=ordenes.filter(o=>grupoOrden(o)===grupo);
+  const cnt={todas:enGrupo.length,no:0,df:0,ok:0};enGrupo.forEach(o=>cnt[estadoOrden(o)]++);
   const q=busca.toLowerCase();
-  const lista=ordenes.filter(o=>(filtro==='todas'||estadoOrden(o)===filtro)&&(!q||(o.orden+' '+(o.cliente||'')+' '+(o.po_cliente||'')).toLowerCase().includes(q)));
+  const lista=enGrupo.filter(o=>(filtro==='todas'||estadoOrden(o)===filtro)&&(!q||(o.orden+' '+(o.cliente||'')+' '+(o.po_cliente||'')).toLowerCase().includes(q)));
+  const gchip=(k,t)=>`<button class="navb ${grupo===k?'on':''}" onclick="grupo='${k}';filtro='todas';pintaLista()">${t} (${gc[k]})</button>`;
   const chip=(k,t)=>`<button class="${filtro===k?'on':''}" onclick="filtro='${k}';pintaLista()">${t} (${cnt[k]})</button>`;
   document.getElementById('app').innerHTML=`
    <div class="bar"><input type="search" id="q" placeholder="Buscar Q, cliente o PO…" value="${esc(busca)}" oninput="busca=this.value;pintaLista();document.getElementById('q').focus()" style="min-width:260px">
+   <span class="nav">${gchip('abiertas','Abiertas')}${gchip('completas','Completas (todo liberado)')}${gchip('sincant','Sin cantidad en MRP')}</span>
    <span class="chips">${chip('todas','Todas')} ${chip('no','Sin despiece')} ${chip('df','Con diferencia')} ${chip('ok','Despiece completo')}</span></div>
    ${ordenes.length?'':'<div class="msg wa">Aún no hay órdenes. Usa <b>Cargar órdenes del MRP</b> (arriba) con el Excel del MRP.</div>'}
    <div class="card" style="padding:0"><table><thead><tr><th>Orden</th><th>Cliente</th><th>PO</th><th>Compromiso</th><th class="r">Muebles MRP</th><th>Áreas con despiece</th><th>Despiece</th><th>Avance</th><th></th></tr></thead><tbody>
@@ -110,6 +129,95 @@ function pintaLista(){
      <td>${AREAS.map(([a,ic,nom])=>(modelosAll[o.orden]||[]).some(m=>m.area===a)?'<span title="'+nom+'">'+ic+'</span>':'<span style="opacity:.2" title="'+nom+'">'+ic+'</span>').join(' ')}</td><td><span class="pill p-${e}">${e==='no'?'Sin despiece':e==='df'?'Diferencia':'Completo'}</span></td>
      <td>${e==='no'?'<span class="muted">—</span>':`<span class="prog"><i style="width:${p}%"></i></span> ${p}%`}</td><td><button class="pri" style="padding:4px 10px">📤 Despiece</button></td></tr>`}).join('')}
    </tbody></table></div>${lista.length>400?'<p class="muted">Mostrando 400 de '+lista.length+'. Afina la búsqueda.</p>':''}`;
+}
+
+
+/* ───────── Dashboard ───────── */
+let vista='ordenes',dashData=null,dashMetrica='qty';
+function setVista(v){
+  vista=v;document.querySelectorAll('.navb').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='dash'){dashData=null;pintaDash();}else pintaLista();
+}
+const fmtN=n=>Math.round(n).toLocaleString('es-MX');
+const fmtM=n=>n>=1e6?'$'+(n/1e6).toFixed(1)+' M':n>=1e3?'$'+Math.round(n/1e3)+' mil':'$'+Math.round(n);
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const mesTxt=k=>k==='sin'?'Sin fecha':MES[+k.slice(5,7)-1]+' '+k.slice(2,4);
+function tip(ev,html){const t=document.getElementById('tip');if(html===null){t.style.display='none';return;}t.innerHTML=html;t.style.display='block';t.style.left=Math.min(ev.clientX+14,innerWidth-230)+'px';t.style.top=(ev.clientY+14)+'px';}
+function hbars(items,fmt,color){
+  const mx=Math.max(1,...items.map(i=>i.v));
+  return items.map(i=>`<div class="hb" onmousemove="tip(event,'<b>${esc(i.k).replace(/'/g,'&#39;')}</b><br>${fmt(i.v)}')" onmouseleave="tip(event,null)"><div class="lb" title="${esc(i.k)}">${esc(i.k)}</div><div class="tr"><i style="width:${i.v/mx*100}%;${color?'background:'+color:''}"></i></div><div class="v">${fmt(i.v)}</div></div>`).join('')||'<span class="muted">Sin datos</span>';
+}
+async function pintaDash(){
+  const app=document.getElementById('app');
+  if(!dashData){
+    app.innerHTML='<p class="muted">Cargando dashboard…</p>';
+    try{dashData=await api('GET','woods_ordenes?select=orden,cliente,fecha_compromiso,qty_total,lineas&limit=5000');}
+    catch(e){app.innerHTML='<div class="msg er">No se pudo leer: '+esc(e.message)+'</div>';return;}
+  }
+  const hoy=new Date().toISOString().slice(0,10);
+  dashData=dashData.filter(o=>grupoOrden(o)==='abiertas');
+  const L=[];dashData.forEach(o=>(o.lineas||[]).forEach(l=>L.push(Object.assign({orden:o.orden,cliente:o.cliente||'—'},l))));
+  if(!L.length){app.innerHTML='<div class="msg wa">Aún no hay órdenes. Usa <b>Cargar órdenes del MRP</b>.</div>';return;}
+  const nuevo=L.some(l=>'tipo' in l);
+  const lib=l=>Math.min(l.lib||0,l.qty||0),pen=l=>Math.max((l.qty||0)-(l.lib||0),0);
+  const tot=L.reduce((s,l)=>s+(l.qty||0),0),libT=L.reduce((s,l)=>s+lib(l),0),penT=tot-libT;
+  const venc=L.filter(l=>l.fecha&&l.fecha<hoy&&pen(l)>0),vencQ=venc.reduce((s,l)=>s+pen(l),0),vencOrd=new Set(venc.map(l=>l.orden)).size;
+  const sinF=L.filter(l=>!l.fecha&&pen(l)>0).reduce((s,l)=>s+pen(l),0);
+  const conPrecio=L.filter(l=>l.precio>0),valor=conPrecio.reduce((s,l)=>s+l.precio,0),usd=L.reduce((s,l)=>s+(l.usd||0),0);
+  const ords=new Set(L.map(l=>l.orden)).size;
+  const conDesp=dashData.filter(o=>(modelosAll[o.orden]||[]).length).length;
+
+  // por mes de compromiso (liberado vs pendiente)
+  const mm={};L.forEach(l=>{const k=l.fecha?l.fecha.slice(0,7):'sin';(mm[k]=mm[k]||{lib:0,pen:0});mm[k].lib+=lib(l);mm[k].pen+=pen(l);});
+  const keys=Object.keys(mm).filter(k=>k!=='sin').sort();
+  const W=900,Hh=250,pl=44,pb=34,pt=10,pr=10,bw=(W-pl-pr)/keys.length,mx=Math.max(1,...keys.map(k=>mm[k].lib+mm[k].pen));
+  const y=v=>pt+(Hh-pt-pb)*(1-v/mx);
+  const ticks=[0,.25,.5,.75,1].map(f=>Math.round(mx*f));
+  const hoyK=hoy.slice(0,7);
+  const bars=keys.map((k,i)=>{
+    const x=pl+i*bw+bw*.18,w=bw*.64,a=mm[k].lib,b=mm[k].pen,yb=y(a),yt=y(a+b);
+    const tp=`<b>${mesTxt(k)}</b><br>Liberado: ${fmtN(a)}<br>Pendiente: ${fmtN(b)}`.replace(/'/g,'&#39;');
+    return `<g onmousemove="tip(event,'${tp}')" onmouseleave="tip(event,null)"><rect x="${x}" y="${y(0)-(y(0)-yb)}" width="${w}" height="${Math.max(y(0)-yb,0)}" fill="#00a888" rx="2"/><rect x="${x}" y="${yt}" width="${w}" height="${Math.max(yb-yt-(a&&b?2:0),0)}" fill="#338ced" rx="3"/><rect x="${pl+i*bw}" y="${pt}" width="${bw}" height="${Hh-pt-pb}" fill="transparent"/>
+      ${(i%2===0||keys.length<14)?`<text x="${pl+i*bw+bw/2}" y="${Hh-14}" text-anchor="middle" font-size="10" fill="#9a9a9a">${mesTxt(k)}</text>`:''}</g>`;}).join('');
+  const hi=keys.indexOf(hoyK),hoyLine=hi>=0?`<line x1="${pl+hi*bw+bw/2}" x2="${pl+hi*bw+bw/2}" y1="${pt}" y2="${Hh-pb}" stroke="#f5c518" stroke-dasharray="4 4"/><text x="${pl+hi*bw+bw/2+4}" y="${pt+10}" font-size="10" fill="#f5c518">hoy</text>`:'';
+  const svg=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto">${ticks.map(t=>`<line x1="${pl}" x2="${W-pr}" y1="${y(t)}" y2="${y(t)}" stroke="#2c2c2c"/><text x="${pl-6}" y="${y(t)+3}" text-anchor="end" font-size="10" fill="#9a9a9a">${fmtN(t)}</text>`).join('')}${bars}${hoyLine}</svg>`;
+
+  // tipo de cliente
+  const tc={};L.forEach(l=>{const k=l.tipo||'Sin tipo';tc[k]=(tc[k]||0)+(l.qty||0);});
+  const tipos=Object.entries(tc).map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v);
+  // clientes y modelos
+  const cm={};L.forEach(l=>{cm[l.cliente]=(cm[l.cliente]||0)+(dashMetrica==='qty'?(l.qty||0):(l.precio||0));});
+  const clientes=Object.entries(cm).map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v).slice(0,10);
+  const mo={};L.forEach(l=>{const k=(l.modelo||'—').trim()||'—';mo[k]=(mo[k]||0)+(l.qty||0);});
+  const modelos=Object.entries(mo).map(([k,v])=>({k,v})).sort((a,b)=>b.v-a.v).slice(0,10);
+  // atrasadas
+  const por={};venc.forEach(l=>{const o=por[l.orden]=por[l.orden]||{orden:l.orden,cliente:l.cliente,fecha:l.fecha,pen:0,qty:0,lib:0};if(l.fecha<o.fecha)o.fecha=l.fecha;o.pen+=pen(l);o.qty+=l.qty||0;o.lib+=lib(l);});
+  const dias=f=>Math.round((new Date(hoy)-new Date(f))/864e5);
+  const atr=Object.values(por).sort((a,b)=>dias(b.fecha)-dias(a.fecha)).slice(0,15);
+
+  app.innerHTML=`
+   ${nuevo?'':'<div class="msg wa">Estas órdenes se cargaron con la versión anterior: faltan liberadas, valor y tipo de cliente. Vuelve a usar <b>Cargar órdenes del MRP</b> (no se pierde nada) y regresa aquí.</div>'}
+   <div class="kgrid">
+     <div class="kc"><span>Órdenes abiertas</span><b>${fmtN(ords)}</b><small>${fmtN(L.length)} renglones</small></div>
+     <div class="kc"><span>Muebles / piezas abiertas</span><b>${fmtN(tot)}</b><small>${fmtN(penT)} pendientes</small></div>
+     <div class="kc"><span>Liberado</span><b>${tot?Math.round(libT/tot*100):0}%</b><small>${fmtN(libT)} de ${fmtN(tot)}</small></div>
+     <div class="kc"><span>Vencido sin liberar</span><b style="color:var(--bad)">${fmtN(vencQ)}</b><small>${vencOrd} órdenes con compromiso pasado</small></div>
+     <div class="kc"><span>Valor en MRP</span><b>${fmtM(valor)}</b><small>${fmtN(conPrecio.length)} renglones con precio · USD ${fmtM(usd).replace('$','')}</small></div>
+     <div class="kc"><span>Despiece cargado</span><b>${conDesp}<span style="font-size:14px;color:var(--mu)"> / ${dashData.length}</span></b><small>órdenes con despiece</small></div>
+   </div>
+   <div class="card"><h3>Carga por mes de compromiso <span class="muted" style="font-weight:400">· muebles</span></h3>
+     <div class="leg"><span><i style="background:#00a888"></i>Liberado</span><span><i style="background:#338ced"></i>Pendiente</span><span><i style="background:#f5c518"></i>Hoy</span>${sinF?`<span>Sin fecha de compromiso: ${fmtN(sinF)} pendientes</span>`:''}</div>${svg}</div>
+   <div class="dgrid">
+     <div class="card"><h3>Por tipo de cliente <span class="muted" style="font-weight:400">· muebles</span></h3>${hbars(tipos,fmtN)}</div>
+     <div class="card"><h3>Top 10 modelos <span class="muted" style="font-weight:400">· muebles</span></h3>${hbars(modelos,fmtN)}</div>
+     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Top 10 clientes</h3>
+       <span class="nav"><button class="navb ${dashMetrica==='qty'?'on':''}" onclick="dashMetrica='qty';pintaDash()">Muebles</button><button class="navb ${dashMetrica==='val'?'on':''}" onclick="dashMetrica='val';pintaDash()">Valor MXN</button></span></div>
+       ${hbars(clientes,dashMetrica==='qty'?fmtN:fmtM)}${dashMetrica==='val'?'<div class="muted" style="font-size:11px;margin-top:6px">Solo suma renglones con precio capturado en el MRP.</div>':''}</div>
+     <div class="card" style="grid-column:1/-1"><h3>Órdenes más atrasadas <span class="muted" style="font-weight:400">· compromiso pasado con piezas sin liberar</span></h3>
+       <table class="small"><thead><tr><th>Orden</th><th>Cliente</th><th>Compromiso</th><th class="r">Días de atraso</th><th class="r">Muebles</th><th class="r">Liberados</th><th class="r">Pendientes</th></tr></thead><tbody>
+       ${atr.map(o=>`<tr class="row" onclick="abrir('${esc(o.orden).replace(/'/g,"\\'")}')"><td><b>${esc(o.orden)}</b></td><td>${esc(o.cliente)}</td><td>${esc(o.fecha)}</td><td class="r" style="color:var(--bad)">${dias(o.fecha)}</td><td class="r">${fmtN(o.qty)}</td><td class="r">${fmtN(o.lib)}</td><td class="r"><b>${fmtN(o.pen)}</b></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Sin órdenes vencidas</td></tr>'}
+       </tbody></table></div>
+   </div>`;
 }
 
 /* ───────── Detalle de una orden ───────── */
@@ -279,7 +387,8 @@ function cargarMRP(ev){
         if(fc instanceof Date&&!isNaN(fc)){const d=new Date(fc.getTime()+12*3600e3).toISOString().slice(0,10);if(!o.fecha_compromiso||d<o.fecha_compromiso)o.fecha_compromiso=d;}
         const qty=num(r[ix['QTY']])||0;o.qty_total+=qty;
         const w=r[ix['W']],l=r[ix['L']];
-        o.lineas.push({modelo:r[ix['MODELO']]!=null?String(r[ix['MODELO']]).trim():'',medida:(w!=null&&l!=null)?w+' x '+l:'',qty,color:r[ix['COLOR']]!=null?String(r[ix['COLOR']]).trim():'',acabado:r[ix['ACABADO']]!=null?String(r[ix['ACABADO']]).trim():'',articulo:r[ix['ARTICULO']]!=null?String(r[ix['ARTICULO']]).trim():''});
+        const fl=r[ix['FECHA DE COMPROMISO']],lib=num(r[ix['PZS LIBERADAS']]),pm=num(r[ix['PRECIO MN']]),us=num(r[ix['TOTAL USD']]),tc=String(r[ix['TIPO DE CLIENTE']]||'').trim();
+        o.lineas.push({fecha:(fl instanceof Date&&!isNaN(fl))?new Date(fl.getTime()+12*3600e3).toISOString().slice(0,10):null,lib:lib||0,tipo:(!tc||tc==='-')?'Sin tipo':tc,precio:pm||0,usd:us||0,modelo:r[ix['MODELO']]!=null?String(r[ix['MODELO']]).trim():'',medida:(w!=null&&l!=null)?w+' x '+l:'',qty,color:r[ix['COLOR']]!=null?String(r[ix['COLOR']]).trim():'',acabado:r[ix['ACABADO']]!=null?String(r[ix['ACABADO']]).trim():'',articulo:r[ix['ARTICULO']]!=null?String(r[ix['ARTICULO']]).trim():''});
       });
       const lista=Object.values(g);if(!lista.length){toast('No se encontraron órdenes.');return;}
       toast('Cargando '+lista.length+' órdenes…');
