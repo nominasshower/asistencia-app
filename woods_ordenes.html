@@ -56,9 +56,10 @@
 <script>
 const U='https://xzwlbrirzfogbqhywtvj.supabase.co/rest/v1/', K='sb_publishable_tCmUG5g7RZbqPPFD3G4U7w_jLrsu01G';
 const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
-const ETAPAS=[['corte','Corte'],['armado','Armado'],['fondo','Fondo'],['laca','Laca'],['ensamble','Ensamble final']];
+const ETAPAS=[['corte','Corte'],['armado','Armado'],['ensamble','Ensamble'],['empaque','Empaque'],['embarque','Embarque'],['sitio','En sitio']];
+const AREAS=[['cocina','🍳','Cocina'],['closet','👔','Closet'],['bano','🚿','Baño / Vanity'],['puerta','🚪','Puertas']];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let ordenes=[],avanceAll={},modelosAll={},filtro='todas',busca='',sel=null,borrador=null;
+let ordenes=[],avanceAll={},modelosAll={},filtro='todas',busca='',sel=null,borrador=null,areaSel=null;
 
 async function api(m,path,body,extra){
   const r=await fetch(U+path,{method:m,headers:Object.assign({},H,extra||{}),body:body?JSON.stringify(body):undefined});
@@ -73,10 +74,10 @@ function pintaWho(){document.getElementById('who').textContent=persona()?'👤 '
 async function cargarTodo(){
   try{
     ordenes=await api('GET','woods_ordenes?select=orden,cliente,po_cliente,fecha_compromiso,qty_total,despiece_archivo&order=fecha_compromiso.asc&limit=5000');
-    const mo=await api('GET','woods_orden_modelos?select=orden,modelo,cantidad&limit=20000');
-    const av=await api('GET','woods_orden_avance?select=orden,modelo,etapa,hechas&limit=50000');
+    const mo=await api('GET','woods_orden_modelos?select=orden,area,modelo,cantidad&limit=20000');
+    const av=await api('GET','woods_orden_avance?select=orden,area,modelo,etapa,hechas&limit=50000');
     modelosAll={};mo.forEach(m=>(modelosAll[m.orden]=modelosAll[m.orden]||[]).push(m));
-    avanceAll={};av.forEach(a=>{avanceAll[a.orden+'|'+a.modelo+'|'+a.etapa]=a.hechas;});
+    avanceAll={};av.forEach(a=>{avanceAll[a.orden+'|'+a.area+'|'+a.modelo+'|'+a.etapa]=a.hechas;});
     pintaLista();
   }catch(e){
     document.getElementById('app').innerHTML='<div class="msg er">No se pudieron leer las tablas. ¿Ya corriste <b>woods_ordenes_setup.sql</b> en Supabase (SQL Editor)? <br><small>'+esc(e.message)+'</small></div>';
@@ -84,7 +85,7 @@ async function cargarTodo(){
 }
 function pctOrden(o){
   const ms=modelosAll[o]||[];let tot=0,hec=0;
-  ms.forEach(m=>{tot+=m.cantidad*ETAPAS.length;ETAPAS.forEach(([k])=>{hec+=Math.min(avanceAll[o+'|'+m.modelo+'|'+k]||0,m.cantidad);});});
+  ms.forEach(m=>{tot+=m.cantidad*ETAPAS.length;ETAPAS.forEach(([k])=>{hec+=Math.min(avanceAll[o+'|'+m.area+'|'+m.modelo+'|'+k]||0,m.cantidad);});});
   return tot?Math.round(hec/tot*100):0;
 }
 function estadoOrden(o){
@@ -103,11 +104,11 @@ function pintaLista(){
    <div class="bar"><input type="search" id="q" placeholder="Buscar Q, cliente o PO…" value="${esc(busca)}" oninput="busca=this.value;pintaLista();document.getElementById('q').focus()" style="min-width:260px">
    <span class="chips">${chip('todas','Todas')} ${chip('no','Sin despiece')} ${chip('df','Con diferencia')} ${chip('ok','Despiece completo')}</span></div>
    ${ordenes.length?'':'<div class="msg wa">Aún no hay órdenes. Usa <b>Cargar órdenes del MRP</b> (arriba) con el Excel del MRP.</div>'}
-   <div class="card" style="padding:0"><table><thead><tr><th>Orden</th><th>Cliente</th><th>PO</th><th>Compromiso</th><th class="r">Muebles MRP</th><th>Despiece</th><th>Avance</th></tr></thead><tbody>
+   <div class="card" style="padding:0"><table><thead><tr><th>Orden</th><th>Cliente</th><th>PO</th><th>Compromiso</th><th class="r">Muebles MRP</th><th>Áreas con despiece</th><th>Despiece</th><th>Avance</th><th></th></tr></thead><tbody>
    ${lista.slice(0,400).map(o=>{const e=estadoOrden(o),p=pctOrden(o.orden);return `<tr class="row" onclick="abrir('${esc(o.orden).replace(/'/g,"\\'")}')">
      <td><b>${esc(o.orden)}</b></td><td>${esc(o.cliente)}</td><td class="muted">${esc(o.po_cliente)}</td><td>${esc(o.fecha_compromiso||'')}</td><td class="r">${o.qty_total??''}</td>
-     <td><span class="pill p-${e}">${e==='no'?'Sin despiece':e==='df'?'Diferencia':'Completo'}</span></td>
-     <td>${e==='no'?'<span class="muted">—</span>':`<span class="prog"><i style="width:${p}%"></i></span> ${p}%`}</td></tr>`}).join('')}
+     <td>${AREAS.map(([a,ic,nom])=>(modelosAll[o.orden]||[]).some(m=>m.area===a)?'<span title="'+nom+'">'+ic+'</span>':'<span style="opacity:.2" title="'+nom+'">'+ic+'</span>').join(' ')}</td><td><span class="pill p-${e}">${e==='no'?'Sin despiece':e==='df'?'Diferencia':'Completo'}</span></td>
+     <td>${e==='no'?'<span class="muted">—</span>':`<span class="prog"><i style="width:${p}%"></i></span> ${p}%`}</td><td><button class="pri" style="padding:4px 10px">📤 Despiece</button></td></tr>`}).join('')}
    </tbody></table></div>${lista.length>400?'<p class="muted">Mostrando 400 de '+lista.length+'. Afina la búsqueda.</p>':''}`;
 }
 
@@ -119,34 +120,41 @@ async function abrir(orden){
     sel={o,ms};borrador=null;pintaDetalle();
   }catch(e){toast('Error: '+e.message);}
 }
+const msArea=a=>sel.ms.filter(m=>m.area===a);
+const avKey=(m,k)=>sel.o.orden+'|'+m.area+'|'+m.modelo+'|'+k;
+function pctMs(ms){let t=0,x=0;ms.forEach(m=>{t+=m.cantidad*ETAPAS.length;ETAPAS.forEach(([k])=>{x+=Math.min(avanceAll[avKey(m,k)]||0,m.cantidad);});});return t?Math.round(x/t*100):0;}
 function pintaDetalle(){
   const {o,ms}=sel,lineas=o.lineas||[];
   const qm=ms.reduce((s,m)=>s+m.cantidad,0);
   const dif=(o.qty_total!=null&&ms.length)?qm-o.qty_total:null;
   const piezasTot=ms.reduce((s,m)=>s+m.piezas.reduce((a,p)=>a+p.cant,0)*m.cantidad,0);
   document.getElementById('app').innerHTML=`
-   <div class="bar"><button onclick="pintaLista()">← Órdenes</button><h2 style="margin:0">${esc(o.orden)} <span class="muted" style="font-size:14px">${esc(o.cliente)}</span></h2><span class="sp"></span>
-     <label class="btn pri">📤 ${ms.length?'Reemplazar despiece':'Subir despiece (Excel)'}<input type="file" accept=".xlsx,.xls" hidden onchange="leerDespiece(event)"></label></div>
+   <div class="bar"><button onclick="pintaLista()">← Órdenes</button><h2 style="margin:0">${esc(o.orden)} <span class="muted" style="font-size:14px">${esc(o.cliente)}</span></h2></div>
    <div class="grid" style="margin-bottom:16px">
      <div class="kpi"><span class="muted">Muebles en MRP</span><b>${o.qty_total??'—'}</b></div>
      <div class="kpi"><span class="muted">Muebles en despiece</span><b>${ms.length?qm:'—'}</b></div>
      <div class="kpi"><span class="muted">Piezas a producir</span><b>${ms.length?piezasTot:'—'}</b></div>
-     <div class="kpi"><span class="muted">Avance</span><b>${ms.length?pctOrden(o.orden)+'%':'—'}</b></div></div>
-   ${dif===null?'':dif===0?'<div class="msg ok">El despiece cuadra con el MRP: '+qm+' muebles.</div>':`<div class="msg wa">El despiece trae <b>${qm}</b> muebles y el MRP <b>${o.qty_total}</b> (${dif>0?'+':''}${dif}). Revisa las cantidades abajo.</div>`}
+     <div class="kpi"><span class="muted">Avance</span><b id="kpi-av">${ms.length?pctOrden(o.orden)+'%':'—'}</b></div></div>
+   ${dif===null?'':dif===0?'<div class="msg ok">El despiece cuadra con el MRP: '+qm+' muebles.</div>':`<div class="msg wa">Entre todas las áreas el despiece suma <b>${qm}</b> muebles y el MRP <b>${o.qty_total}</b> (${dif>0?'+':''}${dif}). Revisa las cantidades.</div>`}
    <div id="borrador"></div>
+   <h3 style="margin:18px 0 10px">Despiece por área</h3>
+   ${AREAS.map(([a,ic,nom])=>cardArea(a,ic,nom)).join('')}
    <div class="card"><h3>Renglones de la orden en el MRP (${lineas.length})</h3>
      <table class="small"><thead><tr><th>Modelo</th><th>Medida</th><th class="r">Cant.</th><th>Color</th><th>Acabado</th><th>Artículo</th></tr></thead><tbody>
      ${lineas.map(l=>`<tr><td>${esc(l.modelo)}</td><td>${esc(l.medida)}</td><td class="r">${l.qty??''}</td><td>${esc(l.color)}</td><td>${esc(l.acabado)}</td><td class="muted">${esc(l.articulo)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Sin renglones</td></tr>'}
-     </tbody></table></div>
-   ${ms.length?pintaAvance():'<div class="msg wa">Esta orden todavía no tiene despiece. Sube el Excel con el botón de arriba.</div>'}`;
+     </tbody></table></div>`;
 }
-function pintaAvance(){
-  const {o,ms}=sel;
-  return `<div class="card"><h3>Avance por modelo <span class="muted" style="font-weight:400">· captura cuántos muebles ya pasaron cada etapa</span></h3>
+function cardArea(a,ic,nom){
+  const ms=msArea(a);
+  const btn=(txt,pri)=>`<label class="btn ${pri?'pri':''}">📤 ${txt}<input type="file" accept=".xlsx,.xls" hidden onchange="leerDespiece(event,'${a}')"></label>`;
+  if(!ms.length)return `<div class="card" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap"><div style="font-size:26px">${ic}</div><div style="flex:1"><b>${nom}</b><div class="muted">Sin despiece</div></div>${btn('Subir despiece de '+nom,true)}</div>`;
+  const q=ms.reduce((s,m)=>s+m.cantidad,0),pz=ms.reduce((s,m)=>s+m.piezas.reduce((x,p)=>x+p.cant,0)*m.cantidad,0),p=pctMs(ms);
+  return `<div class="card"><div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px"><div style="font-size:26px">${ic}</div>
+    <div style="flex:1"><b>${nom}</b><div class="muted">${q} muebles · ${pz} piezas · <span class="prog"><i style="width:${p}%"></i></span> ${p}%</div></div>${btn('Reemplazar despiece',false)}</div>
    <table><thead><tr><th>Modelo</th><th class="r">Muebles</th>${ETAPAS.map(e=>'<th>'+e[1]+'</th>').join('')}<th>Despiece</th></tr></thead><tbody>
-   ${ms.map((m,i)=>`<tr><td><b>${esc(m.modelo)}</b></td><td class="r">${m.cantidad}</td>
-     ${ETAPAS.map(([k])=>`<td><input class="n" type="number" min="0" max="${m.cantidad}" value="${avanceAll[o.orden+'|'+m.modelo+'|'+k]||0}" onchange="guardaAvance(${i},'${k}',this)"> <span class="muted">/${m.cantidad}</span></td>`).join('')}
-     <td>${m.piezas.length?`<details><summary>${m.piezas.reduce((a,p)=>a+p.cant,0)} piezas</summary>${tablaPiezas(m.piezas,m.cantidad)}</details>`:'<span class="pill p-no">Falta despiece</span>'}</td></tr>`).join('')}
+   ${ms.map(m=>`<tr><td><b>${esc(m.modelo)}</b></td><td class="r">${m.cantidad}</td>
+     ${ETAPAS.map(([k])=>`<td><input class="n" type="number" min="0" max="${m.cantidad}" value="${avanceAll[avKey(m,k)]||0}" onchange="guardaAvance(${sel.ms.indexOf(m)},'${k}',this)"> <span class="muted">/${m.cantidad}</span></td>`).join('')}
+     <td>${m.piezas.length?`<details><summary>${m.piezas.reduce((x,p)=>x+p.cant,0)} piezas</summary>${tablaPiezas(m.piezas,m.cantidad)}</details>`:'<span class="pill p-no">Falta despiece</span>'}</td></tr>`).join('')}
    </tbody></table></div>`;
 }
 function tablaPiezas(ps,n){
@@ -155,9 +163,9 @@ function tablaPiezas(ps,n){
 async function guardaAvance(i,etapa,el){
   const m=sel.ms[i];let v=parseInt(el.value,10);if(isNaN(v)||v<0)v=0;if(v>m.cantidad)v=m.cantidad;el.value=v;
   try{
-    await api('POST','woods_orden_avance?on_conflict=orden,modelo,etapa',{orden:sel.o.orden,modelo:m.modelo,etapa,hechas:v,persona:persona()||null,updated_at:new Date().toISOString()},{Prefer:'resolution=merge-duplicates,return=minimal'});
-    avanceAll[sel.o.orden+'|'+m.modelo+'|'+etapa]=v;toast('Guardado');
-    const k=document.querySelectorAll('.kpi b');if(k[3])k[3].textContent=pctOrden(sel.o.orden)+'%';
+    await api('POST','woods_orden_avance?on_conflict=orden,area,modelo,etapa',{orden:sel.o.orden,area:m.area,modelo:m.modelo,etapa,hechas:v,persona:persona()||null,updated_at:new Date().toISOString()},{Prefer:'resolution=merge-duplicates,return=minimal'});
+    avanceAll[avKey(m,etapa)]=v;toast('Guardado');
+    const k=document.getElementById('kpi-av');if(k)k.textContent=pctOrden(sel.o.orden)+'%';
   }catch(e){toast('No se guardó: '+e.message);}
 }
 
@@ -211,7 +219,7 @@ function emparejar(modelo,cants){
   if(m){const d=m[1]+m[2];hit=cants.find(c=>c.item.replace(/\D/g,'')===d);if(hit)return hit;}
   return null;
 }
-function leerDespiece(ev){
+function leerDespiece(ev,area){
   const f=ev.target.files[0];if(!f)return;ev.target.value='';
   const rd=new FileReader();
   rd.onload=e=>{
@@ -222,14 +230,14 @@ function leerDespiece(ev){
       const mods=Object.keys(grupos).map(n=>{const h=emparejar(n,cants);if(h)usados.add(h.item);return{modelo:n,cantidad:h?h.cantidad:0,piezas:grupos[n],auto:!!h};});
       cants.filter(c=>!usados.has(c.item)).forEach(c=>mods.push({modelo:c.item,cantidad:c.cantidad,piezas:[],auto:true,sinDespiece:true}));
       if(!mods.length){toast('No se reconoció el despiece (se busca una hoja «DESPIECE» con columna COMPONENTE y CANTIDAD).');return;}
-      borrador={archivo:f.name,mods};pintaBorrador();
+      borrador={archivo:f.name,area,mods};pintaBorrador();
     }catch(err){toast('No se pudo leer el Excel: '+err.message);}
   };
   rd.readAsArrayBuffer(f);
 }
 function pintaBorrador(){
   const b=borrador,falta=b.mods.filter(m=>m.sinDespiece).length,sinQ=b.mods.filter(m=>!m.sinDespiece&&!m.cantidad).length;
-  document.getElementById('borrador').innerHTML=`<div class="card" style="border-color:var(--ac)"><h3>Revisar antes de guardar · ${esc(b.archivo)}</h3>
+  document.getElementById('borrador').innerHTML=`<div class="card" style="border-color:var(--ac)"><h3>${(AREAS.find(a=>a[0]===b.area)||[])[1]||''} ${esc((AREAS.find(a=>a[0]===b.area)||[])[2]||'')} · revisar antes de guardar · ${esc(b.archivo)}</h3>
    ${sinQ?`<div class="msg wa">${sinQ} modelo(s) del despiece no se encontraron en la lista de cantidades del pedido. Captura cuántos muebles son (0 = no va en esta orden).</div>`:''}
    ${falta?`<div class="msg er">${falta} renglón(es) del pedido no traen despiece en el archivo (aparecen como «Falta despiece»).</div>`:''}
    <table class="small"><thead><tr><th>Modelo</th><th>Muebles</th><th class="r">Piezas x mueble</th><th></th></tr></thead><tbody>
@@ -239,13 +247,13 @@ function pintaBorrador(){
    <p><button class="pri" onclick="guardaDespiece()">💾 Guardar despiece en la orden</button> <button onclick="borrador=null;document.getElementById('borrador').innerHTML=''">Cancelar</button></p></div>`;
 }
 async function guardaDespiece(){
-  const o=sel.o.orden,mods=borrador.mods.filter(m=>m.cantidad>0||m.piezas.length);
+  const o=sel.o.orden,ar=borrador.area,mods=borrador.mods.filter(m=>m.cantidad>0||m.piezas.length);
   try{
-    await api('DELETE','woods_orden_modelos?orden=eq.'+encodeURIComponent(o),null,{Prefer:'return=minimal'});
-    await api('POST','woods_orden_modelos',mods.map(m=>({orden:o,modelo:m.modelo,cantidad:m.cantidad,piezas:m.piezas})),{Prefer:'return=minimal'});
+    await api('DELETE','woods_orden_modelos?orden=eq.'+encodeURIComponent(o)+'&area=eq.'+ar,null,{Prefer:'return=minimal'});
+    await api('POST','woods_orden_modelos',mods.map(m=>({orden:o,area:ar,modelo:m.modelo,cantidad:m.cantidad,piezas:m.piezas})),{Prefer:'return=minimal'});
     await api('PATCH','woods_ordenes?orden=eq.'+encodeURIComponent(o),{despiece_archivo:borrador.archivo,despiece_por:persona()||null,despiece_at:new Date().toISOString(),updated_at:new Date().toISOString()},{Prefer:'return=minimal'});
     toast('Despiece guardado');
-    const ms=await api('GET','woods_orden_modelos?select=orden,modelo,cantidad&limit=20000');modelosAll={};ms.forEach(m=>(modelosAll[m.orden]=modelosAll[m.orden]||[]).push(m));
+    const ms=await api('GET','woods_orden_modelos?select=orden,area,modelo,cantidad&limit=20000');modelosAll={};ms.forEach(m=>(modelosAll[m.orden]=modelosAll[m.orden]||[]).push(m));
     await abrir(o);
   }catch(e){toast('No se guardó: '+e.message);}
 }
