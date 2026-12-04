@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Woods — Órdenes y despiece</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{--bg:#0f0f0f;--s1:#1a1a1a;--s2:#242424;--bd:#333;--tx:#eee;--mu:#9a9a9a;--ac:#f5c518;--ok:#34d399;--bad:#f87171;--warn:#fbbf24}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--tx);font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:14px}
+  header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+  header h1{margin:0;font-size:20px;color:var(--ac);letter-spacing:.05em}
+  header a{color:var(--mu);text-decoration:none;font-size:13px}
+  .sp{flex:1}
+  button,.btn{background:var(--s2);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 14px;cursor:pointer;font-size:13px}
+  button:hover,.btn:hover{border-color:var(--ac);color:var(--ac)}
+  button.pri{background:var(--ac);color:#000;border-color:var(--ac);font-weight:600}
+  input[type=text],input[type=search],input[type=number]{background:var(--s2);color:var(--tx);border:1px solid var(--bd);border-radius:6px;padding:7px 10px;font-size:13px}
+  main{padding:18px 20px;max-width:1300px;margin:0 auto}
+  .bar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+  .chips button.on{background:var(--ac);color:#000;border-color:var(--ac)}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:middle}
+  th{color:var(--mu);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  tr.row{cursor:pointer} tr.row:hover td{background:var(--s1)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:600}
+  .p-no{background:#3a2a2a;color:var(--bad)} .p-ok{background:#12352a;color:var(--ok)} .p-df{background:#3a3217;color:var(--warn)}
+  .prog{background:var(--s2);border-radius:99px;height:8px;width:110px;overflow:hidden;display:inline-block;vertical-align:middle}
+  .prog i{display:block;height:100%;background:var(--ok)}
+  .card{background:var(--s1);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h3{margin:0 0 10px;font-size:15px}
+  .muted{color:var(--mu)} .r{text-align:right}
+  .grid{display:flex;gap:18px;flex-wrap:wrap}
+  .kpi{background:var(--s2);border-radius:10px;padding:10px 16px;min-width:130px} .kpi b{display:block;font-size:22px;color:var(--ac)}
+  .msg{padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:13px}
+  .msg.ok{background:#12352a;color:var(--ok)} .msg.er{background:#3a2a2a;color:var(--bad)} .msg.wa{background:#3a3217;color:var(--warn)}
+  details summary{cursor:pointer;color:var(--mu);font-size:12px}
+  .small td,.small th{padding:5px 8px;font-size:12px}
+  input.n{width:64px}
+  #toast{position:fixed;bottom:18px;right:18px;background:var(--s2);border:1px solid var(--ac);padding:10px 16px;border-radius:8px;display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>WOODS · ÓRDENES Y DESPIECE</h1>
+  <a href="woods.html">← Torres 1000</a>
+  <span class="sp"></span>
+  <span class="muted" id="who"></span>
+  <button onclick="cambiarPersona()">👤 Quién captura</button>
+  <label class="btn">📥 Cargar órdenes del MRP<input type="file" accept=".xlsx,.xls" hidden onchange="cargarMRP(event)"></label>
+</header>
+<main id="app"></main>
+<div id="toast"></div>
+
+<script>
+const U='https://xzwlbrirzfogbqhywtvj.supabase.co/rest/v1/', K='sb_publishable_tCmUG5g7RZbqPPFD3G4U7w_jLrsu01G';
+const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
+const ETAPAS=[['corte','Corte'],['armado','Armado'],['fondo','Fondo'],['laca','Laca'],['ensamble','Ensamble final']];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ordenes=[],avanceAll={},modelosAll={},filtro='todas',busca='',sel=null,borrador=null;
+
+async function api(m,path,body,extra){
+  const r=await fetch(U+path,{method:m,headers:Object.assign({},H,extra||{}),body:body?JSON.stringify(body):undefined});
+  if(!r.ok){const t=await r.text();throw new Error(r.status+' '+t.slice(0,200));}
+  return r.status===204?null:r.json().catch(()=>null);
+}
+function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500);}
+function persona(){return localStorage.getItem('woods_ord_persona')||'';}
+function cambiarPersona(){const p=prompt('¿Quién captura?',persona());if(p!==null){localStorage.setItem('woods_ord_persona',p.trim());pintaWho();}}
+function pintaWho(){document.getElementById('who').textContent=persona()?'👤 '+persona():'';}
+
+async function cargarTodo(){
+  try{
+    ordenes=await api('GET','woods_ordenes?select=orden,cliente,po_cliente,fecha_compromiso,qty_total,despiece_archivo&order=fecha_compromiso.asc&limit=5000');
+    const mo=await api('GET','woods_orden_modelos?select=orden,modelo,cantidad&limit=20000');
+    const av=await api('GET','woods_orden_avance?select=orden,modelo,etapa,hechas&limit=50000');
+    modelosAll={};mo.forEach(m=>(modelosAll[m.orden]=modelosAll[m.orden]||[]).push(m));
+    avanceAll={};av.forEach(a=>{avanceAll[a.orden+'|'+a.modelo+'|'+a.etapa]=a.hechas;});
+    pintaLista();
+  }catch(e){
+    document.getElementById('app').innerHTML='<div class="msg er">No se pudieron leer las tablas. ¿Ya corriste <b>woods_ordenes_setup.sql</b> en Supabase (SQL Editor)? <br><small>'+esc(e.message)+'</small></div>';
+  }
+}
+function pctOrden(o){
+  const ms=modelosAll[o]||[];let tot=0,hec=0;
+  ms.forEach(m=>{tot+=m.cantidad*ETAPAS.length;ETAPAS.forEach(([k])=>{hec+=Math.min(avanceAll[o+'|'+m.modelo+'|'+k]||0,m.cantidad);});});
+  return tot?Math.round(hec/tot*100):0;
+}
+function estadoOrden(o){
+  const ms=modelosAll[o.orden]||[];
+  if(!ms.length)return 'no';
+  const q=ms.reduce((s,m)=>s+m.cantidad,0);
+  return (o.qty_total!=null&&q!==o.qty_total)?'df':'ok';
+}
+function pintaLista(){
+  sel=null;borrador=null;
+  const cnt={todas:ordenes.length,no:0,df:0,ok:0};ordenes.forEach(o=>cnt[estadoOrden(o)]++);
+  const q=busca.toLowerCase();
+  const lista=ordenes.filter(o=>(filtro==='todas'||estadoOrden(o)===filtro)&&(!q||(o.orden+' '+(o.cliente||'')+' '+(o.po_cliente||'')).toLowerCase().includes(q)));
+  const chip=(k,t)=>`<button class="${filtro===k?'on':''}" onclick="filtro='${k}';pintaLista()">${t} (${cnt[k]})</button>`;
+  document.getElementById('app').innerHTML=`
+   <div class="bar"><input type="search" id="q" placeholder="Buscar Q, cliente o PO…" value="${esc(busca)}" oninput="busca=this.value;pintaLista();document.getElementById('q').focus()" style="min-width:260px">
+   <span class="chips">${chip('todas','Todas')} ${chip('no','Sin despiece')} ${chip('df','Con diferencia')} ${chip('ok','Despiece completo')}</span></div>
+   ${ordenes.length?'':'<div class="msg wa">Aún no hay órdenes. Usa <b>Cargar órdenes del MRP</b> (arriba) con el Excel del MRP.</div>'}
+   <div class="card" style="padding:0"><table><thead><tr><th>Orden</th><th>Cliente</th><th>PO</th><th>Compromiso</th><th class="r">Muebles MRP</th><th>Despiece</th><th>Avance</th></tr></thead><tbody>
+   ${lista.slice(0,400).map(o=>{const e=estadoOrden(o),p=pctOrden(o.orden);return `<tr class="row" onclick="abrir('${esc(o.orden).replace(/'/g,"\\'")}')">
+     <td><b>${esc(o.orden)}</b></td><td>${esc(o.cliente)}</td><td class="muted">${esc(o.po_cliente)}</td><td>${esc(o.fecha_compromiso||'')}</td><td class="r">${o.qty_total??''}</td>
+     <td><span class="pill p-${e}">${e==='no'?'Sin despiece':e==='df'?'Diferencia':'Completo'}</span></td>
+     <td>${e==='no'?'<span class="muted">—</span>':`<span class="prog"><i style="width:${p}%"></i></span> ${p}%`}</td></tr>`}).join('')}
+   </tbody></table></div>${lista.length>400?'<p class="muted">Mostrando 400 de '+lista.length+'. Afina la búsqueda.</p>':''}`;
+}
+
+/* ───────── Detalle de una orden ───────── */
+async function abrir(orden){
+  try{
+    const [o]=await api('GET','woods_ordenes?orden=eq.'+encodeURIComponent(orden)+'&select=*');
+    const ms=await api('GET','woods_orden_modelos?orden=eq.'+encodeURIComponent(orden)+'&select=*&order=modelo');
+    sel={o,ms};borrador=null;pintaDetalle();
+  }catch(e){toast('Error: '+e.message);}
+}
+function pintaDetalle(){
+  const {o,ms}=sel,lineas=o.lineas||[];
+  const qm=ms.reduce((s,m)=>s+m.cantidad,0);
+  const dif=(o.qty_total!=null&&ms.length)?qm-o.qty_total:null;
+  const piezasTot=ms.reduce((s,m)=>s+m.piezas.reduce((a,p)=>a+p.cant,0)*m.cantidad,0);
+  document.getElementById('app').innerHTML=`
+   <div class="bar"><button onclick="pintaLista()">← Órdenes</button><h2 style="margin:0">${esc(o.orden)} <span class="muted" style="font-size:14px">${esc(o.cliente)}</span></h2><span class="sp"></span>
+     <label class="btn pri">📤 ${ms.length?'Reemplazar despiece':'Subir despiece (Excel)'}<input type="file" accept=".xlsx,.xls" hidden onchange="leerDespiece(event)"></label></div>
+   <div class="grid" style="margin-bottom:16px">
+     <div class="kpi"><span class="muted">Muebles en MRP</span><b>${o.qty_total??'—'}</b></div>
+     <div class="kpi"><span class="muted">Muebles en despiece</span><b>${ms.length?qm:'—'}</b></div>
+     <div class="kpi"><span class="muted">Piezas a producir</span><b>${ms.length?piezasTot:'—'}</b></div>
+     <div class="kpi"><span class="muted">Avance</span><b>${ms.length?pctOrden(o.orden)+'%':'—'}</b></div></div>
+   ${dif===null?'':dif===0?'<div class="msg ok">El despiece cuadra con el MRP: '+qm+' muebles.</div>':`<div class="msg wa">El despiece trae <b>${qm}</b> muebles y el MRP <b>${o.qty_total}</b> (${dif>0?'+':''}${dif}). Revisa las cantidades abajo.</div>`}
+   <div id="borrador"></div>
+   <div class="card"><h3>Renglones de la orden en el MRP (${lineas.length})</h3>
+     <table class="small"><thead><tr><th>Modelo</th><th>Medida</th><th class="r">Cant.</th><th>Color</th><th>Acabado</th><th>Artículo</th></tr></thead><tbody>
+     ${lineas.map(l=>`<tr><td>${esc(l.modelo)}</td><td>${esc(l.medida)}</td><td class="r">${l.qty??''}</td><td>${esc(l.color)}</td><td>${esc(l.acabado)}</td><td class="muted">${esc(l.articulo)}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Sin renglones</td></tr>'}
+     </tbody></table></div>
+   ${ms.length?pintaAvance():'<div class="msg wa">Esta orden todavía no tiene despiece. Sube el Excel con el botón de arriba.</div>'}`;
+}
+function pintaAvance(){
+  const {o,ms}=sel;
+  return `<div class="card"><h3>Avance por modelo <span class="muted" style="font-weight:400">· captura cuántos muebles ya pasaron cada etapa</span></h3>
+   <table><thead><tr><th>Modelo</th><th class="r">Muebles</th>${ETAPAS.map(e=>'<th>'+e[1]+'</th>').join('')}<th>Despiece</th></tr></thead><tbody>
+   ${ms.map((m,i)=>`<tr><td><b>${esc(m.modelo)}</b></td><td class="r">${m.cantidad}</td>
+     ${ETAPAS.map(([k])=>`<td><input class="n" type="number" min="0" max="${m.cantidad}" value="${avanceAll[o.orden+'|'+m.modelo+'|'+k]||0}" onchange="guardaAvance(${i},'${k}',this)"> <span class="muted">/${m.cantidad}</span></td>`).join('')}
+     <td>${m.piezas.length?`<details><summary>${m.piezas.reduce((a,p)=>a+p.cant,0)} piezas</summary>${tablaPiezas(m.piezas,m.cantidad)}</details>`:'<span class="pill p-no">Falta despiece</span>'}</td></tr>`).join('')}
+   </tbody></table></div>`;
+}
+function tablaPiezas(ps,n){
+  return `<table class="small"><thead><tr><th>#</th><th>Componente</th><th>Material</th><th>Esp.</th><th class="r">Ancho</th><th class="r">Alto</th><th class="r">x mueble</th><th class="r">Total</th></tr></thead><tbody>${ps.map(p=>`<tr><td>${esc(p.partida)}</td><td>${esc(p.componente)}</td><td>${esc(p.material)}</td><td>${esc(p.espesor)}</td><td class="r">${p.ancho??''}</td><td class="r">${p.alto??''}</td><td class="r">${p.cant}</td><td class="r">${p.cant*n}</td></tr>`).join('')}</tbody></table>`;
+}
+async function guardaAvance(i,etapa,el){
+  const m=sel.ms[i];let v=parseInt(el.value,10);if(isNaN(v)||v<0)v=0;if(v>m.cantidad)v=m.cantidad;el.value=v;
+  try{
+    await api('POST','woods_orden_avance?on_conflict=orden,modelo,etapa',{orden:sel.o.orden,modelo:m.modelo,etapa,hechas:v,persona:persona()||null,updated_at:new Date().toISOString()},{Prefer:'resolution=merge-duplicates,return=minimal'});
+    avanceAll[sel.o.orden+'|'+m.modelo+'|'+etapa]=v;toast('Guardado');
+    const k=document.querySelectorAll('.kpi b');if(k[3])k[3].textContent=pctOrden(sel.o.orden)+'%';
+  }catch(e){toast('No se guardó: '+e.message);}
+}
+
+/* ───────── Leer el Excel de despiece ───────── */
+const up=v=>String(v==null?'':v).trim().toUpperCase();
+const key=s=>up(s).replace(/[^A-Z0-9]/g,'').replace(/([A-Z])0+(\d)/g,'$1$2');
+const num=v=>{const n=typeof v==='number'?v:parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null;};
+function parseDespiece(wb){
+  const grupos={};
+  wb.SheetNames.filter(n=>/desp/i.test(n)).forEach(sn=>{
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null,blankrows:true});
+    rows.forEach((r,i)=>{
+      const c={};r.forEach((v,j)=>{const t=up(v);if(t&&!(t in c))c[t]=j;});
+      if(c['COMPONENTE']==null||c['CANTIDAD']==null||c['PARTIDA']==null||c['COMPONENTE']-c['PARTIDA']!==1||r.slice(c['PARTIDA'],c['CANTIDAD']+1).some(v=>typeof v==='number'))return;
+      let titulo=null;
+      if(c['MEDIDA']==null){for(let k=i-1;k>=0&&k>=i-4;k--){const t=(rows[k]||[]).slice(0,5).find(v=>typeof v==='string'&&v.trim()&&!/^total$/i.test(v.trim()));if(t){titulo=t.trim();break;}}}
+      for(let j=i+1;j<rows.length;j++){
+        const x=rows[j]||[];const comp=x[c['COMPONENTE']];
+        if(comp==null||String(comp).trim()===''||/^total$/i.test(String(comp).trim()))break;
+        const modelo=c['MEDIDA']!=null?String(x[c['MEDIDA']]||'').trim():titulo;
+        const cant=num(x[c['CANTIDAD']]);if(!modelo||up(modelo)==='MEDIDA'||!(cant>0))continue;
+        const ancho=num(x[c['ANCHO']]),alto=num(x[c['ALTO']]);
+        (grupos[modelo]=grupos[modelo]||[]).push({partida:x[c['PARTIDA']]??'',componente:String(comp).trim(),material:String(x[c['MATERIAL']]||'').trim(),espesor:String(x[c['ESPESOR']]||'').trim(),ancho:ancho==null?null:Math.round(ancho*10)/10,alto:alto==null?null:Math.round(alto*10)/10,cant});
+      }
+    });
+  });
+  return grupos;
+}
+function parseCantidades(wb){
+  const out=[];
+  const hojas=wb.SheetNames.filter(n=>/^(quote|item)$/i.test(n.trim()));
+  (hojas.length?hojas:wb.SheetNames.filter(n=>/cotiz/i.test(n))).forEach(sn=>{
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null,blankrows:true});
+    rows.forEach((r,i)=>{
+      const hs=r.map(up);const qi=[];hs.forEach((t,j)=>{if(/^(QTY|CANT\.?|CANTIDAD)$/.test(t))qi.push(j);});
+      const it=hs.map((t,j)=>t==='ITEM'?j:-1).filter(j=>j>=0);
+      if(!qi.length||!it.length)return;
+      const q=qi[qi.length-1],ic=Math.max(...it.filter(j=>j<=q).concat([-1]));if(ic<0)return;
+      for(let j=i+1;j<rows.length;j++){
+        const x=rows[j]||[];const nombre=x[ic],n=num(x[q]);
+        if(typeof nombre!=='string'||!nombre.trim()||/^total$/i.test(nombre.trim())){if(out.length&&(nombre==null||/^total$/i.test(String(nombre).trim())))break;continue;}
+        if(n>0)out.push({item:nombre.trim(),cantidad:n});
+      }
+    });
+  });
+  return out;
+}
+function emparejar(modelo,cants){
+  const k=key(modelo);let hit=cants.find(c=>key(c.item)===k);if(hit)return hit;
+  const m=modelo.match(/(\d+)\s*["”]?\s*x\s*\d+\s*["”]?\s*x\s*(\d+)/i);
+  if(m){const d=m[1]+m[2];hit=cants.find(c=>c.item.replace(/\D/g,'')===d);if(hit)return hit;}
+  return null;
+}
+function leerDespiece(ev){
+  const f=ev.target.files[0];if(!f)return;ev.target.value='';
+  const rd=new FileReader();
+  rd.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      const grupos=parseDespiece(wb);const cants=parseCantidades(wb);
+      const usados=new Set();
+      const mods=Object.keys(grupos).map(n=>{const h=emparejar(n,cants);if(h)usados.add(h.item);return{modelo:n,cantidad:h?h.cantidad:0,piezas:grupos[n],auto:!!h};});
+      cants.filter(c=>!usados.has(c.item)).forEach(c=>mods.push({modelo:c.item,cantidad:c.cantidad,piezas:[],auto:true,sinDespiece:true}));
+      if(!mods.length){toast('No se reconoció el despiece (se busca una hoja «DESPIECE» con columna COMPONENTE y CANTIDAD).');return;}
+      borrador={archivo:f.name,mods};pintaBorrador();
+    }catch(err){toast('No se pudo leer el Excel: '+err.message);}
+  };
+  rd.readAsArrayBuffer(f);
+}
+function pintaBorrador(){
+  const b=borrador,falta=b.mods.filter(m=>m.sinDespiece).length,sinQ=b.mods.filter(m=>!m.sinDespiece&&!m.cantidad).length;
+  document.getElementById('borrador').innerHTML=`<div class="card" style="border-color:var(--ac)"><h3>Revisar antes de guardar · ${esc(b.archivo)}</h3>
+   ${sinQ?`<div class="msg wa">${sinQ} modelo(s) del despiece no se encontraron en la lista de cantidades del pedido. Captura cuántos muebles son (0 = no va en esta orden).</div>`:''}
+   ${falta?`<div class="msg er">${falta} renglón(es) del pedido no traen despiece en el archivo (aparecen como «Falta despiece»).</div>`:''}
+   <table class="small"><thead><tr><th>Modelo</th><th>Muebles</th><th class="r">Piezas x mueble</th><th></th></tr></thead><tbody>
+   ${b.mods.map((m,i)=>`<tr><td><b>${esc(m.modelo)}</b></td><td><input class="n" type="number" min="0" value="${m.cantidad}" onchange="borrador.mods[${i}].cantidad=Math.max(0,parseInt(this.value,10)||0)"></td>
+     <td class="r">${m.piezas.reduce((a,p)=>a+p.cant,0)||'—'}</td><td>${m.sinDespiece?'<span class="pill p-no">Falta despiece</span>':!m.auto?'<span class="pill p-df">Revisar cantidad</span>':''}</td></tr>`).join('')}
+   </tbody></table>
+   <p><button class="pri" onclick="guardaDespiece()">💾 Guardar despiece en la orden</button> <button onclick="borrador=null;document.getElementById('borrador').innerHTML=''">Cancelar</button></p></div>`;
+}
+async function guardaDespiece(){
+  const o=sel.o.orden,mods=borrador.mods.filter(m=>m.cantidad>0||m.piezas.length);
+  try{
+    await api('DELETE','woods_orden_modelos?orden=eq.'+encodeURIComponent(o),null,{Prefer:'return=minimal'});
+    await api('POST','woods_orden_modelos',mods.map(m=>({orden:o,modelo:m.modelo,cantidad:m.cantidad,piezas:m.piezas})),{Prefer:'return=minimal'});
+    await api('PATCH','woods_ordenes?orden=eq.'+encodeURIComponent(o),{despiece_archivo:borrador.archivo,despiece_por:persona()||null,despiece_at:new Date().toISOString(),updated_at:new Date().toISOString()},{Prefer:'return=minimal'});
+    toast('Despiece guardado');
+    const ms=await api('GET','woods_orden_modelos?select=orden,modelo,cantidad&limit=20000');modelosAll={};ms.forEach(m=>(modelosAll[m.orden]=modelosAll[m.orden]||[]).push(m));
+    await abrir(o);
+  }catch(e){toast('No se guardó: '+e.message);}
+}
+
+/* ───────── Cargar órdenes del MRP ───────── */
+function cargarMRP(ev){
+  const f=ev.target.files[0];if(!f)return;ev.target.value='';
+  const rd=new FileReader();
+  rd.onload=async e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+      const sn=wb.SheetNames.find(n=>/ordenes\s*abiertas/i.test(n));if(!sn){toast('No encontré la hoja «Ordenes abiertas».');return;}
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null,blankrows:false});
+      const hi=rows.findIndex(r=>r.some(v=>up(v)==='ODOO')&&r.some(v=>up(v)==='MODELO'));if(hi<0){toast('No encontré el encabezado (ODOO / Modelo).');return;}
+      const ix={};rows[hi].forEach((v,j)=>{const t=up(v);if(t&&!(t in ix))ix[t]=j;});
+      const g={};
+      rows.slice(hi+1).forEach(r=>{
+        const q=String(r[ix['ODOO']]||'').trim();const cli=String(r[ix['CLIENTE']]||'').trim();
+        if(!q&&!cli)return;
+        const id=(!q||/^sin q$/i.test(q))?'SIN Q - '+cli:q;
+        const fc=r[ix['FECHA DE COMPROMISO']];
+        const o=g[id]=g[id]||{orden:id,cliente:cli,po_cliente:r[ix['PO CLIENTE']]!=null?String(r[ix['PO CLIENTE']]).trim():null,fecha_compromiso:null,qty_total:0,lineas:[]};
+        if(fc instanceof Date&&!isNaN(fc)){const d=new Date(fc.getTime()+12*3600e3).toISOString().slice(0,10);if(!o.fecha_compromiso||d<o.fecha_compromiso)o.fecha_compromiso=d;}
+        const qty=num(r[ix['QTY']])||0;o.qty_total+=qty;
+        const w=r[ix['W']],l=r[ix['L']];
+        o.lineas.push({modelo:r[ix['MODELO']]!=null?String(r[ix['MODELO']]).trim():'',medida:(w!=null&&l!=null)?w+' x '+l:'',qty,color:r[ix['COLOR']]!=null?String(r[ix['COLOR']]).trim():'',acabado:r[ix['ACABADO']]!=null?String(r[ix['ACABADO']]).trim():'',articulo:r[ix['ARTICULO']]!=null?String(r[ix['ARTICULO']]).trim():''});
+      });
+      const lista=Object.values(g);if(!lista.length){toast('No se encontraron órdenes.');return;}
+      toast('Cargando '+lista.length+' órdenes…');
+      for(let i=0;i<lista.length;i+=200){
+        await api('POST','woods_ordenes?on_conflict=orden',lista.slice(i,i+200).map(o=>Object.assign(o,{updated_at:new Date().toISOString()})),{Prefer:'resolution=merge-duplicates,return=minimal'});
+      }
+      toast('✅ '+lista.length+' órdenes cargadas (el despiece y el avance ya guardados se conservan)');
+      await cargarTodo();
+    }catch(err){toast('Error al cargar el MRP: '+err.message);}
+  };
+  rd.readAsArrayBuffer(f);
+}
+pintaWho();cargarTodo();
+</script>
+</body>
+</html>
