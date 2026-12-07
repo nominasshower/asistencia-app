@@ -68,9 +68,12 @@ const H={apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json'};
 const ETAPAS=[['corte','Corte'],['armado','Armado'],['ensamble','Ensamble'],['empaque','Empaque'],['embarque','Embarque'],['sitio','En sitio']];
 const AREAS=[['cocina','🍳','Cocina'],['closet','👔','Closet'],['bano','🚿','Baño / Vanity'],['puerta','🚪','Puertas']];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let grupo='abiertas';
+let grupo='abiertas',odooAll={},ocultaFact=false,dashOdoo=null,dashMes=new Date().toISOString().slice(0,7);
+const facturada=o=>(odooAll[o.orden]||{}).facturacion==='invoiced';
 const pendOrden=o=>(o.lineas||[]).reduce((s,l)=>s+Math.max((l.qty||0)-(l.lib||0),0),0);
 function grupoOrden(o){
+  const od=odooAll[o.orden];
+  if(od&&(od.estado==='cancel'||od.estado==='draft'))return 'canceladas';
   if(!(o.qty_total>0))return 'sincant';
   return pendOrden(o)>0?'abiertas':'completas';
 }
@@ -91,6 +94,7 @@ async function cargarTodo(){
     ordenes=await api('GET','woods_ordenes?select=orden,cliente,po_cliente,fecha_compromiso,qty_total,despiece_archivo,lineas&order=fecha_compromiso.asc&limit=5000');
     const mo=await api('GET','woods_orden_modelos?select=orden,area,modelo,cantidad&limit=20000');
     const av=await api('GET','woods_orden_avance?select=orden,area,modelo,etapa,hechas&limit=50000');
+    try{const od=await api('GET','woods_odoo?select=orden,estado,facturacion,entrega&limit=5000');odooAll={};od.forEach(r=>odooAll[r.orden]=r);}catch(e){odooAll={};}
     modelosAll={};mo.forEach(m=>(modelosAll[m.orden]=modelosAll[m.orden]||[]).push(m));
     avanceAll={};av.forEach(a=>{avanceAll[a.orden+'|'+a.area+'|'+a.modelo+'|'+a.etapa]=a.hechas;});
     if(vista==='dash')pintaDash();else pintaLista();
@@ -112,7 +116,8 @@ function estadoOrden(o){
 function pintaLista(){
   sel=null;borrador=null;vista='ordenes';document.querySelectorAll('.navb').forEach(b=>b.classList.toggle('on',b.dataset.v==='ordenes'));
   const gc={abiertas:0,completas:0,sincant:0};ordenes.forEach(o=>gc[grupoOrden(o)]++);
-  const enGrupo=ordenes.filter(o=>grupoOrden(o)===grupo);
+  const nFact=ordenes.filter(o=>grupoOrden(o)===grupo&&facturada(o)).length;
+  const enGrupo=ordenes.filter(o=>grupoOrden(o)===grupo&&!(ocultaFact&&facturada(o)));
   const cnt={todas:enGrupo.length,no:0,df:0,ok:0};enGrupo.forEach(o=>cnt[estadoOrden(o)]++);
   const q=busca.toLowerCase();
   const lista=enGrupo.filter(o=>(filtro==='todas'||estadoOrden(o)===filtro)&&(!q||(o.orden+' '+(o.cliente||'')+' '+(o.po_cliente||'')).toLowerCase().includes(q)));
@@ -120,12 +125,13 @@ function pintaLista(){
   const chip=(k,t)=>`<button class="${filtro===k?'on':''}" onclick="filtro='${k}';pintaLista()">${t} (${cnt[k]})</button>`;
   document.getElementById('app').innerHTML=`
    <div class="bar"><input type="search" id="q" placeholder="Buscar Q, cliente o PO…" value="${esc(busca)}" oninput="busca=this.value;pintaLista();document.getElementById('q').focus()" style="min-width:260px">
-   <span class="muted">Solo órdenes abiertas: ${gc.abiertas}</span>
+   <span class="muted">Solo órdenes abiertas: ${gc.abiertas}</span> <button class="navb ${ocultaFact?'on':''}" onclick="ocultaFact=!ocultaFact;pintaLista()" title="Oculta las que Odoo ya marca como totalmente facturadas">Ocultar facturadas (${nFact})</button>
    <span class="chips">${chip('todas','Todas')} ${chip('no','Sin despiece')} ${chip('df','Con diferencia')} ${chip('ok','Despiece completo')}</span></div>
    ${ordenes.length?'':'<div class="msg wa">Aún no hay órdenes. Usa <b>Cargar órdenes del MRP</b> (arriba) con el Excel del MRP.</div>'}
-   <div class="card" style="padding:0"><table><thead><tr><th>Orden</th><th>Cliente</th><th>PO</th><th>Compromiso</th><th class="r">Muebles MRP</th><th>Áreas con despiece</th><th>Despiece</th><th>Avance</th><th></th></tr></thead><tbody>
+   <div class="card" style="padding:0"><table><thead><tr><th>Orden</th><th>Cliente</th><th>PO</th><th>Compromiso</th><th class="r">Muebles MRP</th><th>Odoo</th><th>Áreas con despiece</th><th>Despiece</th><th>Avance</th><th></th></tr></thead><tbody>
    ${lista.slice(0,400).map(o=>{const e=estadoOrden(o),p=pctOrden(o.orden);return `<tr class="row" onclick="abrir('${esc(o.orden).replace(/'/g,"\\'")}')">
      <td><b>${esc(o.orden)}</b></td><td>${esc(o.cliente)}</td><td class="muted">${esc(o.po_cliente)}</td><td>${esc(o.fecha_compromiso||'')}</td><td class="r">${o.qty_total??''}</td>
+     <td>${({invoiced:'<span class="pill p-ok">Facturada</span>','to invoice':'<span class="pill p-df">Por facturar</span>'})[(odooAll[o.orden]||{}).facturacion]||'<span class="muted">—</span>'}</td>
      <td>${AREAS.map(([a,ic,nom])=>(modelosAll[o.orden]||[]).some(m=>m.area===a)?'<span title="'+nom+'">'+ic+'</span>':'<span style="opacity:.2" title="'+nom+'">'+ic+'</span>').join(' ')}</td><td><span class="pill p-${e}">${e==='no'?'Sin despiece':e==='df'?'Diferencia':'Completo'}</span></td>
      <td>${e==='no'?'<span class="muted">—</span>':`<span class="prog"><i style="width:${p}%"></i></span> ${p}%`}</td><td><button class="pri" style="padding:4px 10px">📤 Despiece</button></td></tr>`}).join('')}
    </tbody></table></div>${lista.length>400?'<p class="muted">Mostrando 400 de '+lista.length+'. Afina la búsqueda.</p>':''}`;
@@ -135,7 +141,7 @@ function pintaLista(){
 /* ───────── Dashboard ───────── */
 let vista='ordenes',dashData=null,dashMetrica='qty';
 function setVista(v){
-  vista=v;document.querySelectorAll('.navb').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  vista=v;dashOdoo=null;document.querySelectorAll('.navb').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   if(v==='dash'){dashData=null;pintaDash();}else pintaLista();
 }
 const fmtN=n=>Math.round(n).toLocaleString('es-MX');
@@ -154,6 +160,7 @@ async function pintaDash(){
     try{dashData=await api('GET','woods_ordenes?select=orden,cliente,fecha_compromiso,qty_total,lineas&limit=5000');}
     catch(e){app.innerHTML='<div class="msg er">No se pudo leer: '+esc(e.message)+'</div>';return;}
   }
+  if(dashOdoo===null){try{dashOdoo=await api('GET','woods_odoo?select=*&limit=5000');}catch(e){dashOdoo=[];}}
   const hoy=new Date().toISOString().slice(0,10);
   dashData=dashData.filter(o=>grupoOrden(o)==='abiertas');
   const L=[];dashData.forEach(o=>(o.lineas||[]).forEach(l=>L.push(Object.assign({orden:o.orden,cliente:o.cliente||'—'},l))));
@@ -165,6 +172,25 @@ async function pintaDash(){
   const sinF=L.filter(l=>!l.fecha&&pen(l)>0).reduce((s,l)=>s+pen(l),0);
   const conPrecio=L.filter(l=>l.precio>0),valor=conPrecio.reduce((s,l)=>s+l.precio,0),usd=L.reduce((s,l)=>s+(l.usd||0),0);
   const ords=new Set(L.map(l=>l.orden)).size;
+  // ---- ventas del mes (Odoo)
+  const vv=(dashOdoo||[]).filter(r=>r.estado==='sale'&&/WOODS/i.test(r.empresa||'')&&r.fecha_orden);
+  const mesDe=r=>r.fecha_orden.slice(0,7);
+  const prevMes=k=>{const d=new Date(+k.slice(0,4),+k.slice(5,7)-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+  const sumM=(a,m)=>a.filter(r=>r.moneda===m).reduce((s,r)=>s+(+r.total||0),0);
+  const vMes=vv.filter(r=>mesDe(r)===dashMes),vPrev=vv.filter(r=>mesDe(r)===prevMes(dashMes));
+  const dlt=(a,b)=>b?((a-b)/b*100):null;
+  const dTxt=(a,b)=>{const d=dlt(a,b);const enCurso=dashMes===hoy.slice(0,7)?' (mes en curso, parcial)':'';return (d===null?'sin mes anterior':(d>=0?'▲ ':'▼ ')+Math.abs(Math.round(d))+'% vs mes anterior')+enCurso;};
+  const meses12=[];{const hk=hoy.slice(0,7);let k=hk;for(let i=0;i<12;i++){meses12.unshift(k);k=prevMes(k);}}
+  const opcMes=[...new Set(vv.map(mesDe).concat([hoy.slice(0,7),dashMes]))].sort().reverse().slice(0,24);
+  const cMes={};vMes.forEach(r=>{const o=cMes[r.cliente]=cMes[r.cliente]||{k:r.cliente,n:0,mxn:0,usd:0};o.n++;if(r.moneda==='MXN')o.mxn+=+r.total||0;else if(r.moneda==='USD')o.usd+=+r.total||0;});
+  const topCli=Object.values(cMes).sort((a,b)=>b.n-a.n||(b.mxn+b.usd*19)-(a.mxn+a.usd*19)).slice(0,8);
+  const tb={};meses12.forEach(k=>tb[k]={n:0,mxn:0,usd:0});vv.forEach(r=>{const t=tb[mesDe(r)];if(t){t.n++;if(r.moneda==='MXN')t.mxn+=+r.total||0;else if(r.moneda==='USD')t.usd+=+r.total||0;}});
+  const mxN=Math.max(1,...meses12.map(k=>tb[k].n)),TW=900,TH=190,tpl=34,tbw=(TW-tpl-8)/12;
+  const ty=v=>10+(TH-10-28)*(1-v/mxN);
+  const trend=`<svg viewBox="0 0 ${TW} ${TH}" style="width:100%;height:auto">${[0,.5,1].map(f=>Math.round(mxN*f)).map(t=>`<line x1="${tpl}" x2="${TW-8}" y1="${ty(t)}" y2="${ty(t)}" stroke="#2c2c2c"/><text x="${tpl-6}" y="${ty(t)+3}" text-anchor="end" font-size="10" fill="#9a9a9a">${t}</text>`).join('')}${meses12.map((k,i)=>{const t=tb[k],x=tpl+i*tbw+tbw*.2,w=tbw*.6,sel=k===dashMes;const tp=`<b>${mesTxt(k)}</b><br>${t.n} órdenes<br>MXN ${fmtN(t.mxn)}<br>USD ${fmtN(t.usd)}`.replace(/'/g,'&#39;');
+    return `<g style="cursor:pointer" onclick="dashMes='${k}';pintaDash()" onmousemove="tip(event,'${tp}')" onmouseleave="tip(event,null)"><rect x="${x}" y="${ty(t.n)}" width="${w}" height="${Math.max(ty(0)-ty(t.n),0)}" fill="${sel?'#f5c518':'#338ced'}" rx="3"/><rect x="${tpl+i*tbw}" y="10" width="${tbw}" height="${TH-38}" fill="transparent"/><text x="${tpl+i*tbw+tbw/2}" y="${TH-12}" text-anchor="middle" font-size="10" fill="${sel?'#f5c518':'#9a9a9a'}">${mesTxt(k)}</text></g>`;}).join('')}</svg>`;
+  // ---- compromisos del mes (MRP)
+  const LM=L.filter(l=>l.fecha&&l.fecha.slice(0,7)===dashMes),cmQ=LM.reduce((s,l)=>s+(l.qty||0),0),cmL=LM.reduce((s,l)=>s+lib(l),0),cmO=new Set(LM.map(l=>l.orden)).size;
   const conDesp=dashData.filter(o=>(modelosAll[o.orden]||[]).length).length;
 
   // por mes de compromiso (liberado vs pendiente)
@@ -197,6 +223,21 @@ async function pintaDash(){
 
   app.innerHTML=`
    ${nuevo?'':'<div class="msg wa">Estas órdenes se cargaron con la versión anterior: faltan liberadas, valor y tipo de cliente. Vuelve a usar <b>Cargar órdenes del MRP</b> (no se pierde nada) y regresa aquí.</div>'}
+   <div style="display:flex;align-items:center;gap:12px;margin:4px 0 12px;flex-wrap:wrap"><h2 style="margin:0">Mes:</h2>
+     <select onchange="dashMes=this.value;pintaDash()" style="background:var(--s2);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;font-size:15px">${opcMes.map(k=>`<option value="${k}" ${k===dashMes?'selected':''}>${mesTxt(k)}</option>`).join('')}</select>
+     ${dashOdoo&&dashOdoo.length?'':'<span class="msg wa" style="margin:0">Ventas: falta sincronizar Odoo (tabla woods_odoo vacía).</span>'}</div>
+   <div class="kgrid">
+     <div class="kc"><span>Ventas de ${mesTxt(dashMes)} · órdenes</span><b>${vMes.length}</b><small>${dTxt(vMes.length,vPrev.length)}</small></div>
+     <div class="kc"><span>Ventas en MXN</span><b>${fmtM(sumM(vMes,'MXN'))}</b><small>${dTxt(sumM(vMes,'MXN'),sumM(vPrev,'MXN'))}</small></div>
+     <div class="kc"><span>Ventas en USD</span><b>${fmtM(sumM(vMes,'USD'))}</b><small>${dTxt(sumM(vMes,'USD'),sumM(vPrev,'USD'))}</small></div>
+     <div class="kc"><span>Compromisos de ${mesTxt(dashMes)} (MRP)</span><b>${fmtN(cmQ)}</b><small>${cmO} órdenes · ${fmtN(cmL)} liberados (${cmQ?Math.round(cmL/cmQ*100):0}%)</small></div>
+   </div>
+   <div class="dgrid" style="margin-bottom:16px">
+     <div class="card"><h3>Órdenes vendidas por mes <span class="muted" style="font-weight:400">· toca un mes para verlo</span></h3>${trend}</div>
+     <div class="card"><h3>Clientes de ${mesTxt(dashMes)} <span class="muted" style="font-weight:400">· por órdenes</span></h3>
+       <table class="small"><thead><tr><th>Cliente</th><th class="r">Órd.</th><th class="r">MXN</th><th class="r">USD</th></tr></thead><tbody>${topCli.map(c=>`<tr><td>${esc(c.k)}</td><td class="r">${c.n}</td><td class="r">${c.mxn?fmtM(c.mxn):'—'}</td><td class="r">${c.usd?fmtM(c.usd):'—'}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">Sin ventas este mes</td></tr>'}</tbody></table></div>
+   </div>
+   <h3 style="margin:18px 0 10px">Cartera abierta (MRP) <span class="muted" style="font-weight:400">· todas las órdenes abiertas</span></h3>
    <div class="kgrid">
      <div class="kc"><span>Órdenes abiertas</span><b>${fmtN(ords)}</b><small>${fmtN(L.length)} renglones</small></div>
      <div class="kc"><span>Muebles / piezas abiertas</span><b>${fmtN(tot)}</b><small>${fmtN(penT)} pendientes</small></div>
