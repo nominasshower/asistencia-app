@@ -120,7 +120,7 @@ function pintaLista(){
   const chip=(k,t)=>`<button class="${filtro===k?'on':''}" onclick="filtro='${k}';pintaLista()">${t} (${cnt[k]})</button>`;
   document.getElementById('app').innerHTML=`
    <div class="bar"><input type="search" id="q" placeholder="Buscar Q, cliente o PO…" value="${esc(busca)}" oninput="busca=this.value;pintaLista();document.getElementById('q').focus()" style="min-width:260px">
-   <span class="nav">${gchip('abiertas','Abiertas')}${gchip('completas','Completas (todo liberado)')}${gchip('sincant','Sin cantidad en MRP')}</span>
+   <span class="muted">Solo órdenes abiertas: ${gc.abiertas}</span>
    <span class="chips">${chip('todas','Todas')} ${chip('no','Sin despiece')} ${chip('df','Con diferencia')} ${chip('ok','Despiece completo')}</span></div>
    ${ordenes.length?'':'<div class="msg wa">Aún no hay órdenes. Usa <b>Cargar órdenes del MRP</b> (arriba) con el Excel del MRP.</div>'}
    <div class="card" style="padding:0"><table><thead><tr><th>Orden</th><th>Cliente</th><th>PO</th><th>Compromiso</th><th class="r">Muebles MRP</th><th>Áreas con despiece</th><th>Despiece</th><th>Avance</th><th></th></tr></thead><tbody>
