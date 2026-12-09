@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -247,11 +247,11 @@ nav .perrow.on input{border-color:var(--c1)}
   --rule:#5C3D28; --on-navy-muted:#D9C7B0; --neutral-bg:#F1E9DC; --neutral:#7A6A57;
   --f-disp:'Fraunces',Georgia,serif; --f-body:'Work Sans',system-ui,sans-serif;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+:root[data-theme="dark"]{
   --navy:#140c08; --navy-2:#2b1a10; --ink:#F3E9DC; --muted:#B59F86;
   --bg:#1a110c; --surface:#241812; --line:#3a2a20; --grid:#2d2018;
   --c1:#D08A4A; --c2:#8A5A35; --c3:#E8C9A0; --c4:#7A6A57; --rule:#C07A3E; --neutral-bg:#2d2018; --neutral:#B59F86;
-  color-scheme:dark}}
+  color-scheme:dark}
 .hero h1{font-weight:700;font-stretch:100%;text-transform:none;letter-spacing:-.01em;font-size:clamp(34px,5vw,56px)}
 .sh h2{font-stretch:100%;text-transform:none;font-size:28px;font-weight:700;letter-spacing:0}
 .tile .v{font-stretch:100%;font-weight:700}
@@ -269,6 +269,7 @@ a.lnk{color:var(--c1);font-weight:600;text-decoration:none} a.lnk:hover{text-dec
 .st{display:inline-block;padding:2px 9px;border-radius:10px;font:600 11px var(--f-body);background:var(--neutral-bg);color:var(--ink)}
 tr.tot td{font-weight:700;border-top:2px solid var(--rule)}
 td.r,th.r{text-align:right}
+.mnote{margin-bottom:-6px}
 </style>
 </head>
 <body>
@@ -283,6 +284,15 @@ td.r,th.r{text-align:right}
 </header>
 <nav class="pad" aria-label="Secciones"><div class="in">
   <a href="woods_ordenes.html">← Órdenes y despiece</a><a href="#resumen">Resumen</a><a href="#fab">Fabricación del mes</a><a href="#prod">Productividad</a><a href="#plan">Planeación</a><a href="#cot">Cotizaciones</a><a href="#cal">Calidad</a><a href="#proy">Proyectos</a>
+</div>
+<div class="in per perrow">
+  <span class="perlbl">Semana</span>
+  <button type="button" class="mbtn" id="w-prev" aria-label="Semana anterior">‹</button>
+  <select id="w-sel" aria-label="Semana que se consulta"></select>
+  <button type="button" class="mbtn" id="w-next" aria-label="Semana siguiente">›</button>
+  <button type="button" class="chipb" id="w-all">Todo el período</button>
+  <span class="perlbl" id="w-rng"></span>
+  <button type="button" class="chipb" id="th" style="margin-left:auto" aria-label="Cambiar tema">☀ Claro</button>
 </div></nav>
 <main class="pad"><div class="in">
 
@@ -292,6 +302,7 @@ td.r,th.r{text-align:right}
 </section>
 
 <section id="fab">
+  <div class="note mnote" hidden>Dato mensual del reporte: no cambia con la semana.</div>
   <div class="sh"><h2>Fabricación del mes</h2><span class="src man">Facturación del mes · Excel Info Presentaciones</span></div>
   <div class="g2">
     <div class="card"><h3>Avance contra la meta</h3><p class="sub">Meta del mes: USD 150,000</p><div id="meta-v" style="font:700 34px var(--f-disp)"></div><div class="meta"><i id="meta-b"></i></div><p class="sub" id="meta-t"></p>
@@ -309,18 +320,20 @@ td.r,th.r{text-align:right}
     <div class="card"><h3>Resultado semana 49</h3><p class="sub">Planeado contra real</p><div class="tw"><table id="t-s49"></table></div></div>
   </div>
   <div class="g2">
-    <div class="card"><h3>Fabricación acumulada por mes</h3><p class="sub">USD · promedio 2025: 144,460</p><svg class="ch" id="ch-fab" role="img" aria-label="Fabricación por mes"></svg></div>
-    <div class="card"><h3>Pesos por persona por semana</h3><p class="sub">$ por MOD por semana (MXN) · promedio 2025: 5,472</p><svg class="ch" id="ch-pm" role="img" aria-label="Pesos por MOD por semana"></svg></div>
+    <div class="card"><h3 id="h-fab">Fabricación acumulada por mes</h3><p class="sub">USD · promedio 2025: 144,460</p><svg class="ch" id="ch-fab" role="img" aria-label="Fabricación por mes"></svg></div>
+    <div class="card"><h3 id="h-pm">Pesos por persona por semana</h3><p class="sub">$ por MOD por semana (MXN) · promedio 2025: 5,472</p><svg class="ch" id="ch-pm" role="img" aria-label="Pesos por MOD por semana"></svg></div>
   </div>
   <div class="card"><h3>Capacidad operativa</h3><div class="tiles" id="t-cap"></div></div>
 </section>
 
 <section id="plan">
+  <div class="note mnote" hidden>Dato mensual del reporte: no cambia con la semana.</div>
   <div class="sh"><h2>Planeación</h2><span class="src man">Backlog por mes de entrega</span></div>
   <div class="card"><h3>Backlog</h3><p class="sub">Precio en pesos y total en dólares, por mes de entrega y cliente</p><div class="tw"><table id="t-bk"></table></div></div>
 </section>
 
 <section id="cot">
+  <div class="note mnote" hidden>Dato mensual del reporte: no cambia con la semana.</div>
   <div class="sh"><h2>Cotizaciones</h2><span class="src man">Woods · julio a noviembre</span></div>
   <div class="g2">
     <div class="card"><h3>Cotizaciones enviadas por mes</h3><svg class="ch" id="ch-cn" role="img" aria-label="Cotizaciones por mes"></svg></div>
@@ -331,20 +344,21 @@ td.r,th.r{text-align:right}
 <section id="cal">
   <div class="sh"><h2>Control de calidad</h2><span class="src man">Liberados · no conformidades 2026</span></div>
   <div class="g2">
-    <div class="card"><h3>Liberados por día</h3><p class="sub">Muebles liberados del 2 al 21 de noviembre</p><svg class="ch" id="ch-lib" role="img" aria-label="Liberados por día"></svg></div>
+    <div class="card"><h3>Liberados por día</h3><p class="sub" id="q-sub">Muebles liberados del 2 al 21 de noviembre</p><svg class="ch" id="ch-lib" role="img" aria-label="Liberados por día"></svg></div>
     <div class="card"><h3>Calidad del producto por día</h3><p class="sub">Porcentaje de piezas conformes</p><svg class="ch" id="ch-cp" role="img" aria-label="Calidad del producto"></svg></div>
   </div>
   <div class="card"><h3>No conformidades de cliente 2026</h3><div class="tw"><table id="t-nc"></table></div></div>
 </section>
 
 <section id="proy">
+  <div class="note mnote" hidden>Dato mensual del reporte: no cambia con la semana.</div>
   <div class="sh"><h2>Proyectos</h2><span class="src man">Hoja PRO</span></div>
   <div class="card"><div class="tw"><table id="t-pro"></table></div></div>
 </section>
 
 </div></main>
 <script>
-const D={"cal":[{"f":"2026-11-02","lib":6.0,"cp":0.95},{"f":"2026-11-03","lib":6.0,"cp":1.0},{"f":"2026-11-04","lib":9.0,"cp":1.0},{"f":"2026-11-05","lib":27.0,"cp":1.0},{"f":"2026-11-06","lib":26.0,"cp":1.0},{"f":"2026-11-09","lib":42.0,"cp":0.93},{"f":"2026-11-10","lib":18.0,"cp":0.98},{"f":"2026-11-11","lib":2.0,"cp":1.0},{"f":"2026-11-12","lib":8.0,"cp":1.0},{"f":"2026-11-13","lib":44.0,"cp":1.0},{"f":"2026-11-17","lib":56.0,"cp":0.88},{"f":"2026-11-18","lib":39.0,"cp":0.9},{"f":"2026-11-19","lib":51.0,"cp":1.0},{"f":"2026-11-20","lib":57.0,"cp":0.97},{"f":"2026-11-21","lib":33.0,"cp":0.94}],"meses":[{"m":"Prom 2025","fab":144459.78,"mod":106.4,"pm":5471.7725125107845},{"m":"Enero","fab":102535.66,"mod":74.3,"pm":5561.716270855857},{"m":"Febrero","fab":154993.34999999998,"mod":92.2,"pm":6774.930685964225},{"m":"Marzo","fab":140095.82,"mod":85.89999999999999,"pm":6572.8652052138395},{"m":"Abril","fab":135071.69,"mod":84.4,"pm":6449.775516587676},{"m":"Mayo","fab":180435.61999999997,"mod":106.2,"pm":6847.317591429716},{"m":"Junio","fab":206139.13,"mod":102.8,"pm":8002.748325963919},{"m":"Julio","fab":319343.0,"mod":147.2,"pm":8281.638527882797},{"m":"Agosto","fab":336001.0,"mod":119.0,"pm":10925.863719400806},{"m":"Septiembre","fab":215221.58,"mod":112.0,"pm":7435.838749999999},{"m":"Octubre","fab":145864.1,"mod":105.0,"pm":5809.306147186147},{"m":"Noviembre","fab":150713.11,"mod":104.0,"pm":6060.142534965034},{"m":"Diciembre","fab":147564.82273974345,"mod":107.0,"pm":6143.310377440467}],"pro":[["Bosques de Cumbres","Pamela Barragan","En diseño","Liberar producción"],["Bosques de Las Misiones","Carlos Rdz","En diseño","Validación con el cliente"],["Departamento Muestra","Dos Duendes","Por confirmar anticipo","Liberar producción"],["Departamentos Colonia","Pamela Barragan","Validación de medidas","Validación con el cliente"],["Alamo","Jorge Espronceda","En instalación","El cliente comprara sus lavabos de sobreponer"],["La Leona / Closet y puerta","KF","En fabricación","Programar visita"],["Lavabos Sierra Alta","Arq Linette","Instalacion Muestra","Validación con el cliente"],["Estacion de Trabajo/ Torre Norte","Pamela Barragan","Pendiente de compra Material","Liberar producción"],["Torres Mil / Lambrin Ascensores","Ramogo North America","Esperando Materia Prima","Instalacion"],["Fraccionamiento AMELIA","GP Vivienda","Visita 6/OCT Validcion medidas","Validación con el cliente"],["Loft Pamela Barragan / Torre Colonia","Pamela Barragan","Levantamiento Medidas 05/OCT","Validación con el cliente"],["Fraccionamiento Real del Valle","Montemorelos","En instalación","Terminar Casas 11 y 12"],["Hospital Regional IMSS","SEDENA","En revsion con el cliente",""]]};
+const D={"cal":[{"f":"2026-11-02","lib":6.0,"cp":0.95},{"f":"2026-11-03","lib":6.0,"cp":1.0},{"f":"2026-11-04","lib":9.0,"cp":1.0},{"f":"2026-11-05","lib":27.0,"cp":1.0},{"f":"2026-11-06","lib":26.0,"cp":1.0},{"f":"2026-11-09","lib":42.0,"cp":0.93},{"f":"2026-11-10","lib":18.0,"cp":0.98},{"f":"2026-11-11","lib":2.0,"cp":1.0},{"f":"2026-11-12","lib":8.0,"cp":1.0},{"f":"2026-11-13","lib":44.0,"cp":1.0},{"f":"2026-11-17","lib":56.0,"cp":0.88},{"f":"2026-11-18","lib":39.0,"cp":0.9},{"f":"2026-11-19","lib":51.0,"cp":1.0},{"f":"2026-11-20","lib":57.0,"cp":0.97},{"f":"2026-11-21","lib":33.0,"cp":0.94}],"meses":[{"m":"Prom 2025","fab":144459.78,"mod":106.4,"pm":5471.7725125107845},{"m":"Enero","fab":102535.66,"mod":74.3,"pm":5561.716270855857},{"m":"Febrero","fab":154993.34999999998,"mod":92.2,"pm":6774.930685964225},{"m":"Marzo","fab":140095.82,"mod":85.89999999999999,"pm":6572.8652052138395},{"m":"Abril","fab":135071.69,"mod":84.4,"pm":6449.775516587676},{"m":"Mayo","fab":180435.61999999997,"mod":106.2,"pm":6847.317591429716},{"m":"Junio","fab":206139.13,"mod":102.8,"pm":8002.748325963919},{"m":"Julio","fab":319343.0,"mod":147.2,"pm":8281.638527882797},{"m":"Agosto","fab":336001.0,"mod":119.0,"pm":10925.863719400806},{"m":"Septiembre","fab":215221.58,"mod":112.0,"pm":7435.838749999999},{"m":"Octubre","fab":145864.1,"mod":105.0,"pm":5809.306147186147},{"m":"Noviembre","fab":150713.11,"mod":104.0,"pm":6060.142534965034},{"m":"Diciembre","fab":147564.82273974345,"mod":107.0,"pm":6143.310377440467}],"pro":[["Bosques de Cumbres","Pamela Barragan","En diseño","Liberar producción"],["Bosques de Las Misiones","Carlos Rdz","En diseño","Validación con el cliente"],["Departamento Muestra","Dos Duendes","Por confirmar anticipo","Liberar producción"],["Departamentos Colonia","Pamela Barragan","Validación de medidas","Validación con el cliente"],["Alamo","Jorge Espronceda","En instalación","El cliente comprara sus lavabos de sobreponer"],["La Leona / Closet y puerta","KF","En fabricación","Programar visita"],["Lavabos Sierra Alta","Arq Linette","Instalacion Muestra","Validación con el cliente"],["Estacion de Trabajo/ Torre Norte","Pamela Barragan","Pendiente de compra Material","Liberar producción"],["Torres Mil / Lambrin Ascensores","Ramogo North America","Esperando Materia Prima","Instalacion"],["Fraccionamiento AMELIA","GP Vivienda","Visita 6/OCT Validcion medidas","Validación con el cliente"],["Loft Pamela Barragan / Torre Colonia","Pamela Barragan","Levantamiento Medidas 05/OCT","Validación con el cliente"],["Fraccionamiento Real del Valle","Montemorelos","En instalación","Terminar Casas 11 y 12"],["Hospital Regional IMSS","SEDENA","En revsion con el cliente",""]],"sem":[{"w":1,"fab":0.0,"mod":21.0,"pm":0.0},{"w":2,"fab":14521.48,"mod":9.0,"pm":6502.660552276866},{"w":3,"fab":52039.94,"mod":23.0,"pm":9118.67344946543},{"w":4,"fab":35974.24,"mod":21.3,"pm":6806.670639267297},{"w":5,"fab":34125.36,"mod":22.0,"pm":6251.399778241431},{"w":6,"fab":22832.51,"mod":23.0,"pm":4000.815579757662},{"w":7,"fab":49897.12,"mod":23.0,"pm":8743.19884590164},{"w":8,"fab":48138.36,"mod":24.2,"pm":8016.755468364721},{"w":9,"fab":45178.36,"mod":21.4,"pm":8508.23350880956},{"w":10,"fab":24432.19,"mod":21.9,"pm":4496.152099408639},{"w":11,"fab":24879.14,"mod":21.9,"pm":4578.402408563515},{"w":12,"fab":45606.13,"mod":20.7,"pm":8879.235763997782},{"w":13,"fab":44962.45,"mod":20.2,"pm":8970.59625710112},{"w":14,"fab":21849.36,"mod":20.7,"pm":4253.937326680922},{"w":15,"fab":23157.88,"mod":20.0,"pm":4666.502638688524},{"w":16,"fab":45102.0,"mod":23.5,"pm":7734.827820020926},{"w":17,"fab":36223.11,"mod":22.3,"pm":6546.415762993457},{"w":18,"fab":44981.23,"mod":22.3,"pm":8129.225599647136},{"w":19,"fab":28159.21,"mod":19.6,"pm":5790.113906323184},{"w":20,"fab":22614.17,"mod":17.8,"pm":5120.157996684472},{"w":21,"fab":48457.9,"mod":24.2,"pm":8069.9702858691235},{"w":22,"fab":72347.98,"mod":24.2,"pm":12048.521476222733},{"w":23,"fab":28747.25,"mod":24.0,"pm":4827.338756830601},{"w":24,"fab":41596.7,"mod":27.3,"pm":6140.715023118956},{"w":25,"fab":63447.2,"mod":27.3,"pm":9366.39623371164},{"w":26,"fab":67412.57,"mod":28.2,"pm":9634.174054644809},{"w":27,"fab":101047.58,"mod":40.0,"pm":10180.957814426229},{"w":28,"fab":100796.49,"mod":39.5,"pm":10284.212119360862},{"w":29,"fab":102852.23,"mod":39.5,"pm":10493.958175223075}]};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n0=v=>Math.round(v).toLocaleString('es-MX'),usd=v=>'$'+n0(v),pct=(v,d)=>(v*100).toFixed(d==null?0:d)+'%';
@@ -356,7 +370,7 @@ function chart(id,cats,series,o){o=o||{};const W=720,H=o.h||250,pl=o.pl||48,pr=o
   const F=o.fmt||n0;
   [0,.25,.5,.75,1].forEach(f=>{const v=mx*f;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${pl-6}" y="${y(v)+3}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--f-mono)">${F(v)}</text>`});
   const bars=series.filter(s=>!s.line),k=bars.length;
-  cats.forEach((c,i)=>{const x0=pl+i*bw,w=bw*.72/k;bars.forEach((s,j)=>{const v=s.v[i]||0;g+=`<rect x="${x0+bw*.14+j*w}" y="${y(v)}" width="${w-1}" height="${Math.max(y(0)-y(v),0)}" fill="${s.c}" rx="2"><title>${esc(c)} · ${s.n}: ${F(v)}</title></rect>`;
+  cats.forEach((c,i)=>{const x0=pl+i*bw,w=bw*.72/k;bars.forEach((s,j)=>{const v=s.v[i]||0;g+=`<rect x="${x0+bw*.14+j*w}" y="${y(v)}" width="${w-1}" height="${Math.max(y(0)-y(v),0)}" fill="${s.cs&&s.cs[i]||s.c}" rx="2"><title>${esc(c)} · ${s.n}: ${F(v)}</title></rect>`;
     if(o.labels&&cats.length<=15)g+=`<text x="${x0+bw*.14+j*w+w/2}" y="${y(v)-4}" text-anchor="middle" font-size="9" fill="var(--ink)" font-family="var(--f-mono)">${(o.lfmt||F)(v)}</text>`});
     if(cats.length<=16||i%2===0)g+=`<text x="${x0+bw/2}" y="${H-10}" text-anchor="middle" font-size="10" fill="var(--muted)" font-family="var(--f-mono)">${esc(c)}</text>`});
   series.filter(s=>s.line).forEach(s=>{const y2=v=>pt+(H-pt-pb)*(1-v/(s.max||1));const pts=s.v.map((v,i)=>`${pl+i*bw+bw/2},${y2(v)}`).join(' ');g+=`<polyline points="${pts}" fill="none" stroke="${s.c}" stroke-width="2"/>`;s.v.forEach((v,i)=>g+=`<circle cx="${pl+i*bw+bw/2}" cy="${y2(v)}" r="3" fill="${s.c}"><title>${esc(cats[i])} · ${s.n}: ${pct(v)}</title></circle>`);
@@ -375,42 +389,89 @@ const COT=[['Julio',25,908358.77],['Agosto',11,415470.86],['Septiembre',35,21091
 const NC=[['23/01/2026','Plomería García','Berlín','1925','Fresno Bruma','La bisagra de la puerta no hace el cierre lento; se necesita cambio de bisagra.'],['02/02/2026','Inventory October Q07213','Oporto','2130','Negro','Perforación de jaladera incorrecta.'],['16/02/2026','EC Barton','Milán','2148','Cobblestone','Frente de cajón pandeado.'],['24/03/2026','Gersa','Berlín','1925','Cendra Esc Expresso','Frente superior despostillado, puerta con exceso de pegamento y frente superior rayado.'],['24/04/2026','Gersa','Berlín','1925','Expresso','Resane de laterales por clavo mal colocado.']];
 const S49=[['Unidades','280','307'],['Fabricación (USD)',usd(26783.97),usd(29955.76)],['Cumplimiento','','110%'],['Facturación real (USD)','',usd(28910.91)],['Fabricado no facturado (USD)','',usd(1044.85)]];
 
-/* ---- resumen ---- */
-$('t-res').innerHTML=
- tile('Fabricación del mes',usd(VENTA),'USD · meta '+usd(META),VENTA>=META?'good':'warn',pct(VENTA/META)+' de la meta')+
- tile('Nacional',pct(NAC_USD/VENTA),'MXN '+n0(NAC_MXN)+' ('+usd(NAC_USD)+' USD)','neutral','venta nacional')+
- tile('Exportación',pct(EXP_USD/VENTA),usd(EXP_USD)+' USD','neutral','venta de exportación')+
- tile('Margen bruto proyectado',pct(.2861,1),'utilidad bruta MXN '+n0(829728.83),'good','proyección de diciembre')+
- tile('Cumplimiento semana 49','110%','307 unidades de 280 planeadas','good','por arriba del plan')+
- tile('Backlog enero 27',usd(BKT[3]),'MXN '+n0(BKT[2]),'neutral','diciembre: '+usd(BKT[1]))+
- tile('Cotizaciones julio–nov',n0(COT.reduce((s,c)=>s+c[1],0)),usd(COT.reduce((s,c)=>s+c[2],0))+' USD cotizados')+
- tile('No conformidades 2026',NC.length,'de cliente, enero a abril','warn','revisar causas');
-/* ---- fabricación ---- */
+/* ---- semanas ---- */
+const W0=new Date('2025-12-29T12:00:00');
+const wMon=w=>new Date(W0.getTime()+7*(w-1)*864e5),iso=d=>d.toISOString().slice(0,10);
+const wOf=ds=>Math.floor((new Date(ds+'T12:00:00')-W0)/(7*864e5))+1;
+const SEM={};D.sem.forEach(s=>SEM[s.w]=s);
+SEM[49]={w:49,fab:29955.76,plan:26783.97,pm:1854.85*19.65,mod:17,und:307,undp:280,cump:1.1,fact:28910.91,nof:1044.85};
+D.cal.forEach(c=>c.w=wOf(c.f));
+NC.forEach(r=>{const[dd,mm,yy]=r[0].split('/');r.w=wOf(yy+'-'+mm+'-'+dd)});
+const WK=[...new Set(Object.keys(SEM).map(Number).concat(D.cal.map(c=>c.w)))].sort((a,b)=>a-b);
+let sw=null;
+function render(){
+  document.querySelectorAll('.mnote').forEach(e=>e.hidden=sw==null);
+  $('w-rng').textContent=sw==null?'':'Lunes '+iso(wMon(sw)).split('-').reverse().join('/')+' al domingo '+iso(new Date(wMon(sw).getTime()+6*864e5)).split('-').reverse().join('/');
+  const S=SEM[sw]||{},cs=sw==null?D.cal:D.cal.filter(c=>c.w===sw),ncs=sw==null?NC:NC.filter(r=>r.w===sw);
+  const lib=cs.reduce((s,c)=>s+c.lib,0),cpm=cs.length?cs.reduce((s,c)=>s+c.cp,0)/cs.length:null,N='—';
+  if(sw==null){
+    $('t-res').innerHTML=
+     tile('Fabricación del mes',usd(VENTA),'USD · meta '+usd(META),VENTA>=META?'good':'warn',pct(VENTA/META)+' de la meta')+
+     tile('Nacional',pct(NAC_USD/VENTA),'MXN '+n0(NAC_MXN)+' ('+usd(NAC_USD)+' USD)','neutral','venta nacional')+
+     tile('Exportación',pct(EXP_USD/VENTA),usd(EXP_USD)+' USD','neutral','venta de exportación')+
+     tile('Margen bruto proyectado',pct(.2861,1),'utilidad bruta MXN '+n0(829728.83),'good','proyección de diciembre')+
+     tile('Cumplimiento semana 49','110%','307 unidades de 280 planeadas','good','por arriba del plan')+
+     tile('Backlog enero 27',usd(BKT[3]),'MXN '+n0(BKT[2]),'neutral','diciembre: '+usd(BKT[1]))+
+     tile('Cotizaciones julio–nov',n0(COT.reduce((s,c)=>s+c[1],0)),usd(COT.reduce((s,c)=>s+c[2],0))+' USD cotizados')+
+     tile('No conformidades 2026',NC.length,'de cliente, enero a abril','warn','revisar causas');
+  }else{
+    $('t-res').innerHTML=
+     tile('Fabricación de la semana',S.fab!=null?usd(S.fab):N,S.plan?'USD · planeado '+usd(S.plan):'USD',S.cump?'good':'',S.cump?pct(S.cump)+' de cumplimiento':'')+
+     tile('Personas MOD',S.mod!=null?S.mod:N,S.mod!=null?'mano de obra directa':'sin dato de esa semana')+
+     tile(S.w===49?'$ por MOD (USD)':'$ por MOD por semana',S.pm!=null?(S.w===49?usd(1854.85):usd(S.pm)):N,S.w===49?'equivale a MXN '+n0(S.pm):'MXN')+
+     tile('Liberados',cs.length?n0(lib):N,cs.length?cs.length+' días con registro':'sin registro diario de esa semana')+
+     tile('Calidad del producto',cpm!=null?pct(cpm,1):N,cpm!=null?'promedio diario':'sin registro diario de esa semana',cpm!=null?(cpm>=.95?'good':'warn'):'',cpm!=null?(cpm>=.95?'en meta':'bajo 95%'):'')+
+     tile('No conformidades',ncs.length,'registradas en la semana',ncs.length?'warn':'good',ncs.length?'revisar':'sin reclamos');
+  }
+  /* productividad */
+  pie('pie-mb',MB.map(x=>({k:x[0],v:x[1],c:x[2],l:pct(x[1],x[1]<.01?2:1)})));
+  tab('t-s49',['','Planeado','Real'],S49.map(r=>R(r,'',['','r','r'])),['','r','r']);
+  if(sw==null){
+    const mm=D.meses.filter(x=>x.m!=='Prom 2025').map(x=>({...x,l:x.m.slice(0,3)}));
+    $('h-fab').textContent='Fabricación acumulada por mes';$('h-pm').textContent='Pesos por persona por semana';
+    chart('ch-fab',mm.map(x=>x.l),[{n:'Fabricación (USD)',c:'var(--c1)',v:mm.map(x=>x.fab)}],{labels:true,lfmt:v=>Math.round(v/1000)+'k'});
+    chart('ch-pm',mm.map(x=>x.l),[{n:'MXN por MOD por semana',c:'var(--c3)',v:mm.map(x=>x.pm)}],{labels:true,lfmt:v=>(v/1000).toFixed(1)+'k'});
+  }else{
+    const ws=Object.keys(SEM).map(Number).filter(w=>w!==49).sort((a,b)=>a-b);
+    const col=(c,w)=>w===sw?'var(--bad)':c;
+    $('h-fab').textContent='Fabricación por semana (la elegida en rojo)';$('h-pm').textContent='Pesos por MOD por semana (la elegida en rojo)';
+    chart('ch-fab',ws.map(w=>'W'+w),[{n:'Fabricación (USD)',c:'var(--c1)',cs:ws.map(w=>col('var(--c1)',w)),v:ws.map(w=>SEM[w].fab)}],{});
+    chart('ch-pm',ws.map(w=>'W'+w),[{n:'MXN por MOD por semana',c:'var(--c3)',cs:ws.map(w=>col('var(--c3)',w)),v:ws.map(w=>SEM[w].pm)}],{});
+  }
+  $('t-cap').innerHTML=tile('Plantilla total','35','personas')+tile('MOD productivos','17','mano de obra directa','neutral','MOD efectiva 16.15')+tile('Unidades por MOD','19.0','productividad diaria')+tile('$ por MOD / semana','$1,855','USD · semana 49')+tile('Instalaciones','6','personas')+tile('MOI','7','coordinadores, embarques, calidad')+tile('Staff','5','personas')+tile('Asistencia promedio','95%','','good','buena asistencia');
+  /* calidad */
+  const cl=cs.map(c=>({...c,l:c.f.slice(8)+'/'+c.f.slice(5,7)}));
+  $('q-sub').textContent=sw==null?'Muebles liberados del 2 al 21 de noviembre':'Muebles liberados en la semana';
+  if(cl.length){chart('ch-lib',cl.map(c=>c.l),[{n:'Liberados',c:'var(--c1)',v:cl.map(c=>c.lib)}],{labels:true});
+    chart('ch-cp',cl.map(c=>c.l),[{n:'Calidad',c:'var(--good)',v:cl.map(c=>c.cp*100)}],{max:100,labels:true,fmt:v=>Math.round(v)+'%'});}
+  else{$('ch-lib').innerHTML='<text x="20" y="40" fill="var(--muted)" font-size="13">Sin registro diario de liberados en esta semana.</text>';$('ch-cp').innerHTML=$('ch-lib').innerHTML}
+  tab('t-nc',['Fecha','Cliente','Modelo','Medida','Color','Motivo'],ncs.length?ncs.map(r=>R(r.map(esc))):['<tr><td colspan="6">Sin no conformidades registradas en esta semana.</td></tr>'],['','','','','','']);
+}
+/* ---- fabricación / planeación / cotizaciones (mensuales) ---- */
 $('meta-v').textContent=usd(VENTA)+' de '+usd(META);$('meta-b').style.width=Math.min(100,VENTA/META*100)+'%';$('meta-t').textContent='Faltan '+usd(META-VENTA)+' para la meta ('+pct(VENTA/META,1)+' alcanzado).';
 pie('pie-ne',[{k:'Nacional',v:NAC_USD,c:'var(--c1)',l:pct(NAC_USD/VENTA)},{k:'Exportación',v:EXP_USD,c:'var(--c2)',l:pct(EXP_USD/VENTA)}]);
 let ac=0;const tt=CLI.reduce((s,c)=>s+c[1],0);
 chart('ch-par',CLI.map(c=>c[0].replace(/^(Proyecto|Departamento|Puertas|Intermetropolitana)( de)? /,'').split(' ')[0]),[{n:'Venta',c:'var(--c1)',v:CLI.map(c=>c[1])},{n:'Acumulado',line:true,max:1,c:'var(--c3)',v:CLI.map(c=>(ac+=c[1])/tt)}],{labels:true,lfmt:v=>(v/1000).toFixed(1)+'k',h:290});
 tab('t-cli',['Cliente','Valor (USD)','MXN','% de la venta'],CLI.map(c=>R([esc(c[0]),usd(c[1]),c[2]?n0(c[2]):'—',pct(c[1]/tt,1)],'',['','r','r','r'])).concat([R(['Total',usd(tt),'',''],'tot',['','r','r','r'])]),['','r','r','r']);
-/* ---- productividad ---- */
-pie('pie-mb',MB.map(x=>({k:x[0],v:x[1],c:x[2],l:pct(x[1],x[1]<.01?2:1)})));
-tab('t-s49',['','Planeado','Real'],S49.map(r=>R(r,'',['','r','r'])),['','r','r']);
-const mm=D.meses.filter(x=>x.m!=='Prom 2025').map(x=>({...x,l:x.m.slice(0,3)}));
-chart('ch-fab',mm.map(x=>x.l),[{n:'Fabricación (USD)',c:'var(--c1)',v:mm.map(x=>x.fab)}],{labels:true,lfmt:v=>Math.round(v/1000)+'k'});
-chart('ch-pm',mm.map(x=>x.l),[{n:'MXN por MOD por semana',c:'var(--c3)',v:mm.map(x=>x.pm)}],{labels:true,lfmt:v=>(v/1000).toFixed(1)+'k'});
-$('t-cap').innerHTML=tile('Plantilla total','35','personas')+tile('MOD productivos','17','mano de obra directa','neutral','MOD efectiva 16.15')+tile('Unidades por MOD','19.0','productividad diaria')+tile('$ por MOD / semana','$1,855','USD · semana 49')+tile('Instalaciones','6','personas')+tile('MOI','7','coordinadores, embarques, calidad')+tile('Staff','5','personas')+tile('Asistencia promedio','95%','','good','buena asistencia');
-/* ---- planeación ---- */
 const f=v=>v==null?'—':n0(v);
 tab('t-bk',['Cliente','Odoo','Dic 26 · MXN','Dic 26 · USD','Ene 27 · MXN','Ene 27 · USD'],BK.map(r=>R([esc(r[0]),esc(r[1]),f(r[2]),f(r[3]),f(r[4]),f(r[5])],'',['','','r','r','r','r'])).concat([R(['Total general','',n0(BKT[0]),n0(BKT[1]),n0(BKT[2]),n0(BKT[3])],'tot',['','','r','r','r','r'])]),['','','r','r','r','r']);
-/* ---- cotizaciones ---- */
 chart('ch-cn',COT.map(c=>c[0]),[{n:'Cotizaciones',c:'var(--c1)',v:COT.map(c=>c[1])}],{labels:true});
 chart('ch-cm',COT.map(c=>c[0]),[{n:'Monto USD',c:'var(--c3)',v:COT.map(c=>c[2])}],{labels:true,lfmt:v=>(v/1e6).toFixed(2)+'M'});
-/* ---- calidad ---- */
-const cl=D.cal.map(c=>({...c,l:c.f.slice(8)+'/'+c.f.slice(5,7)}));
-chart('ch-lib',cl.map(c=>c.l),[{n:'Liberados',c:'var(--c1)',v:cl.map(c=>c.lib)}],{labels:true});
-chart('ch-cp',cl.map(c=>c.l),[{n:'Calidad',c:'var(--good)',v:cl.map(c=>c.cp*100)}],{max:100,labels:true,fmt:v=>Math.round(v)+'%'});
-tab('t-nc',['Fecha','Cliente','Modelo','Medida','Color','Motivo'],NC.map(r=>R(r.map(esc))),['','','','','','']);
 /* ---- proyectos ---- */
 tab('t-pro',['Proyecto','Cliente / área','Estatus','Próximo paso'],D.pro.filter(r=>r[0]).map(r=>R([esc(r[0]),esc(r[1]),r[2]?'<span class="st">'+esc(r[2])+'</span>':'',esc(r[3])])),['','','','']);
+
+/* ---- controles ---- */
+$('w-sel').innerHTML=WK.map(w=>`<option value="${w}">Semana ${w} · ${iso(wMon(w)).slice(5).split('-').reverse().join('/')}</option>`).join('');
+function setW(w){sw=w;if(w!=null)$('w-sel').value=w;$('w-all').setAttribute('aria-pressed',w==null?'true':'false');render()}
+$('w-sel').onchange=e=>setW(+e.target.value);
+$('w-prev').onclick=()=>{const i=WK.indexOf(sw==null?WK[WK.length-1]:sw);setW(WK[Math.max(0,i-1)])};
+$('w-next').onclick=()=>{const i=WK.indexOf(sw==null?WK[0]:sw);setW(WK[Math.min(WK.length-1,i+1)])};
+$('w-all').onclick=()=>setW(null);
+const root=document.documentElement;
+function tema(m){root.setAttribute('data-theme',m);try{localStorage.setItem('woods_tema',m)}catch(e){}$('th').textContent=m==='dark'?'☀ Claro':'🌙 Oscuro'}
+$('th').onclick=()=>tema(root.getAttribute('data-theme')==='dark'?'light':'dark');
+let tm='dark';try{tm=localStorage.getItem('woods_tema')||'dark'}catch(e){}
+tema(tm);setW(null);
 </script>
 </body>
 </html>
