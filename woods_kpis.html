@@ -260,6 +260,14 @@ nav .perrow.on input{border-color:var(--c1)}
 .hero .logo img{height:34px;display:block}
 .note{padding:14px 16px;border:1px dashed var(--line);border-radius:6px;color:var(--muted);font-size:14px}
 a.lnk{color:var(--c1);font-weight:600;text-decoration:none} a.lnk:hover{text-decoration:underline}
+
+.tile.click,tr.clk,.hb .click{cursor:pointer}.tile.click:hover{border-color:var(--c1)}tr.clk:hover td{background:var(--neutral-bg)}
+.bar{cursor:pointer}.bar:hover{opacity:.78}
+.md{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}.md[hidden]{display:none}
+.mdc{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;max-width:960px;width:100%;max-height:86vh;display:flex;flex-direction:column}
+.mdh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}.mdh h3{margin:0;font:700 18px var(--f-disp)}
+.mdh button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:16px}
+.mdb{padding:16px 20px;overflow:auto}.mdb .sub{margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -342,6 +350,7 @@ a.lnk{color:var(--c1);font-weight:600;text-decoration:none} a.lnk:hover{text-dec
 
 </div></main>
 
+<div class="md" id="md" hidden><div class="mdc" role="dialog" aria-modal="true"><div class="mdh"><h3 id="md-t"></h3><button type="button" id="md-x" aria-label="Cerrar">✕</button></div><div class="mdb" id="md-b"></div></div></div>
 <script>
 const SB='https://xzwlbrirzfogbqhywtvj.supabase.co/rest/v1/',KEY='sb_publishable_tCmUG5g7RZbqPPFD3G4U7w_jLrsu01G';
 const PROD=[{"f": "2026-07-01", "cor": null, "arm": 20, "ens": 41, "mA": 30}, {"f": "2026-07-02", "cor": null, "arm": 48, "ens": 26, "mA": null}, {"f": "2026-07-03", "cor": null, "arm": 42, "ens": 51, "mA": null}, {"f": "2026-07-04", "cor": null, "arm": 35, "ens": 47, "mA": null}, {"f": "2026-07-06", "cor": null, "arm": 36, "ens": 46, "mA": null}, {"f": "2026-07-07", "cor": null, "arm": 50, "ens": 58, "mA": null}, {"f": "2026-07-08", "cor": null, "arm": 41, "ens": 33, "mA": null}, {"f": "2026-07-09", "cor": null, "arm": 33, "ens": 31, "mA": null}, {"f": "2026-07-10", "cor": null, "arm": 31, "ens": 39, "mA": null}, {"f": "2026-07-13", "cor": null, "arm": 37, "ens": 30, "mA": null}, {"f": "2026-07-14", "cor": null, "arm": 52, "ens": 28, "mA": null}, {"f": "2026-07-15", "cor": null, "arm": 43, "ens": 26, "mA": null}, {"f": "2026-07-16", "cor": null, "arm": 52, "ens": 44, "mA": null}, {"f": "2026-07-17", "cor": null, "arm": 39, "ens": 54, "mA": null}, {"f": "2026-07-20", "cor": null, "arm": null, "ens": 37, "mA": null}, {"f": "2026-07-21", "cor": null, "arm": 36, "ens": 49, "mA": null}, {"f": "2026-07-22", "cor": null, "arm": 32, "ens": 30, "mA": null}];
@@ -357,7 +366,7 @@ const hoy=new Date().toISOString().slice(0,10),HOYK=hoy.slice(0,7);
 let mes=HOYK,ORD=[],ODO=[],AV=[],MOD=[],blTodos=false;
 const get=async p=>{const r=await fetch(SB+p,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});if(!r.ok)throw new Error(r.status+' '+p.split('?')[0]);return r.json();};
 const getAll=async p=>{let out=[],o=0;for(;;){const r=await get(p+'&limit=1000&offset='+o);out=out.concat(r);if(r.length<1000)return out;o+=1000;}};
-const tile=(k,v,d,st,stTxt)=>`<div class="tile"><span class="k">${k}</span><span class="v">${v}</span><span class="d">${d}</span>${st?`<span class="pill ${st}">${stTxt}</span>`:''}</div>`;
+const tile=(k,v,d,st,stTxt,a)=>`<div class="tile${a?' click':''}"${a?` data-a="${a}" tabindex="0" role="button"`:''}><span class="k">${k}</span><span class="v">${v}</span><span class="d">${d}</span>${st?`<span class="pill ${st}">${stTxt}</span>`:''}</div>`;
 const odoTxt=q=>{const x=odoMap[q];if(!x)return 'No está en Odoo';return (x.facturacion==='invoiced'?'Facturada':x.facturacion==='to invoice'?'Por facturar':'Sin facturar')+' · '+(x.entrega==='full'?'entregada':'entrega pendiente')};
 const lib=l=>Math.min(l.lib||0,l.qty||0),pen=l=>Math.max((l.qty||0)-(l.lib||0),0);
 
@@ -380,13 +389,13 @@ function chart(id,cats,series,o){
   let g='';[0,.25,.5,.75,1].forEach(f=>{const v=Math.round(mx*f);g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${pl-6}" y="${y(v)+3}" text-anchor="end" font-size="10" fill="var(--muted)" font-family="var(--f-mono)">${n0(v)}</text>`;});
   cats.forEach((c,i)=>{
     const x0=pl+i*bw;let tip=`${c}`;series.forEach(s=>tip+=` · ${s.n}: ${n0(s.v[i]||0)}`);
-    if(o.stack){let acc=0;series.forEach(s=>{const v=s.v[i]||0;if(!v)return;const yt=y(acc+v),yb=y(acc);g+=`<rect x="${x0+bw*.18}" y="${yt}" width="${bw*.64}" height="${Math.max(yb-yt-1,0)}" fill="${s.c}" rx="2"><title>${esc(tip)}</title></rect>`;acc+=v;});}
-    else{const k=series.length,w=bw*.72/k;series.forEach((s,j)=>{const v=s.v[i]||0;g+=`<rect x="${x0+bw*.14+j*w}" y="${y(v)}" width="${w-1}" height="${Math.max(y(0)-y(v),0)}" fill="${s.c}" rx="2"><title>${esc(tip)}</title></rect>`;});}
+    if(o.stack){let acc=0;series.forEach(s=>{const v=s.v[i]||0;if(!v)return;const yt=y(acc+v),yb=y(acc);g+=`<rect x="${x0+bw*.18}" y="${yt}" width="${bw*.64}" height="${Math.max(yb-yt-1,0)}" fill="${s.c}" rx="2" class="bar" data-c="${id}|${i}"><title>${esc(tip)}</title></rect>`;acc+=v;});}
+    else{const k=series.length,w=bw*.72/k;series.forEach((s,j)=>{const v=s.v[i]||0;g+=`<rect x="${x0+bw*.14+j*w}" y="${y(v)}" width="${w-1}" height="${Math.max(y(0)-y(v),0)}" fill="${s.c}" rx="2" class="bar" data-c="${id}|${i}"><title>${esc(tip)}</title></rect>`;});}
     if(cats.length<=14||i%Math.ceil(cats.length/14)===0)g+=`<text x="${x0+bw/2}" y="${H-10}" text-anchor="middle" font-size="10" fill="${o.sel===i?'var(--c1)':'var(--muted)'}" font-family="var(--f-mono)" ${o.sel===i?'font-weight="700"':''}>${esc(c)}</text>`;
   });
   svg.innerHTML=g;
 }
-const hb=(items,fmt,color)=>{const mx=Math.max(1,...items.map(i=>i.v));return items.map(i=>`<div><span>${esc(i.k)}</span><b>${fmt(i.v)}</b><span class="t"><i style="width:${i.v/mx*100}%${color?';--c:'+color:''}"></i></span></div>`).join('')||'<span class="sub">Sin datos</span>';};
+const hb=(items,fmt,color,act)=>{const mx=Math.max(1,...items.map(i=>i.v));return items.map(i=>`<div${act?` class="click" data-a="${act}" data-k="${esc(i.k)}" tabindex="0" role="button"`:''}><span>${esc(i.k)}</span><b>${fmt(i.v)}</b><span class="t"><i style="width:${i.v/mx*100}%${color?';--c:'+color:''}"></i></span></div>`).join('')||'<span class="sub">Sin datos</span>';};
 
 /* ---------- render ---------- */
 function render(){
@@ -407,15 +416,15 @@ function render(){
   const valor=L.filter(l=>pen(l)>0&&l.precio>0).reduce((s,l)=>s+l.precio,0);
   const pO=pillD(vM.length,vP.length),pM=pillD(sumM(vM,'MXN'),sumM(vP,'MXN')),pU=pillD(sumM(vM,'USD'),sumM(vP,'USD'));
   $('t-ventas').innerHTML=
-    tile('Órdenes vendidas · '+mesTxt(mes),vM.length,'Odoo · órdenes confirmadas',pO[0],pO[1])+
-    tile('Ventas en MXN',money(sumM(vM,'MXN')),'Subtotal sin IVA · pesos',pM[0],pM[1])+
-    tile('Ventas en USD',money(sumM(vM,'USD')),'Subtotal sin IVA · dólares',pU[0],pU[1])+
-    tile('Backlog abierto',n0(penT),`muebles por liberar · ${ABI.length} órdenes`,'neutral',money(valor)+' con precio en el MRP');
+    tile('Órdenes vendidas · '+mesTxt(mes),vM.length,'Odoo · órdenes confirmadas',pO[0],pO[1],'vend')+
+    tile('Ventas en MXN',money(sumM(vM,'MXN')),'Subtotal sin IVA · pesos',pM[0],pM[1],'vend:MXN')+
+    tile('Ventas en USD',money(sumM(vM,'USD')),'Subtotal sin IVA · dólares',pU[0],pU[1],'vend:USD')+
+    tile('Backlog abierto',n0(penT),`muebles por liberar · ${ABI.length} órdenes`,'neutral',money(valor)+' con precio en el MRP','backlog');
   const pl=tot?Math.round(libT/tot*100):0;
   $('t-oper').innerHTML=
-    tile('Liberado',pl+'%',`${n0(libT)} de ${n0(tot)} muebles abiertos`,pl>=50?'good':pl>=25?'warn':'bad','de la cartera abierta')+
-    tile('Vencido sin liberar',n0(vencQ),`${vencO} órdenes con compromiso pasado`,vencQ?'bad':'good',vencQ?nFact+' ya facturadas en Odoo':'al corriente')+
-    tile('Compromisos de '+mesTxt(mes),n0(cmQ),`${n0(cmL)} liberados`,cmQ&&cmL/cmQ>=.5?'good':'warn',(cmQ?Math.round(cmL/cmQ*100):0)+'% liberado')+
+    tile('Liberado',pl+'%',`${n0(libT)} de ${n0(tot)} muebles abiertos`,pl>=50?'good':pl>=25?'warn':'bad','de la cartera abierta','backlog')+
+    tile('Vencido sin liberar',n0(vencQ),`${vencO} órdenes con compromiso pasado`,vencQ?'bad':'good',vencQ?nFact+' ya facturadas en Odoo':'al corriente','vencido')+
+    tile('Compromisos de '+mesTxt(mes),n0(cmQ),`${n0(cmL)} liberados`,cmQ&&cmL/cmQ>=.5?'good':'warn',(cmQ?Math.round(cmL/cmQ*100):0)+'% liberado','compmes')+
     tile('Despiece cargado',`${conDesp}<small style="font-size:16px;color:var(--muted)"> / ${ABI.length}</small>`,'órdenes abiertas con despiece','neutral','ver en Órdenes y despiece');
   const pf=PROD.filter(p=>p.arm),pe=PROD.filter(p=>p.ens),av=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
   const ult=PROD.length?PROD[PROD.length-1].f:'';
@@ -427,18 +436,18 @@ function render(){
   const bc={};L.forEach(l=>{const c=bc[l.cliente]=bc[l.cliente]||{k:l.cliente,o:new Set(),p:0,v:0,vc:0};c.o.add(l.orden);c.p+=pen(l);if(pen(l)>0)c.v+=l.precio||0;if(l.fecha&&l.fecha<hoy)c.vc+=pen(l);});
   const bl=Object.values(bc).sort((a,b)=>b.p-a.p),vis=blTodos?bl:bl.slice(0,12);
   $('bl-sub').textContent=`${bl.length} clientes con órdenes abiertas · ${n0(penT)} muebles pendientes`;
-  $('bl').innerHTML='<thead><tr><th>Cliente</th><th class="r">Órdenes</th><th class="r">Pendientes</th><th class="r">Vencido</th><th class="r">Valor MXN</th></tr></thead><tbody>'+vis.map(c=>`<tr><td>${esc(c.k)}</td><td class="r">${c.o.size}</td><td class="r">${n0(c.p)}</td><td class="r" style="${c.vc?'color:var(--bad)':''}">${n0(c.vc)}</td><td class="r">${c.v?money(c.v):'—'}</td></tr>`).join('')+'</tbody>';
+  $('bl').innerHTML='<thead><tr><th>Cliente</th><th class="r">Órdenes</th><th class="r">Pendientes</th><th class="r">Vencido</th><th class="r">Valor MXN</th></tr></thead><tbody>'+vis.map(c=>`<tr class="clk" data-a="cli" data-k="${esc(c.k)}" tabindex="0"><td>${esc(c.k)}</td><td class="r">${c.o.size}</td><td class="r">${n0(c.p)}</td><td class="r" style="${c.vc?'color:var(--bad)':''}">${n0(c.vc)}</td><td class="r">${c.v?money(c.v):'—'}</td></tr>`).join('')+'</tbody>';
   $('bl-more').style.display=bl.length>12?'':'none';$('bl-more').textContent=blTodos?'Ver menos':'Ver todos los clientes';
 
   /* ventas por mes + clientes del mes */
-  const m12=[];for(let i=11;i>=0;i--)m12.push(addMes(HOYK,-i));
+  const m12=[];for(let i=11;i>=0;i--)m12.push(addMes(HOYK,-i));X.m12=m12;X.mes=mes;X.L=L;X.venc=venc;X.vv=vv;X.mesDe=mesDe;
   chart('ch-ventas',m12.map(mesTxt),[{n:'Órdenes',c:'var(--c1)',v:m12.map(k=>vv.filter(r=>mesDe(r)===k).length)}],{sel:m12.indexOf(mes)});
   const cm={};vM.forEach(r=>{const o=cm[r.cliente]=cm[r.cliente]||{k:r.cliente,v:0};o.v++;});
   $('cl-sub').textContent=vM.length?`${vM.length} órdenes en ${mesTxt(mes)}`:'Sin ventas registradas en este mes';
-  $('cl-mes').innerHTML=hb(Object.values(cm).sort((a,b)=>b.v-a.v).slice(0,8),n0);
+  $('cl-mes').innerHTML=hb(Object.values(cm).sort((a,b)=>b.v-a.v).slice(0,8),n0,null,'clmes');
 
   /* compromisos por mes */
-  const ck=[];for(let i=-5;i<=8;i++)ck.push(addMes(HOYK,i));
+  const ck=[];for(let i=-5;i<=8;i++)ck.push(addMes(HOYK,i));X.ck=ck;
   const ant=ck[0],cats=['Antes'].concat(ck.map(mesTxt)),cl=cats.map(()=>0),cp=cats.map(()=>0);
   L.forEach(l=>{if(!l.fecha)return;const k=l.fecha.slice(0,7),i=k<ant?0:ck.indexOf(k)+1;if(i<0)return;cl[i]+=lib(l);cp[i]+=pen(l);});
   chart('ch-comp',cats,[{n:'Liberado',c:'var(--good)',v:cl},{n:'Pendiente',c:'var(--c1)',v:cp}],{stack:true});
@@ -451,9 +460,10 @@ function render(){
   $('t-op2').innerHTML=
     tile('Avance en planta',mueblesDesp?pAv+'%':'—',mueblesDesp?`${n0(mueblesDesp)} muebles con despiece`:'aún sin despiece cargado','neutral','promedio de las 6 etapas')+
     tile('Órdenes con despiece',`${conDesp}<small style="font-size:16px;color:var(--muted)"> / ${ABI.length}</small>`,'abiertas','neutral','sube el despiece en Órdenes')+
-    tile('Vencido sin liberar',n0(vencQ),`${vencO} órdenes`,vencQ?'bad':'good',vencQ?'compromiso pasado':'al corriente');
+    tile('Vencido sin liberar',n0(vencQ),`${vencO} órdenes`,vencQ?'bad':'good',vencQ?'compromiso pasado':'al corriente','vencido');
   $('op-etapas').innerHTML=mueblesDesp?hb(ET.map(([k,t])=>({k:t,v:Math.min(hech[k]||0,mueblesDesp)})),v=>`${n0(v)} / ${n0(mueblesDesp)}`):'<span class="sub">Cuando se cargue el despiece y el avance de las órdenes, aparece aquí por etapa.</span>';
   const dias=f=>Math.round((new Date(hoy)-new Date(f))/864e5),bk=[['0-30',0],['31-90',0],['91-180',0],['181-365',0],['+365',0]];
+  X.dias=dias;
   venc.forEach(l=>{const d=dias(l.fecha),i=d<=30?0:d<=90?1:d<=180?2:d<=365?3:4;bk[i][1]+=pen(l);});
   chart('ch-aging',bk.map(b=>b[0]+' d'),[{n:'Muebles',c:'var(--bad)',v:bk.map(b=>b[1])}],{h:220});
 
@@ -478,6 +488,35 @@ $('m-next').onclick=()=>{if(mes>=HOYK)return;mes=addMes(mes,1);$('per-mes').valu
 $('m-hoy').onclick=()=>{mes=HOYK;$('per-mes').value=mes;render();};
 $('bl-more').onclick=()=>{blTodos=!blTodos;render();};
 
+/* ---- detalle al hacer clic ---- */
+let X={};
+const openM=(ti,h)=>{$('md-t').textContent=ti;$('md-b').innerHTML=h;$('md').hidden=false};
+$('md-x').onclick=()=>$('md').hidden=true;$('md').onclick=e=>{if(e.target.id==='md')$('md').hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('md').hidden=true;if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&(e.target.dataset.a)){e.preventDefault();e.target.click()}});
+const aggOrd=ls=>{const m={};ls.forEach(l=>{const o=m[l.orden]=m[l.orden]||{orden:l.orden,cliente:l.cliente,q:0,p:0,f:null};o.q+=l.qty||0;o.p+=pen(l);if(pen(l)>0&&l.fecha&&(!o.f||l.fecha<o.f))o.f=l.fecha});return Object.values(m).sort((a,b)=>b.p-a.p)};
+const tOrd=rows=>`<p class="sub">${rows.length} órdenes · ${n0(rows.reduce((s,o)=>s+o.p,0))} muebles pendientes</p><div class="tw"><table><thead><tr><th>Orden</th><th>Cliente</th><th>Compromiso</th><th>Odoo</th><th class="r">Muebles</th><th class="r">Pendientes</th></tr></thead><tbody>${rows.map(o=>`<tr><td>${esc(o.orden)}</td><td>${esc(o.cliente)}</td><td>${esc(o.f||'—')}</td><td>${esc(odoTxt(o.orden))}</td><td class="r">${n0(o.q)}</td><td class="r"><b>${n0(o.p)}</b></td></tr>`).join('')||'<tr><td colspan="6">Sin órdenes.</td></tr>'}</tbody></table></div>`;
+const vTab=rs=>{const sub=r=>+(r.subtotal!=null?r.subtotal:r.total)||0;const mx=rs.reduce((s,r)=>s+(r.moneda==='MXN'?sub(r):0),0),us=rs.reduce((s,r)=>s+(r.moneda==='USD'?sub(r):0),0);return `<p class="sub">${rs.length} órdenes · MXN ${n0(mx)} · USD ${n0(us)} (subtotal sin IVA)</p><div class="tw"><table><thead><tr><th>Orden</th><th>Cliente</th><th>Fecha</th><th>Moneda</th><th class="r">Subtotal</th><th>Facturación</th></tr></thead><tbody>${rs.sort((a,b)=>sub(b)-sub(a)).map(r=>`<tr><td>${esc(r.orden)}</td><td>${esc(r.cliente)}</td><td>${esc((r.fecha_orden||'').slice(0,10))}</td><td>${esc(r.moneda)}</td><td class="r">${n0(sub(r))}</td><td>${esc(r.facturacion==='invoiced'?'Facturada':r.facturacion==='to invoice'?'Por facturar':'Sin facturar')}</td></tr>`).join('')||'<tr><td colspan="6">Sin órdenes.</td></tr>'}</tbody></table></div>`};
+const vMes=(k,mo)=>X.vv.filter(r=>X.mesDe(r)===k&&(!mo||r.moneda===mo));
+const lineasMes=k=>X.L.filter(l=>l.fecha&&l.fecha.slice(0,7)===k);
+function detalle(a,k){
+  const mt=mesLargo(X.mes);
+  if(a==='backlog')openM('Backlog abierto · órdenes con muebles por liberar',tOrd(aggOrd(X.L)));
+  else if(a==='vencido')openM('Vencido sin liberar',tOrd(aggOrd(X.venc)));
+  else if(a==='compmes')openM('Compromisos de '+mt,tOrd(aggOrd(lineasMes(X.mes))));
+  else if(a==='vend')openM('Órdenes vendidas · '+mt,vTab(vMes(X.mes)));
+  else if(a==='vend:MXN')openM('Ventas en pesos · '+mt,vTab(vMes(X.mes,'MXN')));
+  else if(a==='vend:USD')openM('Ventas en dólares · '+mt,vTab(vMes(X.mes,'USD')));
+  else if(a==='cli')openM(k,tOrd(aggOrd(X.L.filter(l=>l.cliente===k))));
+  else if(a==='clmes')openM(k+' · '+mt,vTab(vMes(X.mes).filter(r=>r.cliente===k)));
+}
+function detalleBarra(id,i){
+  if(id==='ch-ventas'){const k=X.m12[i];openM('Órdenes vendidas · '+mesLargo(k),vTab(vMes(k)))}
+  else if(id==='ch-comp'){const ls=i===0?X.L.filter(l=>l.fecha&&l.fecha.slice(0,7)<X.ck[0]):lineasMes(X.ck[i-1]);openM(i===0?'Compromisos anteriores a '+mesLargo(X.ck[0]):'Compromisos de '+mesLargo(X.ck[i-1]),tOrd(aggOrd(ls)))}
+  else if(id==='ch-aging'){const nm=['0 a 30','31 a 90','91 a 180','181 a 365','más de 365'][i];const ix=l=>{const d=X.dias(l.fecha);return d<=30?0:d<=90?1:d<=180?2:d<=365?3:4};openM('Vencido de '+nm+' días',tOrd(aggOrd(X.venc.filter(l=>ix(l)===i))))}
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-c]');if(b){const[id,i]=b.dataset.c.split('|');detalleBarra(id,+i);return}
+  const a=e.target.closest('[data-a]');if(a)detalle(a.dataset.a,a.dataset.k)});
 const root=document.documentElement;
 function tema(m){root.setAttribute('data-theme',m);try{localStorage.setItem('woods_tema',m)}catch(e){}$('th').textContent=m==='dark'?'☀ Claro':'🌙 Oscuro'}
 $('th').onclick=()=>tema(root.getAttribute('data-theme')==='dark'?'light':'dark');
