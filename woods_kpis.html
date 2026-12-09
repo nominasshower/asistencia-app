@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -247,11 +247,11 @@ nav .perrow.on input{border-color:var(--c1)}
   --rule:#5C3D28; --on-navy-muted:#D9C7B0; --neutral-bg:#F1E9DC; --neutral:#7A6A57;
   --f-disp:'Fraunces',Georgia,serif; --f-body:'Work Sans',system-ui,sans-serif;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+:root[data-theme="dark"]{
   --navy:#140c08; --navy-2:#2b1a10; --ink:#F3E9DC; --muted:#B59F86;
   --bg:#1a110c; --surface:#241812; --line:#3a2a20; --grid:#2d2018;
   --c1:#D08A4A; --c2:#8A5A35; --c3:#E8C9A0; --c4:#7A6A57; --rule:#C07A3E; --neutral-bg:#2d2018; --neutral:#B59F86;
-  color-scheme:dark}}
+  color-scheme:dark}
 .hero h1{font-weight:700;font-stretch:100%;text-transform:none;letter-spacing:-.01em;font-size:clamp(34px,5vw,56px)}
 .sh h2{font-stretch:100%;text-transform:none;font-size:28px;font-weight:700;letter-spacing:0}
 .tile .v{font-stretch:100%;font-weight:700}
@@ -281,6 +281,7 @@ a.lnk{color:var(--c1);font-weight:600;text-decoration:none} a.lnk:hover{text-dec
   <select id="per-mes" aria-label="Mes que se consulta"></select>
   <button type="button" class="mbtn" id="m-next" aria-label="Mes siguiente">›</button>
   <button type="button" class="chipb" id="m-hoy">Mes actual</button>
+  <button type="button" class="chipb" id="th" style="margin-left:auto" aria-label="Cambiar tema">☀ Claro</button>
 </div></nav>
 
 <main class="pad"><div class="in">
@@ -477,6 +478,10 @@ $('m-next').onclick=()=>{if(mes>=HOYK)return;mes=addMes(mes,1);$('per-mes').valu
 $('m-hoy').onclick=()=>{mes=HOYK;$('per-mes').value=mes;render();};
 $('bl-more').onclick=()=>{blTodos=!blTodos;render();};
 
+const root=document.documentElement;
+function tema(m){root.setAttribute('data-theme',m);try{localStorage.setItem('woods_tema',m)}catch(e){}$('th').textContent=m==='dark'?'☀ Claro':'🌙 Oscuro'}
+$('th').onclick=()=>tema(root.getAttribute('data-theme')==='dark'?'light':'dark');
+let tm='dark';try{tm=localStorage.getItem('woods_tema')||'dark'}catch(e){}tema(tm);
 (async()=>{
   try{
     [ORD,ODO,AV,MOD]=await Promise.all([
