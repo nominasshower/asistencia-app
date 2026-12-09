@@ -38,7 +38,7 @@ def main():
     x = lambda m, f, a, k=None: o.execute_kw(DB, uid, PWD, m, f, a, k or {})
 
     campos = ["name", "state", "delivery_status", "invoice_status", "date_order", "commitment_date",
-              "amount_total", "currency_id", "partner_id", "company_id"]
+              "amount_total", "amount_untaxed", "currency_id", "partner_id", "company_id"]
     filas = {}
     ahora = datetime.now(timezone.utc).isoformat()
 
@@ -53,7 +53,7 @@ def main():
             "fecha_orden": (r["date_order"] or "")[:10] or None,
             "fecha_compromiso": (r["commitment_date"] or "")[:10] or None,
             "moneda": (r["currency_id"] or [0, ""])[1],
-            "total": r["amount_total"],
+            "total": r["amount_total"], "subtotal": r["amount_untaxed"],
             "actualizado": ahora,
         }
 

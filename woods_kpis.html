@@ -357,6 +357,7 @@ let mes=HOYK,ORD=[],ODO=[],AV=[],MOD=[],blTodos=false;
 const get=async p=>{const r=await fetch(SB+p,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});if(!r.ok)throw new Error(r.status+' '+p.split('?')[0]);return r.json();};
 const getAll=async p=>{let out=[],o=0;for(;;){const r=await get(p+'&limit=1000&offset='+o);out=out.concat(r);if(r.length<1000)return out;o+=1000;}};
 const tile=(k,v,d,st,stTxt)=>`<div class="tile"><span class="k">${k}</span><span class="v">${v}</span><span class="d">${d}</span>${st?`<span class="pill ${st}">${stTxt}</span>`:''}</div>`;
+const odoTxt=q=>{const x=odoMap[q];if(!x)return 'No está en Odoo';return (x.facturacion==='invoiced'?'Facturada':x.facturacion==='to invoice'?'Por facturar':'Sin facturar')+' · '+(x.entrega==='full'?'entregada':'entrega pendiente')};
 const lib=l=>Math.min(l.lib||0,l.qty||0),pen=l=>Math.max((l.qty||0)-(l.lib||0),0);
 
 /* ---------- datos derivados ---------- */
@@ -389,7 +390,7 @@ const hb=(items,fmt,color)=>{const mx=Math.max(1,...items.map(i=>i.v));return it
 /* ---------- render ---------- */
 function render(){
   const vv=ventasSale(),mesDe=r=>r.fecha_orden.slice(0,7);
-  const sumM=(a,m)=>a.filter(r=>r.moneda===m).reduce((s,r)=>s+(+r.total||0),0);
+  const sumM=(a,m)=>a.filter(r=>r.moneda===m).reduce((s,r)=>s+(+(r.subtotal!=null?r.subtotal:r.total)||0),0);
   const vM=vv.filter(r=>mesDe(r)===mes),vP=vv.filter(r=>mesDe(r)===addMes(mes,-1));
   const enCurso=mes===HOYK,pillD=(a,b)=>{if(!b)return['neutral','sin mes anterior'];const d=(a-b)/b*100;return[d>=0?'good':'warn',(d>=0?'▲ ':'▼ ')+Math.abs(Math.round(d))+'% vs mes anterior'+(enCurso?' (parcial)':'')];};
   $('h-mes').textContent=mesLargo(mes);
@@ -400,18 +401,19 @@ function render(){
   const tot=L.reduce((s,l)=>s+(l.qty||0),0),libT=L.reduce((s,l)=>s+lib(l),0),penT=tot-libT;
   const venc=L.filter(l=>l.fecha&&l.fecha<hoy&&pen(l)>0),vencQ=venc.reduce((s,l)=>s+pen(l),0),vencO=new Set(venc.map(l=>l.orden)).size;
   const LM=L.filter(l=>l.fecha&&l.fecha.slice(0,7)===mes),cmQ=LM.reduce((s,l)=>s+(l.qty||0),0),cmL=LM.reduce((s,l)=>s+lib(l),0);
+  const odoF=o=>{const x=odoMap[o];return x&&x.facturacion==='invoiced'};const nFact=new Set(venc.filter(l=>odoF(l.orden)).map(l=>l.orden)).size;
   const conDesp=ABI.filter(o=>MOD.some(m=>m.orden===o.orden)).length;
   const valor=L.filter(l=>pen(l)>0&&l.precio>0).reduce((s,l)=>s+l.precio,0);
   const pO=pillD(vM.length,vP.length),pM=pillD(sumM(vM,'MXN'),sumM(vP,'MXN')),pU=pillD(sumM(vM,'USD'),sumM(vP,'USD'));
   $('t-ventas').innerHTML=
     tile('Órdenes vendidas · '+mesTxt(mes),vM.length,'Odoo · órdenes confirmadas',pO[0],pO[1])+
-    tile('Ventas en MXN',money(sumM(vM,'MXN')),'Total de órdenes en pesos',pM[0],pM[1])+
-    tile('Ventas en USD',money(sumM(vM,'USD')),'Total de órdenes en dólares',pU[0],pU[1])+
+    tile('Ventas en MXN',money(sumM(vM,'MXN')),'Subtotal sin IVA · pesos',pM[0],pM[1])+
+    tile('Ventas en USD',money(sumM(vM,'USD')),'Subtotal sin IVA · dólares',pU[0],pU[1])+
     tile('Backlog abierto',n0(penT),`muebles por liberar · ${ABI.length} órdenes`,'neutral',money(valor)+' con precio en el MRP');
   const pl=tot?Math.round(libT/tot*100):0;
   $('t-oper').innerHTML=
     tile('Liberado',pl+'%',`${n0(libT)} de ${n0(tot)} muebles abiertos`,pl>=50?'good':pl>=25?'warn':'bad','de la cartera abierta')+
-    tile('Vencido sin liberar',n0(vencQ),`${vencO} órdenes con compromiso pasado`,vencQ?'bad':'good',vencQ?'requiere atención':'al corriente')+
+    tile('Vencido sin liberar',n0(vencQ),`${vencO} órdenes con compromiso pasado`,vencQ?'bad':'good',vencQ?nFact+' ya facturadas en Odoo':'al corriente')+
     tile('Compromisos de '+mesTxt(mes),n0(cmQ),`${n0(cmL)} liberados`,cmQ&&cmL/cmQ>=.5?'good':'warn',(cmQ?Math.round(cmL/cmQ*100):0)+'% liberado')+
     tile('Despiece cargado',`${conDesp}<small style="font-size:16px;color:var(--muted)"> / ${ABI.length}</small>`,'órdenes abiertas con despiece','neutral','ver en Órdenes y despiece');
   const pf=PROD.filter(p=>p.arm),pe=PROD.filter(p=>p.ens),av=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
@@ -457,7 +459,7 @@ function render(){
   /* clientes: atrasadas */
   const por={};venc.forEach(l=>{const o=por[l.orden]=por[l.orden]||{orden:l.orden,cliente:l.cliente,f:l.fecha,p:0,q:0};if(l.fecha<o.f)o.f=l.fecha;o.p+=pen(l);o.q+=l.qty||0;});
   const atr=Object.values(por).sort((a,b)=>dias(b.f)-dias(a.f)).slice(0,15);
-  $('atr').innerHTML='<thead><tr><th>Orden</th><th>Cliente</th><th>Compromiso</th><th class="r">Días de atraso</th><th class="r">Muebles</th><th class="r">Pendientes</th></tr></thead><tbody>'+atr.map(o=>`<tr><td>${esc(o.orden)}</td><td>${esc(o.cliente)}</td><td>${esc(o.f)}</td><td class="r" style="color:var(--bad)">${dias(o.f)}</td><td class="r">${n0(o.q)}</td><td class="r"><b>${n0(o.p)}</b></td></tr>`).join('')+'</tbody>';
+  $('atr').innerHTML='<thead><tr><th>Orden</th><th>Cliente</th><th>Odoo</th><th>Compromiso</th><th class="r">Días de atraso</th><th class="r">Muebles</th><th class="r">Pendientes</th></tr></thead><tbody>'+atr.map(o=>`<tr><td>${esc(o.orden)}</td><td>${esc(o.cliente)}</td><td>${esc(odoTxt(o.orden))}</td><td>${esc(o.f)}</td><td class="r" style="color:var(--bad)">${dias(o.f)}</td><td class="r">${n0(o.q)}</td><td class="r"><b>${n0(o.p)}</b></td></tr>`).join('')+'</tbody>';
 
   /* productividad */
   chart('ch-prod',PROD.map(p=>p.f.slice(8)+'/'+p.f.slice(5,7)),[{n:'Armado',c:'var(--c1)',v:PROD.map(p=>p.arm||0)},{n:'Ensamble final',c:'var(--c3)',v:PROD.map(p=>p.ens||0)}]);
