@@ -303,22 +303,13 @@ td.r,th.r{text-align:right}
   </div>
 </header>
 <nav class="pad" aria-label="Secciones"><div class="in">
-  <a href="#resumen">Resumen</a><a href="#produccion">Producción</a><a href="#liberacion">Liberación</a><a href="#ordenes">Órdenes en proceso</a><a href="#calidad">Calidad</a><a href="#personal">Productividad y personal</a><a href="#proyectos">Proyectos</a>
+  <a href="#resumen">Resumen</a><a href="#liberacion">Liberación</a><a href="#ordenes">Órdenes en proceso</a><a href="#calidad">Calidad</a><a href="#personal">Productividad y personal</a><a href="#proyectos">Proyectos</a>
 </div></nav>
 <main class="pad pad2"><div class="in">
 
 <section id="resumen">
   <div class="sh"><h2>Resumen de planta</h2><span class="src auto">Datos al día</span></div>
   <div class="tiles t4" id="t-res"></div>
-</section>
-
-<section id="produccion">
-  <div class="sh"><h2>Producción</h2><span class="src auto">Compromisos del mes · despiece y avance</span></div>
-  <div class="g2">
-    <div class="card"><h3>Avance por etapa</h3><p class="sub" id="et-sub">Muebles que ya pasaron cada etapa</p><div class="hb" id="et"></div></div>
-    <div class="card"><h3>Muebles liberados y pendientes por mes</h3><p class="sub">Este mes y los próximos tres, según el compromiso</p><svg class="ch" id="ch-comp" role="img" aria-label="Liberados y pendientes por mes"></svg>
-      <div class="legend"><span><i style="--c:var(--good)"></i>Liberado</span><span><i style="--c:var(--c1)"></i>Pendiente</span></div></div>
-  </div>
 </section>
 
 <section id="liberacion">
@@ -458,12 +449,6 @@ function pinta(){
     tile('Liberados este mes',n0(mesLib),'muebles con compromiso de '+mesTxt(HOYK))+
     tile('Personas en producción',n0(D.res.cap.mod),'MOD · semana '+D.res.w)+
     tile('Calidad del producto',pct(D.cal.reduce((s,c)=>s+c.cp,0)/D.cal.length,1),'promedio diario · '+cl0+' al '+cl1,'good','en meta');
-  $('et').innerHTML=mueb?hbar(ET.map(([k,t])=>({k:t,v:Math.min(hech[k]||0,mueb),t:mueb})),r=>n0(r.v)+' / '+n0(mueb)):'<span class="sub">Cuando se cargue el despiece y el avance de las órdenes, aparece aquí por etapa.</span>';
-  $('et-sub').textContent='Muebles que ya pasaron cada etapa · '+n0(conDesp)+' órdenes con despiece';
-  const ck=[];for(let i=0;i<=3;i++)ck.push(addMes(HOYK,i));
-  const cats=ck.map(mesTxt),cl=cats.map(()=>0),cp=cats.map(()=>0);
-  ORD.forEach(o=>{const od=ODm[o.orden];if(od&&(od.estado==='cancel'||od.estado==='draft'))return;(o.lineas||[]).forEach(l=>{if(!l.fecha)return;const i=ck.indexOf(l.fecha.slice(0,7));if(i<0)return;cl[i]+=lib(l);cp[i]+=pen(l)})});
-  chart('ch-comp',cats,[{n:'Liberado',c:'var(--good)',v:cl},{n:'Pendiente',c:'var(--c1)',v:cp}],{stack:true});
   /* órdenes en proceso: despiece+avance si hay; si no, lo liberado del Global (MRP) */
   const rows=ABI.map(o=>{const ls=o.lineas||[],q=ls.reduce((s,l)=>s+(l.qty||0),0),li=ls.reduce((s,l)=>s+lib(l),0),pe=ls.reduce((s,l)=>s+pen(l),0),
     fs=ls.filter(l=>pen(l)>0).map(l=>l.fecha).filter(Boolean).sort(),m=MDm[o.orden],h=hO[o.orden]||{},
