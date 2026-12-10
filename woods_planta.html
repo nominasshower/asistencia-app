@@ -435,22 +435,24 @@ function pinta(){
   const ODm={};ODO.forEach(o=>ODm[o.orden]=o);
   const ABI=ORD.filter(o=>{const od=ODm[o.orden];return!(od&&(od.estado==='cancel'||od.estado==='draft'))}).map(o=>Object.assign({},o,{lineas:(o.lineas||[]).filter(l=>l.fecha&&l.fecha.slice(0,7)===HOYK)})).filter(o=>o.lineas.some(l=>(l.qty||0)>0));
   const L=[];ABI.forEach(o=>(o.lineas||[]).forEach(l=>L.push(Object.assign({orden:o.orden},l))));
-  const penT=L.reduce((s,l)=>s+pen(l),0),libT=L.reduce((s,l)=>s+lib(l),0),totT=L.reduce((s,l)=>s+(l.qty||0),0);
+  const LQ={};LB.filter(r=>r[0].slice(0,7)===HOYK).forEach(r=>LQ[r[1]]=(LQ[r[1]]||0)+r[3]);
+  const qO=o=>(o.lineas||[]).reduce((s,l)=>s+(l.qty||0),0),liO=o=>Math.min(qO(o),Math.max((o.lineas||[]).reduce((s,l)=>s+lib(l),0),LQ[o.orden]||0));
+  const totT=ABI.reduce((s,o)=>s+qO(o),0),libT=ABI.reduce((s,o)=>s+liO(o),0),penT=totT-libT;
   const MDm={};MOD.forEach(m=>MDm[m.orden]=(MDm[m.orden]||0)+m.cantidad);
   const conDesp=ABI.filter(o=>MDm[o.orden]).length;
   const mueb=ABI.reduce((s,o)=>s+(MDm[o.orden]||0),0);
   const hech={},hO={};AV.forEach(a=>{if(!MDm[a.orden]||!ABI.some(o=>o.orden===a.orden))return;hech[a.etapa]=(hech[a.etapa]||0)+(a.hechas||0);(hO[a.orden]=hO[a.orden]||{})[a.etapa]=a.hechas||0});
   const avTot=ET.reduce((s,[k])=>s+Math.min(hech[k]||0,mueb),0),pAv=mueb?Math.round(avTot/(mueb*ET.length)*100):0;
-  const mesLib=L.filter(l=>l.fecha&&l.fecha.slice(0,7)===HOYK).reduce((s,l)=>s+lib(l),0);
+  const mesLib=LB.filter(r=>r[0].slice(0,7)===HOYK).reduce((s,r)=>s+r[3],0);
   $('t-res').innerHTML=
     tile('Órdenes del mes',n0(ABI.length),n0(penT)+' muebles por entregar en '+mesTxt(HOYK))+
     tile('Avance de lo liberado',totT?Math.round(libT/totT*100)+'%':'—',n0(libT)+' de '+n0(totT)+' muebles','good','compromisos de '+mesTxt(HOYK))+
     tile('Avance en planta',mueb?pAv+'%':'—',mueb?n0(mueb)+' muebles con despiece':'aún sin despiece','neutral','promedio de las 6 etapas')+
-    tile('Liberados este mes',n0(mesLib),'muebles con compromiso de '+mesTxt(HOYK))+
+    tile('Liberados este mes',n0(mesLib),'muebles liberados en '+mesTxt(HOYK),'good','registro diario de planta')+
     tile('Personas en producción',n0(D.res.cap.mod),'MOD · semana '+D.res.w)+
     tile('Calidad del producto',pct(D.cal.reduce((s,c)=>s+c.cp,0)/D.cal.length,1),'promedio diario · '+cl0+' al '+cl1,'good','en meta');
   /* órdenes en proceso: despiece+avance si hay; si no, lo liberado del Global (MRP) */
-  const rows=ABI.map(o=>{const ls=o.lineas||[],q=ls.reduce((s,l)=>s+(l.qty||0),0),li=ls.reduce((s,l)=>s+lib(l),0),pe=ls.reduce((s,l)=>s+pen(l),0),
+  const rows=ABI.map(o=>{const ls=o.lineas||[],q=ls.reduce((s,l)=>s+(l.qty||0),0),li=liO(o),pe=Math.max(q-li,0),
     fs=ls.filter(l=>pen(l)>0).map(l=>l.fecha).filter(Boolean).sort(),m=MDm[o.orden],h=hO[o.orden]||{},
     pl=m?Math.round(ET.reduce((s,[k])=>s+Math.min(h[k]||0,m),0)/(m*ET.length)*100):null;
     return{orden:o.orden,q,li,pe,f:fs[0]||(ls.map(l=>l.fecha).filter(Boolean).sort()[0])||'',pl,pc:q?Math.round(li/q*100):0}}).filter(r=>r.q>0);
