@@ -313,10 +313,10 @@ td.r,th.r{text-align:right}
 </section>
 
 <section id="produccion">
-  <div class="sh"><h2>Producción</h2><span class="src auto">Órdenes abiertas · despiece y avance</span></div>
+  <div class="sh"><h2>Producción</h2><span class="src auto">Compromisos del mes · despiece y avance</span></div>
   <div class="g2">
     <div class="card"><h3>Avance por etapa</h3><p class="sub" id="et-sub">Muebles que ya pasaron cada etapa</p><div class="hb" id="et"></div></div>
-    <div class="card"><h3>Muebles liberados y pendientes por mes</h3><p class="sub">Según el mes de compromiso de cada orden</p><svg class="ch" id="ch-comp" role="img" aria-label="Liberados y pendientes por mes"></svg>
+    <div class="card"><h3>Muebles liberados y pendientes por mes</h3><p class="sub">Este mes y los próximos tres, según el compromiso</p><svg class="ch" id="ch-comp" role="img" aria-label="Liberados y pendientes por mes"></svg>
       <div class="legend"><span><i style="--c:var(--good)"></i>Liberado</span><span><i style="--c:var(--c1)"></i>Pendiente</span></div></div>
   </div>
 </section>
@@ -406,7 +406,7 @@ function pintaFijos(){
 }
 function pinta(){
   const ODm={};ODO.forEach(o=>ODm[o.orden]=o);
-  const ABI=ORD.filter(o=>{const od=ODm[o.orden];if(od&&(od.estado==='cancel'||od.estado==='draft'))return false;return(o.qty_total||0)>0&&(o.lineas||[]).reduce((s,l)=>s+pen(l),0)>0});
+  const ABI=ORD.filter(o=>{const od=ODm[o.orden];return!(od&&(od.estado==='cancel'||od.estado==='draft'))}).map(o=>Object.assign({},o,{lineas:(o.lineas||[]).filter(l=>l.fecha&&l.fecha.slice(0,7)===HOYK)})).filter(o=>o.lineas.some(l=>(l.qty||0)>0));
   const L=[];ABI.forEach(o=>(o.lineas||[]).forEach(l=>L.push(Object.assign({orden:o.orden},l))));
   const penT=L.reduce((s,l)=>s+pen(l),0),libT=L.reduce((s,l)=>s+lib(l),0),totT=L.reduce((s,l)=>s+(l.qty||0),0);
   const MDm={};MOD.forEach(m=>MDm[m.orden]=(MDm[m.orden]||0)+m.cantidad);
@@ -416,23 +416,29 @@ function pinta(){
   const avTot=ET.reduce((s,[k])=>s+Math.min(hech[k]||0,mueb),0),pAv=mueb?Math.round(avTot/(mueb*ET.length)*100):0;
   const mesLib=L.filter(l=>l.fecha&&l.fecha.slice(0,7)===HOYK).reduce((s,l)=>s+lib(l),0);
   $('t-res').innerHTML=
-    tile('Órdenes abiertas',n0(ABI.length),n0(penT)+' muebles por entregar')+
-    tile('Avance de lo liberado',totT?Math.round(libT/totT*100)+'%':'—',n0(libT)+' de '+n0(totT)+' muebles','good','órdenes abiertas')+
+    tile('Órdenes del mes',n0(ABI.length),n0(penT)+' muebles por entregar en '+mesTxt(HOYK))+
+    tile('Avance de lo liberado',totT?Math.round(libT/totT*100)+'%':'—',n0(libT)+' de '+n0(totT)+' muebles','good','compromisos de '+mesTxt(HOYK))+
     tile('Avance en planta',mueb?pAv+'%':'—',mueb?n0(mueb)+' muebles con despiece':'aún sin despiece','neutral','promedio de las 6 etapas')+
     tile('Liberados este mes',n0(mesLib),'muebles con compromiso de '+mesTxt(HOYK))+
     tile('Personas en producción',n0(D.res.cap.mod),'MOD · semana '+D.res.w)+
     tile('Calidad del producto',pct(D.cal.reduce((s,c)=>s+c.cp,0)/D.cal.length,1),'promedio diario · noviembre','good','en meta');
   $('et').innerHTML=mueb?hbar(ET.map(([k,t])=>({k:t,v:Math.min(hech[k]||0,mueb),t:mueb})),r=>n0(r.v)+' / '+n0(mueb)):'<span class="sub">Cuando se cargue el despiece y el avance de las órdenes, aparece aquí por etapa.</span>';
   $('et-sub').textContent='Muebles que ya pasaron cada etapa · '+n0(conDesp)+' órdenes con despiece';
-  const ck=[];for(let i=-5;i<=8;i++)ck.push(addMes(HOYK,i));
-  const cats=['Antes'].concat(ck.map(mesTxt)),cl=cats.map(()=>0),cp=cats.map(()=>0);
-  L.forEach(l=>{if(!l.fecha)return;const k=l.fecha.slice(0,7),i=k<ck[0]?0:ck.indexOf(k)+1;if(i<0)return;cl[i]+=lib(l);cp[i]+=pen(l)});
+  const ck=[];for(let i=0;i<=3;i++)ck.push(addMes(HOYK,i));
+  const cats=ck.map(mesTxt),cl=cats.map(()=>0),cp=cats.map(()=>0);
+  ORD.forEach(o=>{const od=ODm[o.orden];if(od&&(od.estado==='cancel'||od.estado==='draft'))return;(o.lineas||[]).forEach(l=>{if(!l.fecha)return;const i=ck.indexOf(l.fecha.slice(0,7));if(i<0)return;cl[i]+=lib(l);cp[i]+=pen(l)})});
   chart('ch-comp',cats,[{n:'Liberado',c:'var(--good)',v:cl},{n:'Pendiente',c:'var(--c1)',v:cp}],{stack:true});
-  /* órdenes en proceso: con avance o con despiece, las de compromiso más cercano */
-  const rows=ABI.filter(o=>MDm[o.orden]).map(o=>{const m=MDm[o.orden],h=hO[o.orden]||{},p=Math.round(ET.reduce((s,[k])=>s+Math.min(h[k]||0,m),0)/(m*ET.length)*100);
-    const fs=(o.lineas||[]).map(l=>l.fecha).filter(Boolean).sort();return{orden:o.orden,m,p,f:fs[0]||'',pe:(o.lineas||[]).reduce((s,l)=>s+pen(l),0)}}).sort((a,b)=>b.p-a.p||(a.f<b.f?-1:1)).slice(0,14);
-  $('or-sub').textContent=rows.length?'Órdenes con despiece cargado, de mayor a menor avance':'Todavía no hay órdenes con despiece cargado.';
-  tab('t-or',['Orden','Muebles','Pendientes','Compromiso','Avance en planta'],rows.map(r=>R([esc(r.orden),n0(r.m),n0(r.pe),esc(r.f.split('-').reverse().join('/')),`<span class="pbar"><i style="width:${r.p}%"></i></span>${r.p}%`],'',['','r','r','','']))||[],['','r','r','','']);
+  /* órdenes en proceso: despiece+avance si hay; si no, lo liberado del Global (MRP) */
+  const rows=ABI.map(o=>{const ls=o.lineas||[],q=ls.reduce((s,l)=>s+(l.qty||0),0),li=ls.reduce((s,l)=>s+lib(l),0),pe=ls.reduce((s,l)=>s+pen(l),0),
+    fs=ls.filter(l=>pen(l)>0).map(l=>l.fecha).filter(Boolean).sort(),m=MDm[o.orden],h=hO[o.orden]||{},
+    pl=m?Math.round(ET.reduce((s,[k])=>s+Math.min(h[k]||0,m),0)/(m*ET.length)*100):null;
+    return{orden:o.orden,q,li,pe,f:fs[0]||(ls.map(l=>l.fecha).filter(Boolean).sort()[0])||'',pl,pc:q?Math.round(li/q*100):0}}).filter(r=>r.q>0);
+  const prox=r=>r.f>=hoy?0:1;
+  rows.sort((a,b)=>(b.pl!=null)-(a.pl!=null)||prox(a)-prox(b)||(a.f<b.f?-1:a.f>b.f?1:0));
+  const top=rows.slice(0,14);
+  $('or-sub').textContent=top.length?`${n0(ABI.length)} órdenes con compromiso en ${mesTxt(HOYK)} · primero las que ya tienen avance en planta, luego las de compromiso más próximo`:'No hay órdenes con compromiso este mes.';
+  const bar=p=>p==null?'<span class="sub">sin despiece</span>':`<span class="pbar"><i style="width:${p}%"></i></span>${p}%`;
+  tab('t-or',['Orden','Muebles','Liberados','Pendientes','Compromiso','Avance en planta','Liberado'],top.map(r=>R([esc(r.orden),n0(r.q),n0(r.li),n0(r.pe),esc(r.f.split('-').reverse().join('/')),bar(r.pl),`<span class="pbar"><i style="width:${r.pc}%"></i></span>${r.pc}%`],'',['','r','r','r','','',''])),['','r','r','r','','','']);
   $('live').textContent='Actualizado '+new Date().toLocaleString('es-MX')+' · se refresca solo cada 5 minutos';
 }
 const root=document.documentElement;
