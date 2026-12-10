@@ -449,7 +449,6 @@ function pinta(){
   $('t-res').innerHTML=
     tile('Órdenes del mes',n0(ABI.length),n0(penT)+' muebles por entregar en '+mesTxt(HOYK))+
     tile('Avance de lo liberado',totT?Math.round(libT/totT*100)+'%':'—',n0(libT)+' de '+n0(totT)+' muebles','good','compromisos de '+mesTxt(HOYK))+
-    tile('Avance en planta',mueb?pAv+'%':'—',mueb?n0(mueb)+' muebles con despiece':'aún sin despiece','neutral','promedio de las 6 etapas')+
     tile('Liberados este mes',n0(mesLib),'muebles liberados en '+mesTxt(HOYK),'good','registro diario de planta')+
     tile('Personas en producción',n0(D.res.cap.mod),'MOD · semana '+D.res.w)+
     tile('Calidad del producto',pct(D.cal.reduce((s,c)=>s+c.cp,0)/D.cal.length,1),'promedio diario · '+cl0+' al '+cl1,'good','en meta');
