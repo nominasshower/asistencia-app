@@ -303,7 +303,7 @@ td.r,th.r{text-align:right}
   </div>
 </header>
 <nav class="pad" aria-label="Secciones"><div class="in">
-  <a href="#resumen">Resumen</a><a href="#produccion">Producción</a><a href="#ordenes">Órdenes en proceso</a><a href="#calidad">Calidad</a><a href="#personal">Productividad y personal</a><a href="#proyectos">Proyectos</a>
+  <a href="#resumen">Resumen</a><a href="#produccion">Producción</a><a href="#liberacion">Liberación</a><a href="#ordenes">Órdenes en proceso</a><a href="#calidad">Calidad</a><a href="#personal">Productividad y personal</a><a href="#proyectos">Proyectos</a>
 </div></nav>
 <main class="pad pad2"><div class="in">
 
@@ -319,6 +319,16 @@ td.r,th.r{text-align:right}
     <div class="card"><h3>Muebles liberados y pendientes por mes</h3><p class="sub">Este mes y los próximos tres, según el compromiso</p><svg class="ch" id="ch-comp" role="img" aria-label="Liberados y pendientes por mes"></svg>
       <div class="legend"><span><i style="--c:var(--good)"></i>Liberado</span><span><i style="--c:var(--c1)"></i>Pendiente</span></div></div>
   </div>
+</section>
+
+<section id="liberacion">
+  <div class="sh"><h2>Liberación de planta</h2><span class="src man">Registro diario de liberación · al 9 de diciembre</span></div>
+  <div class="tiles t4" id="t-lib"></div>
+  <div class="g2">
+    <div class="card"><h3>Muebles liberados por día</h3><p class="sub">Noviembre y diciembre</p><svg class="ch" id="ch-ld" role="img" aria-label="Muebles liberados por día"></svg></div>
+    <div class="card"><h3>Liberados por línea de mueble</h3><p class="sub" id="ln-sub"></p><div class="hb" id="ln"></div></div>
+  </div>
+  <div class="card"><h3>Lo último liberado</h3><p class="sub">Por orden y modelo, de lo más reciente a lo más antiguo</p><div class="tw"><table id="t-ul"></table></div></div>
 </section>
 
 <section id="ordenes">
@@ -407,6 +417,27 @@ function pintaFijos(){
   tab('t-pro',['Proyecto','Estatus','Próximo paso'],pro.map((p,i)=>R(['Proyecto '+(i+1),p[2]?'<span class="st">'+esc(p[2])+'</span>':'',esc(p[3])])),['','','']);
 }
 const dmy=f=>f.slice(8)+'/'+f.slice(5,7);
+const LB=[["2026-11-02", "Residencias", "LUANA", 3], ["2026-11-02", "Q12415", "COCINA", 3], ["2026-11-03", "Residencias", "IBIZA 22X31", 2], ["2026-11-03", "Q12415", "RECAMARA", 3], ["2026-11-04", "Residencias", "IBIZA 21X47", 4], ["2026-11-04", "Residencias", "IBIZA 22X31", 4], ["2026-11-05", "Residencias", "IBIZA 21X47", 5], ["2026-11-05", "Residencias", "IBIZA 22X31", 9], ["2026-11-05", "Q12994", "ALBANIA 17X19", 12], ["2026-11-06", "Q12991", "ALBANIA 17X19", 12], ["2026-11-06", "Q12989", "ALBANIA 17X19", 8], ["2026-11-09", "Q12989", "ALBANIA 17X19", 4], ["2026-11-09", "Q12776", "ALBANIA 17X19", 6], ["2026-11-09", "Q12898", "SIENNA 22X37", 14], ["2026-11-09", "Q12898", "SIENNA 22X49", 4], ["2026-11-09", "Residencias", "IBIZA 21X47", 2], ["2026-11-09", "Residencias", "IBIZA 22X31", 1], ["2026-11-09", "Q12838", "TANNER 18X30", 2], ["2026-11-09", "Q12334", "PUERTAS", 8], ["2026-11-10", "Q12898", "SIENNA 22X49", 8], ["2026-11-10", "Residencias", "NOVELIA", 10], ["2026-11-11", "Residencias", "NOVELIA", 1], ["2026-11-11", "Q12916", "MUESTRAS", 1], ["2026-11-12", "Q12916", "MUESTRAS", 1], ["2026-11-12", "Q12952", "CHAMOIS TROPICAL 21X30", 5], ["2026-11-13", "Q12952", "CHAMOIS TROPICAL 21X30", 39], ["2026-11-13", "Q12916", "MUESTRAS", 2], ["2026-11-17", "Q12952", "CHAMOIS TROPICAL 21X30", 36], ["2026-11-17", "Q12776", "ALBANIA 17X19", 6], ["2026-11-17", "Q13156", "ALBANIA 17X19", 11], ["2026-11-17", "Residencias", "IBIZA 21X47", 1], ["2026-11-17", "Residencias", "IBIZA 22X31", 1], ["2026-11-18", "Q13156", "ALBANIA 17X19", 23], ["2026-11-18", "Q12952", "CHAMOIS TROPICAL ADA 21X30", 2], ["2026-11-18", "Residencias", "LUANA", 3], ["2026-11-18", "Q12916", "MUESTRAS", 1], ["2026-11-18", "Residencias", "IBIZA 21X47", 4], ["2026-11-18", "Residencias", "IBIZA 22X31", 4], ["2026-11-19", "Q13094", "MONTADO FRESNO 19X25", 28], ["2026-11-19", "Q12676", "BASE WESTBURY 22X25", 12], ["2026-11-19", "Q12715", "COCINA", 8], ["2026-11-20", "Q12676", "BASE WESTBURY 22X25", 8], ["2026-11-20", "Q12916", "MUESTRAS", 4], ["2026-11-20", "Q13094", "MONTADO FRESNO 19X31", 30], ["2026-11-20", "Q13094", "MONTADO FRESNO 17X19", 15], ["2026-11-21", "Q13094", "MONTADO FRESNO 17X19", 13], ["2026-11-21", "Q13094", "MONTADO EBANO INDI 19X25", 10], ["2026-11-21", "Q12676", "BASE WESTBURY 22X36", 10], ["2026-11-23", "Q12676", "BASE WESTBURY 22X36", 9], ["2026-11-23", "Q13094", "MONTADO EBANO INDI 17X19", 28], ["2026-11-23", "Q12715", "COCINA", 12], ["2026-11-24", "Q13094", "MONTADO EBANO INDI 19X25", 18], ["2026-11-24", "Q12676", "BASE WESTBURY 22X36", 4], ["2026-11-24", "Q13094", "MONTADO EBANO INDI 19X31", 20], ["2026-11-24", "Q12676", "BASE WESTBURY 22X48", 3], ["2026-11-24", "Residencias", "IBIZA 21X47", 1], ["2026-11-24", "Residencias", "IBIZA 22X31", 4], ["2026-11-25", "Residencias", "IBIZA 21X47", 2], ["2026-11-25", "Residencias", "IBIZA 22X31", 3], ["2026-11-25", "Q12676", "BASE WESTBURY 22X48", 9], ["2026-11-25", "Q12715", "COCINA", 1], ["2026-11-25", "Q13094", "MONTADO NOGAL TERRAIN 17X19", 32], ["2026-11-25", "Q12910", "COCINA", 9], ["2026-11-26", "Residencias", "IBIZA 22X31", 1], ["2026-11-26", "Q13094", "MONTADO NOGAL TERRAIN 17X19", 10], ["2026-11-26", "Q13094", "MONTADO NOGAL TERRAIN 19X25", 29], ["2026-11-26", "Q12676", "BASE WESTBURY ADA 22X36", 1], ["2026-11-26", "Q12910", "COCINA", 7], ["2026-11-27", "Q13094", "MONTADO NOGAL TERRAIN 19X25", 13], ["2026-11-27", "Q13094", "MONTADO NOGAL TERRAIN 19X31", 35], ["2026-11-27", "Q12910", "COCINA", 1], ["2026-11-28", "Q12910", "COCINA", 3], ["2026-11-28", "Q13094", "MONTADO NOGAL TERRAIN 19X31", 15], ["2026-11-30", "Q12358", "ATENNAS CRUST WALNUT 18X36", 9], ["2026-12-01", "Q12358", "ATENNAS CRUST WALNUT 18X36", 24], ["2026-12-01", "Residencias", "AMELIA", 3], ["2026-12-02", "Q12715", "COCINA", 2], ["2026-12-02", "Residencias", "IBIZA 22X31", 4], ["2026-12-02", "Residencias", "IBIZA 21X47", 2], ["2026-12-02", "Q12358", "ATENNAS CRUST WALNUT 18X36", 21], ["2026-12-03", "Q12358", "ATENNAS CRUST WALNUT 18X36", 16], ["2026-12-03", "Residencias", "IBIZA 22X31", 5], ["2026-12-03", "Residencias", "IBIZA 21X47", 3], ["2026-12-03", "Q12715", "RECAMARA", 5], ["2026-12-03", "Q13273", "ALBANIA 17X19", 10], ["2026-12-03", "Q13270", "ALBANIA 17X19", 20], ["2026-12-03", "Q13268", "ALBANIA 17X19", 2], ["2026-12-04", "Q12358", "ATENNAS CRUST WALNUT 18X36", 8], ["2026-12-04", "Q13268", "ALBANIA 17X19", 18], ["2026-12-04", "Q13263", "ALBANIA 17X19", 10], ["2026-12-04", "Q13261", "ALBANIA 17X19", 10], ["2026-12-04", "Q13259", "ALBANIA 17X19", 20], ["2026-12-04", "Residencias", "IBIZA 22X31", 1], ["2026-12-04", "Residencias", "IBIZA 21X47", 2], ["2026-12-04", "Residencias", "LUANA", 3], ["2026-12-04", "Sin Q", "ALACENAS", 2], ["2026-12-07", "Residencias", "IBIZA 22X31", 16], ["2026-12-07", "Residencias", "IBIZA 21X47", 9], ["2026-12-07", "Residencias", "NOVELIA", 2], ["2026-12-07", "Q13256", "COCINA", 3], ["2026-12-08", "Q13256", "COCINA", 3], ["2026-12-08", "Residencias", "IBIZA 22X31", 3], ["2026-12-09", "Q11059", "DUBLIN ROBLE ETERNITY 22X49", 24], ["2026-12-09", "Residencias", "GRETA", 2]];
+const FAM=m=>{m=m.trim().toUpperCase();if(/^BASE WESTBURY/.test(m))return 'WESTBURY';if(/^MONTADO/.test(m))return 'MONTADO';if(/^CHAMOIS/.test(m))return 'CHAMOIS';if(/^ATENNAS/.test(m))return 'ATENNAS';if(/^DUBLIN/.test(m))return 'DUBLIN';return m.replace(/\s*\d+X\d+.*$/,'').trim()};
+const cap=s=>s.charAt(0)+s.slice(1).toLowerCase();
+function pintaLib(){
+  const mk=k=>LB.filter(r=>r[0].slice(0,7)===k),sum=a=>a.reduce((s,r)=>s+r[3],0);
+  const nov=mk('2026-11'),dic=mk('2026-12'),dias=new Set(LB.map(r=>r[0])),dd=new Set(dic.map(r=>r[0]));
+  const ord=new Set(dic.map(r=>r[1]).filter(q=>/^Q\d+/.test(q)));
+  $('t-lib').innerHTML=tile('Liberados en noviembre',n0(sum(nov)),'muebles')+
+    tile('Liberados en diciembre',n0(sum(dic)),'muebles al '+dmy(LB[LB.length-1][0]))+
+    tile('Promedio por día',dd.size?n0(Math.round(sum(dic)/dd.size)):'—','muebles al día en diciembre','good')+
+    tile('Órdenes liberando',n0(ord.size),'con Q en diciembre');
+  const fechas=[...dias].sort(),por={};LB.forEach(r=>por[r[0]]=(por[r[0]]||0)+r[3]);
+  chart('ch-ld',fechas.map(dmy),[{n:'Liberados',c:'var(--c1)',v:fechas.map(f=>por[f])}],{labels:true});
+  const fm={};dic.forEach(r=>{const f=FAM(r[2]);fm[f]=(fm[f]||0)+r[3]});
+  $('ln-sub').textContent='Diciembre · muebles por línea';
+  $('ln').innerHTML=hbar(Object.entries(fm).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>({k:cap(k),v})),r=>n0(r.v));
+  const g={};LB.forEach(r=>{const k=r[1]+'|'+r[2];const x=g[k]=g[k]||{q:r[1],m:r[2],n:0,f:''};x.n+=r[3];if(r[0]>x.f)x.f=r[0]});
+  const top=Object.values(g).sort((a,b)=>a.f<b.f?1:a.f>b.f?-1:b.n-a.n).slice(0,14);
+  tab('t-ul',['Orden','Modelo','Muebles','Última liberación'],top.map(x=>R([esc(x.q),esc(cap(x.m)),n0(x.n),dmy(x.f)],'',['','','r',''])),['','','r','']);
+}
+
 let cl0='',cl1='';
 function pinta(){
   cl0=dmy(D.cal[0].f);cl1=dmy(D.cal[D.cal.length-1].f);
@@ -457,8 +488,8 @@ async function carga(){
       getAll('woods_orden_avance?select=orden,etapa,hechas&order=orden').catch(()=>[]),
       getAll('woods_orden_modelos?select=orden,cantidad&order=orden').catch(()=>[])]);
     try{const r=await get('woods_reporte?id=eq.actual&select=datos');if(r[0]&&r[0].datos){const d=r[0].datos;D.sem=d.sem;D.res=d.res;D.pro=d.pro;}}catch(e){}
-    pintaFijos();pinta();
-  }catch(e){pintaFijos();$('live').textContent='No se pudieron leer las órdenes ('+e.message+'); se muestran los datos del reporte.'}
+    pintaFijos();pintaLib();pinta();
+  }catch(e){pintaFijos();pintaLib();$('live').textContent='No se pudieron leer las órdenes ('+e.message+'); se muestran los datos del reporte.'}
 }
 pintaFijos();carga();setInterval(carga,300000);
 </script>
