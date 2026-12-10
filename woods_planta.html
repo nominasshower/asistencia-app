@@ -436,6 +436,8 @@ function pinta(){
   const ABI=ORD.filter(o=>{const od=ODm[o.orden];return!(od&&(od.estado==='cancel'||od.estado==='draft'))}).map(o=>Object.assign({},o,{lineas:(o.lineas||[]).filter(l=>l.fecha&&l.fecha.slice(0,7)===HOYK)})).filter(o=>o.lineas.some(l=>(l.qty||0)>0));
   const L=[];ABI.forEach(o=>(o.lineas||[]).forEach(l=>L.push(Object.assign({orden:o.orden},l))));
   const LQ={};LB.filter(r=>r[0].slice(0,7)===HOYK).forEach(r=>LQ[r[1]]=(LQ[r[1]]||0)+r[3]);
+  const LF={};LB.filter(r=>r[0].slice(0,7)===HOYK).forEach(r=>{if(!LF[r[1]]||r[0]>LF[r[1]])LF[r[1]]=r[0]});
+  Object.keys(LQ).forEach(k=>{const x=ABI.find(o=>o.orden===k);if(!x)ABI.push({orden:k,lineas:[{qty:LQ[k],lib:LQ[k],fecha:LF[k]}]})});
   const qO=o=>(o.lineas||[]).reduce((s,l)=>s+(l.qty||0),0),liO=o=>Math.min(qO(o),Math.max((o.lineas||[]).reduce((s,l)=>s+lib(l),0),LQ[o.orden]||0));
   const totT=ABI.reduce((s,o)=>s+qO(o),0),libT=ABI.reduce((s,o)=>s+liO(o),0),penT=totT-libT;
   const MDm={};MOD.forEach(m=>MDm[m.orden]=(MDm[m.orden]||0)+m.cantidad);
