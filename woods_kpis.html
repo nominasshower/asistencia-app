@@ -289,6 +289,10 @@ a.lnk{color:var(--c1);font-weight:600;text-decoration:none} a.lnk:hover{text-dec
   <select id="per-mes" aria-label="Mes que se consulta"></select>
   <button type="button" class="mbtn" id="m-next" aria-label="Mes siguiente">›</button>
   <button type="button" class="chipb" id="m-hoy">Mes actual</button>
+  <span class="perlbl" style="margin-left:14px">Semana</span>
+  <button type="button" class="mbtn" id="w-prev" aria-label="Semana anterior">‹</button>
+  <select id="w-sel" aria-label="Semana que se consulta"><option value="">Mes completo</option></select>
+  <button type="button" class="mbtn" id="w-next" aria-label="Semana siguiente">›</button>
   <button type="button" class="chipb" id="th" style="margin-left:auto" aria-label="Cambiar tema">☀ Claro</button>
 </div></nav>
 
@@ -363,11 +367,20 @@ const mesTxt=k=>MES[+k.slice(5,7)-1]+' '+k.slice(2,4);
 const mesLargo=k=>MESL[+k.slice(5,7)-1][0].toUpperCase()+MESL[+k.slice(5,7)-1].slice(1)+' '+k.slice(0,4);
 const addMes=(k,d)=>{const x=new Date(+k.slice(0,4),+k.slice(5,7)-1+d,1);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');};
 const hoy=new Date().toISOString().slice(0,10),HOYK=hoy.slice(0,7);
+let sw=null;
+const W0=new Date('2025-12-29T12:00:00'),wMon=w=>new Date(W0.getTime()+7*(w-1)*864e5),isoD=d=>d.toISOString().slice(0,10),wOf=ds=>Math.floor((new Date(ds+'T12:00:00')-W0)/(7*864e5))+1;
+const dm=d=>d.slice(8)+'/'+d.slice(5,7);
+const rngW=w=>[isoD(wMon(w)),isoD(new Date(wMon(w).getTime()+6*864e5))];
 let mes=HOYK,ORD=[],ODO=[],AV=[],MOD=[],blTodos=false;
 const get=async p=>{const r=await fetch(SB+p,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});if(!r.ok)throw new Error(r.status+' '+p.split('?')[0]);return r.json();};
 const getAll=async p=>{let out=[],o=0;for(;;){const r=await get(p+'&limit=1000&offset='+o);out=out.concat(r);if(r.length<1000)return out;o+=1000;}};
 const tile=(k,v,d,st,stTxt,a)=>`<div class="tile${a?' click':''}"${a?` data-a="${a}" tabindex="0" role="button"`:''}><span class="k">${k}</span><span class="v">${v}</span><span class="d">${d}</span>${st?`<span class="pill ${st}">${stTxt}</span>`:''}</div>`;
 const odoTxt=q=>{const x=odoMap[q];if(!x)return 'No está en Odoo';return (x.facturacion==='invoiced'?'Facturada':x.facturacion==='to invoice'?'Por facturar':'Sin facturar')+' · '+(x.entrega==='full'?'entregada':'entrega pendiente')};
+const inRng=(ds,r)=>{const d=ds.slice(0,10);return d>=r[0]&&d<=r[1]};
+const inP=ds=>{if(!ds)return false;return sw==null?ds.slice(0,7)===mes:inRng(ds,rngW(sw))};
+const inPrev=ds=>{if(!ds)return false;return sw==null?ds.slice(0,7)===addMes(mes,-1):inRng(ds,rngW(sw-1))};
+const perTxt=()=>sw==null?mesTxt(mes):'S'+sw;
+const perLargo=()=>sw==null?mesLargo(mes):'Semana '+sw+' ('+dm(rngW(sw)[0])+' al '+dm(rngW(sw)[1])+')';
 const lib=l=>Math.min(l.lib||0,l.qty||0),pen=l=>Math.max((l.qty||0)-(l.lib||0),0);
 
 /* ---------- datos derivados ---------- */
@@ -401,22 +414,22 @@ const hb=(items,fmt,color,act)=>{const mx=Math.max(1,...items.map(i=>i.v));retur
 function render(){
   const vv=ventasSale(),mesDe=r=>r.fecha_orden.slice(0,7);
   const sumM=(a,m)=>a.filter(r=>r.moneda===m).reduce((s,r)=>s+(+(r.subtotal!=null?r.subtotal:r.total)||0),0);
-  const vM=vv.filter(r=>mesDe(r)===mes),vP=vv.filter(r=>mesDe(r)===addMes(mes,-1));
-  const enCurso=mes===HOYK,pillD=(a,b)=>{if(!b)return['neutral','sin mes anterior'];const d=(a-b)/b*100;return[d>=0?'good':'warn',(d>=0?'▲ ':'▼ ')+Math.abs(Math.round(d))+'% vs mes anterior'+(enCurso?' (parcial)':'')];};
-  $('h-mes').textContent=mesLargo(mes);
+  const vM=vv.filter(r=>inP(r.fecha_orden)),vP=vv.filter(r=>inPrev(r.fecha_orden));
+  const enCurso=sw==null?mes===HOYK:rngW(sw)[1]>=hoy,pillD=(a,b)=>{if(!b)return['neutral','sin '+(sw==null?'mes':'semana')+' anterior'];const d=(a-b)/b*100;return[d>=0?'good':'warn',(d>=0?'▲ ':'▼ ')+Math.abs(Math.round(d))+'% vs '+(sw==null?'mes':'semana')+' anterior'+(enCurso?' (parcial)':'')];};
+  $('h-mes').textContent=sw==null?mesLargo(mes):'Semana '+sw;
   const act=ODO.map(o=>o.actualizado).filter(Boolean).sort().pop();
   $('h-sub').textContent='Modul Woods · ventas de Odoo y cartera abierta del MRP'+(act?' · Odoo al '+act.slice(0,10):'');
-  $('corte').textContent=enCurso?'Mes en curso al '+hoy:'Mes cerrado';
+  $('corte').textContent=sw==null?(enCurso?'Mes en curso al '+hoy:'Mes cerrado'):(enCurso?'Semana en curso · ':'Semana cerrada · ')+dm(rngW(sw)[0])+' al '+dm(rngW(sw)[1]);
 
   const tot=L.reduce((s,l)=>s+(l.qty||0),0),libT=L.reduce((s,l)=>s+lib(l),0),penT=tot-libT;
   const venc=L.filter(l=>l.fecha&&l.fecha<hoy&&pen(l)>0),vencQ=venc.reduce((s,l)=>s+pen(l),0),vencO=new Set(venc.map(l=>l.orden)).size;
-  const LM=L.filter(l=>l.fecha&&l.fecha.slice(0,7)===mes),cmQ=LM.reduce((s,l)=>s+(l.qty||0),0),cmL=LM.reduce((s,l)=>s+lib(l),0);
+  const LM=L.filter(l=>l.fecha&&inP(l.fecha)),cmQ=LM.reduce((s,l)=>s+(l.qty||0),0),cmL=LM.reduce((s,l)=>s+lib(l),0);
   const odoF=o=>{const x=odoMap[o];return x&&x.facturacion==='invoiced'};const nFact=new Set(venc.filter(l=>odoF(l.orden)).map(l=>l.orden)).size;
   const conDesp=ABI.filter(o=>MOD.some(m=>m.orden===o.orden)).length;
   const valor=L.filter(l=>pen(l)>0&&l.precio>0).reduce((s,l)=>s+l.precio,0);
   const pO=pillD(vM.length,vP.length),pM=pillD(sumM(vM,'MXN'),sumM(vP,'MXN')),pU=pillD(sumM(vM,'USD'),sumM(vP,'USD'));
   $('t-ventas').innerHTML=
-    tile('Órdenes vendidas · '+mesTxt(mes),vM.length,'Odoo · órdenes confirmadas',pO[0],pO[1],'vend')+
+    tile('Órdenes vendidas · '+perTxt(),vM.length,'Odoo · órdenes confirmadas',pO[0],pO[1],'vend')+
     tile('Ventas en MXN',money(sumM(vM,'MXN')),'Subtotal sin IVA · pesos',pM[0],pM[1],'vend:MXN')+
     tile('Ventas en USD',money(sumM(vM,'USD')),'Subtotal sin IVA · dólares',pU[0],pU[1],'vend:USD')+
     tile('Backlog abierto',n0(penT),`muebles por liberar · ${ABI.length} órdenes`,'neutral',money(valor)+' con precio en el MRP','backlog');
@@ -424,7 +437,7 @@ function render(){
   $('t-oper').innerHTML=
     tile('Liberado',pl+'%',`${n0(libT)} de ${n0(tot)} muebles abiertos`,pl>=50?'good':pl>=25?'warn':'bad','de la cartera abierta','backlog')+
     tile('Vencido sin liberar',n0(vencQ),`${vencO} órdenes con compromiso pasado`,vencQ?'bad':'good',vencQ?nFact+' ya facturadas en Odoo':'al corriente','vencido')+
-    tile('Compromisos de '+mesTxt(mes),n0(cmQ),`${n0(cmL)} liberados`,cmQ&&cmL/cmQ>=.5?'good':'warn',(cmQ?Math.round(cmL/cmQ*100):0)+'% liberado','compmes')+
+    tile('Compromisos de '+perTxt(),n0(cmQ),`${n0(cmL)} liberados`,cmQ&&cmL/cmQ>=.5?'good':'warn',(cmQ?Math.round(cmL/cmQ*100):0)+'% liberado','compmes')+
     tile('Despiece cargado',`${conDesp}<small style="font-size:16px;color:var(--muted)"> / ${ABI.length}</small>`,'órdenes abiertas con despiece','neutral','ver en Órdenes y despiece');
   const pf=PROD.filter(p=>p.arm),pe=PROD.filter(p=>p.ens),av=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:0;
   const ult=PROD.length?PROD[PROD.length-1].f:'';
@@ -440,10 +453,10 @@ function render(){
   $('bl-more').style.display=bl.length>12?'':'none';$('bl-more').textContent=blTodos?'Ver menos':'Ver todos los clientes';
 
   /* ventas por mes + clientes del mes */
-  const m12=[];for(let i=11;i>=0;i--)m12.push(addMes(HOYK,-i));X.m12=m12;X.mes=mes;X.L=L;X.venc=venc;X.vv=vv;X.mesDe=mesDe;
+  const m12=[];for(let i=11;i>=0;i--)m12.push(addMes(HOYK,-i));X.m12=m12;X.mes=mes;X.sw=sw;X.L=L;X.venc=venc;X.vv=vv;X.mesDe=mesDe;
   chart('ch-ventas',m12.map(mesTxt),[{n:'Órdenes',c:'var(--c1)',v:m12.map(k=>vv.filter(r=>mesDe(r)===k).length)}],{sel:m12.indexOf(mes)});
   const cm={};vM.forEach(r=>{const o=cm[r.cliente]=cm[r.cliente]||{k:r.cliente,v:0};o.v++;});
-  $('cl-sub').textContent=vM.length?`${vM.length} órdenes en ${mesTxt(mes)}`:'Sin ventas registradas en este mes';
+  $('cl-sub').textContent=vM.length?`${vM.length} órdenes en ${perTxt()}`:'Sin ventas registradas en este periodo';
   $('cl-mes').innerHTML=hb(Object.values(cm).sort((a,b)=>b.v-a.v).slice(0,8),n0,null,'clmes');
 
   /* compromisos por mes */
@@ -482,10 +495,16 @@ function llenaMeses(){
   const ks=[...new Set(ventasSale().map(r=>r.fecha_orden.slice(0,7)).concat([HOYK]))].sort().reverse().slice(0,24);
   $('per-mes').innerHTML=ks.map(k=>`<option value="${k}">${mesLargo(k)}</option>`).join('');$('per-mes').value=mes;
 }
-$('per-mes').onchange=e=>{mes=e.target.value;render();};
-$('m-prev').onclick=()=>{mes=addMes(mes,-1);if(![...$('per-mes').options].some(o=>o.value===mes))$('per-mes').add(new Option(mesLargo(mes),mes));$('per-mes').value=mes;render();};
-$('m-next').onclick=()=>{if(mes>=HOYK)return;mes=addMes(mes,1);$('per-mes').value=mes;render();};
-$('m-hoy').onclick=()=>{mes=HOYK;$('per-mes').value=mes;render();};
+const wHoy=wOf(hoy);
+function llenaW(){let o='<option value="">Mes completo</option>';for(let w=wHoy+2;w>=wHoy-40;w--)o+=`<option value="${w}">Semana ${w} · ${dm(rngW(w)[0])} al ${dm(rngW(w)[1])}</option>`;$('w-sel').innerHTML=o;$('w-sel').value=sw==null?'':sw}
+function setW(w){sw=w;if(w!=null){const m=rngW(w)[0].slice(0,7);mes=m>HOYK?HOYK:m;$('per-mes').value=mes}$('w-sel').value=sw==null?'':sw;render()}
+$('w-sel').onchange=e=>setW(e.target.value===''?null:+e.target.value);
+$('w-prev').onclick=()=>setW((sw==null?wHoy:sw)-1);
+$('w-next').onclick=()=>setW(Math.min(wHoy+2,(sw==null?wHoy:sw)+1));
+$('per-mes').onchange=e=>{mes=e.target.value;sw=null;$('w-sel').value='';render();};
+$('m-prev').onclick=()=>{mes=addMes(mes,-1);sw=null;$('w-sel').value='';if(![...$('per-mes').options].some(o=>o.value===mes))$('per-mes').add(new Option(mesLargo(mes),mes));$('per-mes').value=mes;render();};
+$('m-next').onclick=()=>{if(mes>=HOYK)return;mes=addMes(mes,1);sw=null;$('w-sel').value='';$('per-mes').value=mes;render();};
+$('m-hoy').onclick=()=>{mes=HOYK;sw=null;$('w-sel').value='';$('per-mes').value=mes;render();};
 $('bl-more').onclick=()=>{blTodos=!blTodos;render();};
 
 /* ---- detalle al hacer clic ---- */
@@ -497,17 +516,18 @@ const aggOrd=ls=>{const m={};ls.forEach(l=>{const o=m[l.orden]=m[l.orden]||{orde
 const tOrd=rows=>`<p class="sub">${rows.length} órdenes · ${n0(rows.reduce((s,o)=>s+o.p,0))} muebles pendientes</p><div class="tw"><table><thead><tr><th>Orden</th><th>Cliente</th><th>Compromiso</th><th>Odoo</th><th class="r">Muebles</th><th class="r">Pendientes</th></tr></thead><tbody>${rows.map(o=>`<tr><td>${esc(o.orden)}</td><td>${esc(o.cliente)}</td><td>${esc(o.f||'—')}</td><td>${esc(odoTxt(o.orden))}</td><td class="r">${n0(o.q)}</td><td class="r"><b>${n0(o.p)}</b></td></tr>`).join('')||'<tr><td colspan="6">Sin órdenes.</td></tr>'}</tbody></table></div>`;
 const vTab=rs=>{const sub=r=>+(r.subtotal!=null?r.subtotal:r.total)||0;const mx=rs.reduce((s,r)=>s+(r.moneda==='MXN'?sub(r):0),0),us=rs.reduce((s,r)=>s+(r.moneda==='USD'?sub(r):0),0);return `<p class="sub">${rs.length} órdenes · MXN ${n0(mx)} · USD ${n0(us)} (subtotal sin IVA)</p><div class="tw"><table><thead><tr><th>Orden</th><th>Cliente</th><th>Fecha</th><th>Moneda</th><th class="r">Subtotal</th><th>Facturación</th></tr></thead><tbody>${rs.sort((a,b)=>sub(b)-sub(a)).map(r=>`<tr><td>${esc(r.orden)}</td><td>${esc(r.cliente)}</td><td>${esc((r.fecha_orden||'').slice(0,10))}</td><td>${esc(r.moneda)}</td><td class="r">${n0(sub(r))}</td><td>${esc(r.facturacion==='invoiced'?'Facturada':r.facturacion==='to invoice'?'Por facturar':'Sin facturar')}</td></tr>`).join('')||'<tr><td colspan="6">Sin órdenes.</td></tr>'}</tbody></table></div>`};
 const vMes=(k,mo)=>X.vv.filter(r=>X.mesDe(r)===k&&(!mo||r.moneda===mo));
+const vPer=mo=>X.vv.filter(r=>inP(r.fecha_orden)&&(!mo||r.moneda===mo));
 const lineasMes=k=>X.L.filter(l=>l.fecha&&l.fecha.slice(0,7)===k);
 function detalle(a,k){
-  const mt=mesLargo(X.mes);
+  const mt=perLargo();
   if(a==='backlog')openM('Backlog abierto · órdenes con muebles por liberar',tOrd(aggOrd(X.L)));
   else if(a==='vencido')openM('Vencido sin liberar',tOrd(aggOrd(X.venc)));
-  else if(a==='compmes')openM('Compromisos de '+mt,tOrd(aggOrd(lineasMes(X.mes))));
-  else if(a==='vend')openM('Órdenes vendidas · '+mt,vTab(vMes(X.mes)));
-  else if(a==='vend:MXN')openM('Ventas en pesos · '+mt,vTab(vMes(X.mes,'MXN')));
-  else if(a==='vend:USD')openM('Ventas en dólares · '+mt,vTab(vMes(X.mes,'USD')));
+  else if(a==='compmes')openM('Compromisos de '+mt,tOrd(aggOrd(X.L.filter(l=>l.fecha&&inP(l.fecha)))));
+  else if(a==='vend')openM('Órdenes vendidas · '+mt,vTab(vPer()));
+  else if(a==='vend:MXN')openM('Ventas en pesos · '+mt,vTab(vPer('MXN')));
+  else if(a==='vend:USD')openM('Ventas en dólares · '+mt,vTab(vPer('USD')));
   else if(a==='cli')openM(k,tOrd(aggOrd(X.L.filter(l=>l.cliente===k))));
-  else if(a==='clmes')openM(k+' · '+mt,vTab(vMes(X.mes).filter(r=>r.cliente===k)));
+  else if(a==='clmes')openM(k+' · '+mt,vTab(vPer().filter(r=>r.cliente===k)));
 }
 function detalleBarra(id,i){
   if(id==='ch-ventas'){const k=X.m12[i];openM('Órdenes vendidas · '+mesLargo(k),vTab(vMes(k)))}
@@ -528,7 +548,7 @@ let tm='dark';try{tm=localStorage.getItem('woods_tema')||'dark'}catch(e){}tema(t
       getAll('woods_odoo?select=*&order=orden').catch(()=>[]),
       getAll('woods_orden_avance?select=orden,etapa,hechas&order=orden').catch(()=>[]),
       getAll('woods_orden_modelos?select=orden,cantidad&order=orden').catch(()=>[])]);
-    prepara();llenaMeses();render();
+    prepara();llenaMeses();llenaW();render();
   }catch(e){$('corte').textContent='Error';document.querySelector('main .in').insertAdjacentHTML('afterbegin','<div class="note">No se pudieron leer los datos: '+esc(e.message)+'</div>');}
 })();
 </script>
