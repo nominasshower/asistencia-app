@@ -304,7 +304,7 @@ td.r,th.r{text-align:right}
 </header>
 <nav class="pad" aria-label="Secciones"><div class="in">
   <a href="#resumen">Resumen</a><a href="#liberacion">Liberación</a><a href="#ordenes">Órdenes en proceso</a><a href="#calidad">Calidad</a><a href="#personal">Productividad y personal</a><a href="#proyectos">Proyectos</a>
-  <button type="button" class="chipb" id="up-b" style="margin-left:auto" title="Sube Seguimiento a plantas (diario) y/o Info Presentaciones">⬆ Subir Excel</button><input type="file" id="up-f" accept=".xlsx,.xlsm" multiple hidden><span class="perlbl" id="up-st"></span>
+  <button type="button" class="chipb" id="up-b" style="margin-left:auto" title="Sube Seguimiento a plantas, Info Presentaciones, Inspección en proceso y/o No conformidades">⬆ Subir Excel</button><input type="file" id="up-f" accept=".xlsx,.xlsm" multiple hidden><span class="perlbl" id="up-st"></span>
 </div></nav>
 <main class="pad pad2"><div class="in">
 
@@ -329,12 +329,12 @@ td.r,th.r{text-align:right}
 </section>
 
 <section id="calidad">
-  <div class="sh"><h2>Calidad</h2><span class="src man">Registro diario de inspección · al 4 de diciembre</span></div>
+  <div class="sh"><h2>Calidad</h2><span class="src man" id="cal-src">Registro diario de inspección · al 4 de diciembre</span></div>
   <div class="g2">
     <div class="card"><h3>Liberados por día en inspección</h3><svg class="ch" id="ch-lib" role="img" aria-label="Liberados por día"></svg></div>
     <div class="card"><h3>Calidad del producto por día</h3><p class="sub">Porcentaje de piezas conformes</p><svg class="ch" id="ch-cp" role="img" aria-label="Calidad por día"></svg></div>
   </div>
-  <div class="g2"><div class="card"><h3>No conformidades por mes</h3><p class="sub">Reclamos de cliente en 2026 · diciembre sin reclamos a la fecha</p><svg class="ch" id="ch-ncm" role="img" aria-label="No conformidades por mes"></svg></div>
+  <div class="g2"><div class="card"><h3>No conformidades por mes</h3><p class="sub">Reclamos de cliente en 2026</p><svg class="ch" id="ch-ncm" role="img" aria-label="No conformidades por mes"></svg></div>
     <div class="card"><h3>No conformidades de cliente 2026</h3><p class="sub">Qué pasó</p><div class="tw"><table id="t-nc"></table></div></div></div>
 </section>
 
@@ -382,7 +382,8 @@ const SB='https://xzwlbrirzfogbqhywtvj.supabase.co/rest/v1/',KEY='sb_publishable
 const get=async p=>{const r=await fetch(SB+p,{headers:HD});if(!r.ok)throw new Error(r.status);return r.json()};
 const getAll=async p=>{let o=[],i=0;for(;;){const r=await get(p+'&limit=1000&offset='+i);o=o.concat(r);if(r.length<1000)return o;i+=1000}};
 const D={"cal":[{"f":"2026-11-02","lib":6.0,"cp":0.95},{"f":"2026-11-03","lib":6.0,"cp":1.0},{"f":"2026-11-04","lib":9.0,"cp":1.0},{"f":"2026-11-05","lib":27.0,"cp":1.0},{"f":"2026-11-06","lib":26.0,"cp":1.0},{"f":"2026-11-09","lib":42.0,"cp":0.93},{"f":"2026-11-10","lib":18.0,"cp":0.98},{"f":"2026-11-11","lib":2.0,"cp":1.0},{"f":"2026-11-12","lib":8.0,"cp":1.0},{"f":"2026-11-13","lib":44.0,"cp":1.0},{"f":"2026-11-17","lib":56.0,"cp":0.88},{"f":"2026-11-18","lib":39.0,"cp":0.9},{"f":"2026-11-19","lib":51.0,"cp":1.0},{"f":"2026-11-20","lib":57.0,"cp":0.97},{"f":"2026-11-21","lib":33.0,"cp":0.94},{"f":"2026-11-30","lib":9.0,"cp":1.0},{"f":"2026-12-01","lib":27.0,"cp":1.0},{"f":"2026-12-02","lib":29.0,"cp":1.0},{"f":"2026-12-03","lib":59.0,"cp":0.95},{"f":"2026-12-04","lib":70.0,"cp":0.95}],"sem":[{"w":1,"fab":0.0,"mod":21.0,"pm":0.0},{"w":2,"fab":14521.48,"mod":9.0,"pm":6502.660552276866},{"w":3,"fab":52039.94,"mod":23.0,"pm":9118.67344946543},{"w":4,"fab":35974.24,"mod":21.3,"pm":6806.670639267297},{"w":5,"fab":34125.36,"mod":22.0,"pm":6251.399778241431},{"w":6,"fab":22832.51,"mod":23.0,"pm":4000.815579757662},{"w":7,"fab":49897.12,"mod":23.0,"pm":8743.19884590164},{"w":8,"fab":48138.36,"mod":24.2,"pm":8016.755468364721},{"w":9,"fab":45178.36,"mod":21.4,"pm":8508.23350880956},{"w":10,"fab":24432.19,"mod":21.9,"pm":4496.152099408639},{"w":11,"fab":24879.14,"mod":21.9,"pm":4578.402408563515},{"w":12,"fab":45606.13,"mod":20.7,"pm":8879.235763997782},{"w":13,"fab":44962.45,"mod":20.2,"pm":8970.59625710112},{"w":14,"fab":21849.36,"mod":20.7,"pm":4253.937326680922},{"w":15,"fab":23157.88,"mod":20.0,"pm":4666.502638688524},{"w":16,"fab":45102.0,"mod":23.5,"pm":7734.827820020926},{"w":17,"fab":36223.11,"mod":22.3,"pm":6546.415762993457},{"w":18,"fab":44981.23,"mod":22.3,"pm":8129.225599647136},{"w":19,"fab":28159.21,"mod":19.6,"pm":5790.113906323184},{"w":20,"fab":22614.17,"mod":17.8,"pm":5120.157996684472},{"w":21,"fab":48457.9,"mod":24.2,"pm":8069.9702858691235},{"w":22,"fab":72347.98,"mod":24.2,"pm":12048.521476222733},{"w":23,"fab":28747.25,"mod":24.0,"pm":4827.338756830601},{"w":24,"fab":41596.7,"mod":27.3,"pm":6140.715023118956},{"w":25,"fab":63447.2,"mod":27.3,"pm":9366.39623371164},{"w":26,"fab":67412.57,"mod":28.2,"pm":9634.174054644809},{"w":27,"fab":101047.58,"mod":40.0,"pm":10180.957814426229},{"w":28,"fab":100796.49,"mod":39.5,"pm":10284.212119360862},{"w":29,"fab":102852.23,"mod":39.5,"pm":10493.958175223075}],"res":{"w":49,"und":[280,307],"fab":[26783.97,29955.76],"cump":1.1,"fact":28910.91,"nof":1044.85,"cap":{"plantilla":35,"mod":17,"modef":16.15,"und_mod":19.01,"pm_usd":1854.85,"inst":6,"moi":7,"staff":5,"asis":0.95}},"pro":[["Bosques de Cumbres","Pamela Barragan","En diseño","Liberar producción"],["Bosques de Las Misiones","Carlos Rdz","En diseño","Validación con el cliente"],["Departamento Muestra","Dos Duendes","Por confirmar anticipo","Liberar producción"],["Departamentos Colonia","Pamela Barragan","Validación de medidas","Validación con el cliente"],["Alamo","Jorge Espronceda","En instalación","El cliente comprara sus lavabos de sobreponer"],["La Leona / Closet y puerta","KF","En fabricación","Programar visita"],["Lavabos Sierra Alta","Arq Linette","Instalacion Muestra","Validación con el cliente"],["Estacion de Trabajo/ Torre Norte","Pamela Barragan","Pendiente de compra Material","Liberar producción"],["Torres Mil / Lambrin Ascensores","Ramogo North America","Esperando Materia Prima","Instalacion"],["Fraccionamiento AMELIA","GP Vivienda","Visita 6/OCT Validcion medidas","Validación con el cliente"],["Loft Pamela Barragan / Torre Colonia","Pamela Barragan","Levantamiento Medidas 05/OCT","Validación con el cliente"],["Fraccionamiento Real del Valle","Montemorelos","En instalación","Terminar Casas 11 y 12"],["Hospital Regional IMSS","SEDENA","En revsion con el cliente",""]]};
-const NC=[["23/01/2026", "Berlín", "1925", "Fresno Bruma", "La bisagra de la puerta no hacía el cierre lento; se cambió la bisagra."], ["02/02/2026", "Oporto", "2130", "Negro", "Perforación de jaladera incorrecta."], ["16/02/2026", "Milán", "2148", "Cobblestone", "Frente de cajón pandeado."], ["24/03/2026", "Berlín", "1925", "Cendra Esc Expresso", "Frente superior despostillado, exceso de pegamento y frente rayado."], ["24/04/2026", "Berlín", "1925", "Expresso", "Resane de laterales por clavo mal colocado."]];
+let NC=[["23/01/2026", "Berlín", "1925", "Fresno Bruma", "La bisagra de la puerta no hacía el cierre lento; se cambió la bisagra."], ["02/02/2026", "Oporto", "2130", "Negro", "Perforación de jaladera incorrecta."], ["16/02/2026", "Milán", "2148", "Cobblestone", "Frente de cajón pandeado."], ["24/03/2026", "Berlín", "1925", "Cendra Esc Expresso", "Frente superior despostillado, exceso de pegamento y frente rayado."], ["24/04/2026", "Berlín", "1925", "Expresso", "Resane de laterales por clavo mal colocado."]];let NCM=[1,2,1,1,0,0,0,0,0,0,0,0],CALX=[];D.cal0=D.cal.slice();
+const mergeCal=ex=>{const m={};D.cal0.forEach(c=>m[c.f]=c);ex.forEach(c=>m[c.f]=c);D.cal=Object.values(m).sort((a,b)=>a.f<b.f?-1:1)};
 const f1=v=>v==null?'—':n0(v);
 const hoy=new Date().toISOString().slice(0,10);
 let ORD=[],AV=[],MOD=[],ODO=[];
@@ -397,7 +398,8 @@ function pintaFijos(){
   const cl=cal.map(c=>({l:c.f.slice(8)+'/'+c.f.slice(5,7),lib:c.lib,cp:c.cp}));
   chart('ch-lib',cl.map(c=>c.l),[{n:'Liberados',c:'var(--c1)',v:cl.map(c=>c.lib)}],{labels:true});
   chart('ch-cp',cl.map(c=>c.l),[{n:'Calidad',c:'var(--good)',v:cl.map(c=>c.cp*100)}],{max:100,labels:true,fmt:v=>Math.round(v)+'%'});
-  chart('ch-ncm',['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],[{n:'No conformidades',c:'var(--bad)',v:[1,2,1,1,0,0,0,0,0,0,0,0]}],{labels:true});
+  chart('ch-ncm',['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],[{n:'No conformidades',c:'var(--bad)',v:NCM}],{labels:true});
+  {const u=D.cal[D.cal.length-1].f;$('cal-src').textContent='Registro diario de inspección · al '+(+u.slice(8))+' de '+MESL[+u.slice(5,7)-1]}
   tab('t-nc',['Fecha','Modelo','Medida','Color','Qué pasó'],NC.map(r=>R([r[0],r[1],r[2],r[3],r[4]].map(esc))),['','','','','']);
   const ws=D.sem.filter(s=>s.mod!=null).map(s=>s.w),mods=D.sem.filter(s=>s.mod!=null).map(s=>s.mod);
   chart('ch-mod',ws.map(w=>'S'+w),[{n:'Personas MOD',c:'var(--c1)',v:mods}],{});
@@ -519,6 +521,22 @@ function parseLib(wb){
     rows.push([d.y+'-'+String(d.m).padStart(2,'0')+'-'+String(d.d).padStart(2,'0'),Q_MAP(r[2]),String(r[4]).trim(),Math.round(c)])}
   if(!rows.length)throw new Error('La hoja WOODS no trae renglones con fecha, modelo y liberación');
   rows.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);return rows}
+
+const fecha=v=>{if(typeof v!=='number')return null;const d=XLSX.SSF.parse_date_code(v);if(!d)return null;const y=d.y<2020?d.y+10:d.y;return y+'-'+String(d.m).padStart(2,'0')+'-'+String(d.d).padStart(2,'0')};
+const oracion=s=>{s=String(s).replace(/\s+/g,' ').trim();if(s!==s.toUpperCase())return s;s=s.toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1)};
+function parseCal(wb){
+  const n=wb.SheetNames.find(s=>/^LIB CP WOODS$/i.test(s.trim()));if(!n)return null;
+  const R=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:false}),o=[];
+  for(const r of R){const f=fecha(r[0]),l=num(r[1]),c=num(r[2]);if(!f||l==null||c==null)continue;o.push({f,lib:l,cp:c>1?c/100:c})}
+  if(!o.length)throw new Error('La hoja LIB CP WOODS no trae días con liberados y calidad');return o}
+function parseNC(wb){
+  const n=wb.SheetNames.find(s=>/^MODUL WOODS$/i.test(s.trim()));if(!n)return null;
+  const R=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null,blankrows:false}),nc=[],ncm=[0,0,0,0,0,0,0,0,0,0,0,0];
+  const MS=['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];let hayM=false;
+  for(const r of R){const m=MS.indexOf(String(r[13]==null?'':r[13]).trim().toUpperCase());if(m>=0&&num(r[14])!=null){ncm[m]=num(r[14]);hayM=true}
+    const f=fecha(r[0]);if(f&&r[4]&&r[7])nc.push([f.slice(8)+'/'+f.slice(5,7)+'/'+f.slice(0,4),titulo(r[4]),r[5]==null?'':String(r[5]).trim(),r[6]?titulo(r[6]):'',oracion(r[7]).slice(0,220)])}
+  if(!nc.length&&!hayM)throw new Error('La hoja MODUL WOODS no trae no conformidades');return {nc,ncm:hayM?ncm:null}}
+const guardaCal=()=>guarda('calidad',{cal:CALX,nc:NC,ncm:NCM},'calidad');
 const guarda=async(id,datos,archivo)=>{const r=await fetch(SB+'woods_reporte?on_conflict=id',{method:'POST',headers:Object.assign({'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},HD),body:JSON.stringify({id,datos,archivo,actualizado:new Date().toISOString()})});
   if(!r.ok)throw new Error('Supabase '+r.status+' '+(await r.text()).slice(0,120))};
 $('up-b').onclick=()=>$('up-f').click();
@@ -527,7 +545,9 @@ $('up-f').onchange=async e=>{const fls=[...e.target.files];if(!fls.length)return
     for(const fl of fls){const buf=await fl.arrayBuffer(),wb=XLSX.read(buf,{type:'array'});let ok=false;
       if(wb.SheetNames.some(s=>/FACTURA.*MW/i.test(s))){const d=parseXlsx(wb);ok=true;res.push('• '+fl.name+': reporte gerencial ('+d.sem.length+' semanas, resultado semana '+d.res.w+', '+d.pro.length+' proyectos)');jobs.push(()=>guarda('actual',d,fl.name).then(()=>{D.sem=d.sem;D.res=d.res;D.pro=d.pro}))}
       const lb=parseLib(wb);if(lb){ok=true;const t=lb.reduce((s,r)=>s+r[3],0);res.push('• '+fl.name+': liberación diaria ('+lb.length+' renglones, '+n0(t)+' muebles, del '+dmy(lb[0][0])+' al '+dmy(lb[lb.length-1][0])+')');jobs.push(()=>guarda('liberacion',{rows:lb},fl.name).then(()=>{LB=lb}))}
-      if(!ok)throw new Error(fl.name+': no reconozco el archivo (busco la hoja WOODS o FACTURACIÓN MW)')}
+      const ca=parseCal(wb);if(ca){ok=true;res.push('• '+fl.name+': calidad por día ('+ca.length+' días, del '+dmy(ca[0].f)+' al '+dmy(ca[ca.length-1].f)+')');jobs.push(()=>{CALX=ca;mergeCal(CALX);return guardaCal()})}
+      const nq=parseNC(wb);if(nq){ok=true;res.push('• '+fl.name+': no conformidades ('+nq.nc.length+' reclamos'+(nq.ncm?', conteo por mes':'')+')');jobs.push(()=>{if(nq.nc.length)NC=nq.nc;if(nq.ncm)NCM=nq.ncm;return guardaCal()})}
+      if(!ok)throw new Error(fl.name+': no reconozco el archivo (busco las hojas WOODS, FACTURACIÓN MW, LIB CP WOODS o MODUL WOODS)')}
     if(!confirm('Se va a actualizar la página con:\n\n'+res.join('\n')+'\n\nLo verá todo el que abra la página. ¿Continuar?')){st.textContent='Cancelado';e.target.value='';return}
     for(const j of jobs)await j();
     pintaFijos();pintaLib();pinta();st.textContent='Actualizado'}catch(err){st.textContent='No se pudo: '+err.message}
@@ -539,7 +559,7 @@ async function carga(){
       getAll('woods_odoo?select=orden,estado&order=orden').catch(()=>[]),
       getAll('woods_orden_avance?select=orden,etapa,hechas&order=orden').catch(()=>[]),
       getAll('woods_orden_modelos?select=orden,cantidad&order=orden').catch(()=>[])]);
-    try{(await get('woods_reporte?id=in.(actual,liberacion)&select=id,datos')).forEach(x=>{if(!x.datos)return;if(x.id==='actual'){D.sem=x.datos.sem;D.res=x.datos.res;D.pro=x.datos.pro}else if(x.id==='liberacion'&&x.datos.rows&&x.datos.rows.length)LB=x.datos.rows})}catch(e){}
+    try{(await get('woods_reporte?id=in.(actual,liberacion,calidad)&select=id,datos')).forEach(x=>{if(!x.datos)return;if(x.id==='calidad'){if(x.datos.cal&&x.datos.cal.length){CALX=x.datos.cal;mergeCal(CALX)}if(x.datos.nc&&x.datos.nc.length)NC=x.datos.nc;if(x.datos.ncm&&x.datos.ncm.length===12)NCM=x.datos.ncm;return}if(x.id==='actual'){D.sem=x.datos.sem;D.res=x.datos.res;D.pro=x.datos.pro}else if(x.id==='liberacion'&&x.datos.rows&&x.datos.rows.length)LB=x.datos.rows})}catch(e){}
     pintaFijos();pintaLib();pinta();
   }catch(e){pintaFijos();pintaLib();$('live').textContent='No se pudieron leer las órdenes ('+e.message+'); se muestran los datos del reporte.'}
 }
