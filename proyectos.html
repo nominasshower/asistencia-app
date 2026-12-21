@@ -23,7 +23,7 @@ h1{font-size:24px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 8px}
 .muted{color:var(--muted)}.mono{font-family:var(--m)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
 .kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.kpi b{display:block;font-size:28px;line-height:1.1}.kpi small{color:var(--muted)}
+.kpi[data-act]{cursor:pointer;transition:.12s}.kpi[data-act]:hover{border-color:var(--c1);transform:translateY(-1px)}.kpi b{display:block;font-size:28px;line-height:1.1}.kpi small{color:var(--muted)}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .bar input[type=search],.bar select{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:200px}
 .chips{display:flex;gap:6px}
@@ -304,12 +304,28 @@ function pintaProy(){
   const T=[['tablero','Tablero'],['muebles','Muebles'],['corte','Lista de corte'],['materiales','Materiales'],['etiquetas','Etiquetas'],['historial','Historial']];
   let h='<div class="muted" style="cursor:pointer" data-act="home">← Todos los proyectos</div><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1>'+esc(p.nombre)+'</h1><div class="muted">'+esc(p.cliente||'Sin cliente')+' · '+esc(p.tipo||'')+' · <span class="mono">'+esc(p.codigo)+'</span>'+(p.entrega?' · Entrega '+fmtF(p.entrega):'')+'</div></div>'+
   '<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="est" data-chg="estatus" class="btn">'+['activo','pausado','terminado'].map(s=>'<option'+(p.estatus===s?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="btn" data-act="editar">Editar datos</button><button class="btn" data-act="actdes">⬆ Actualizar desglose</button></div></div>'+
-  '<div class="kpis"><div class="kpi"><small>Avance general</small><b>'+pct+'%</b></div><div class="kpi"><small>Muebles terminados</small><b>'+fin+' <span class="muted" style="font-size:16px">de '+unidades.length+'</span></b></div>'+
-  E.map(e=>'<div class="kpi" style="border-top:3px solid '+ED[e].c+'"><small>'+ED[e].ok+'</small><b>'+unidades.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length+'</b></div>').join('')+'</div>'+
+  '<div class="kpis"><div class="kpi" data-act="kpi" data-v="gral"><small>Avance general</small><b>'+pct+'%</b></div><div class="kpi" data-act="kpi" data-v="fin"><small>Muebles terminados</small><b>'+fin+' <span class="muted" style="font-size:16px">de '+unidades.length+'</span></b></div>'+
+  E.map(e=>'<div class="kpi" data-act="kpi" data-v="'+e+'" style="border-top:3px solid '+ED[e].c+'"><small>'+ED[e].ok+'</small><b>'+unidades.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length+'</b></div>').join('')+'</div>'+
   '<div class="tabs">'+T.map(t=>'<button class="tab'+(ST.tab===t[0]?' on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>').join('')+'</div><div id="tabbody"></div>';
   $('#app').innerHTML=h;pintaTab()}
 function pintaTab(){const f={tablero:vTablero,muebles:vMuebles,corte:vCorte,materiales:vMateriales,etiquetas:vEtiquetas,historial:vHistorial}[ST.tab];$('#tabbody').innerHTML='';f()}
 
+function dlgKpi(v){
+  const {p,unidades}=CUR,E=etapasDe(p),nom=u=>{const m=mueble(u.mueble_id);return esc(m?m.nombre:'')+(m&&m.cantidad>1?' '+u.num+'/'+m.cantidad:'')};
+  const fila=(u,e)=>'<tr><td class="mono">'+esc(u.codigo)+'</td><td>'+nom(u)+'</td><td>'+(u.etapa?esc(ED[u.etapa]?ED[u.etapa].ok:u.etapa):'Por iniciar')+'</td><td>'+(e&&u.fechas&&u.fechas[e]?new Date(u.fechas[e]).toLocaleString('es-MX'):'')+'</td></tr>';
+  const tb=(us,e)=>us.length?'<table><tr><th>Serie</th><th>Mueble</th><th>Estado actual</th><th>'+(e?'Fecha':'')+'</th></tr>'+us.map(u=>fila(u,e)).join('')+'</table>':'<div class="muted">Ninguno.</div>';
+  let h='';
+  if(v==='gral'){
+    h='<h2>Avance general · '+progreso()+'%</h2><table><tr><th>Etapa</th><th class="n">Hechos</th><th class="n">Faltan</th><th class="n">%</th></tr>'+
+      E.map((e,i)=>{const n=unidades.filter(u=>idxE(p,u.etapa)>=i).length;return '<tr><td><span class="tag" style="border-color:'+ED[e].c+'">'+ED[e].n+'</span></td><td class="n">'+n+'</td><td class="n">'+(unidades.length-n)+'</td><td class="n">'+(unidades.length?Math.round(n/unidades.length*100):0)+'%</td></tr>'}).join('')+'</table><div class="muted" style="margin-top:8px">'+unidades.filter(u=>!u.etapa).length+' muebles sin iniciar de '+unidades.length+'.</div>';
+  }else if(v==='fin'){
+    const ult=E[E.length-1],fin=unidades.filter(u=>u.etapa===ult);
+    h='<h2>Muebles terminados ('+fin.length+' de '+unidades.length+')</h2>'+tb(fin,ult)+'<h2 style="margin-top:14px">Faltan ('+(unidades.length-fin.length)+')</h2>'+tb(unidades.filter(u=>u.etapa!==ult),null);
+  }else{
+    const i=E.indexOf(v),hechos=unidades.filter(u=>idxE(p,u.etapa)>=i),faltan=unidades.filter(u=>idxE(p,u.etapa)<i);
+    h='<h2>'+ED[v].n+': '+hechos.length+' de '+unidades.length+'</h2><h3 style="margin:10px 0 4px;font-size:14px">Ya pasaron por '+ED[v].n.toLowerCase()+' ('+hechos.length+')</h3>'+tb(hechos,v)+'<h3 style="margin:14px 0 4px;font-size:14px">Faltan ('+faltan.length+')</h3>'+tb(faltan,null);
+  }
+  modal(h+'<div style="text-align:right;margin-top:14px"><button class="btn" data-act="cerrar">Cerrar</button></div>')}
 /* avances */
 async function setEtapa(uid,nueva,accion){
   const {p,unidades}=CUR,u=unidades.find(x=>x.id===uid);if(!u)return;
@@ -466,6 +482,7 @@ document.addEventListener('click',async ev=>{
     if(a==='actdes')return dlgNuevo(CUR.p.id);
     if(a==='editar')return dlgEditar();if(a==='guardaed')return guardaEd();if(a==='borrar')return borrarProy();
     if(a==='csv')return csvCorte();if(a==='imp')return window.print();
+    if(a==='kpi')return dlgKpi(v);
     if(a==='etq')return imprimeEtq(v);
     if(a==='etqp')return imprimePz(v);
     if(a==='genpz')return generaPzFis();
