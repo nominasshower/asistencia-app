@@ -75,7 +75,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;color:var(--muted)}
 .drop:hover{border-color:var(--c1)}
 .pv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}
-.pv div{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}.pv b{display:block;font-size:22px}
+.pv div{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}.pv b{display:block;font-size:22px}.pvc{cursor:pointer}.pvc:hover{border-color:var(--accent,#ffd400)}.pvc.on{border-color:var(--accent,#ffd400);box-shadow:0 0 0 1px var(--accent,#ffd400) inset}.pvdet{max-height:420px;overflow:auto;margin:0 0 10px;border:1px solid var(--line);border-radius:8px;padding:8px}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0a1d55;color:#fff;padding:9px 16px;border-radius:8px;z-index:60;display:none;max-width:90vw}
 .warnbox{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
 .errbox{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:12px;margin:12px 0}
@@ -452,11 +452,12 @@ function pintaIng(){
   $('#ing-drop').onclick=()=>$('#ing-f').click();$('#ing-f').onchange=e=>leeIng(e.target.files[0]);if(ING)muestraIng()}
 async function leeIng(file){
   if(!file)return;const o=$('#ing-out');o.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'… (los archivos STEP grandes pueden tardar un poco)</p>';
-  try{const [r]=await Promise.all([leeCualquiera(file),cargaCat()]);ING={d:r.d,imgs:r.imgs,archivo:file.name,frMan:{},custom:{},glob:{},base:r.d.piezas.slice()};calcFrentes();armaFilas();muestraIng()}catch(e){o.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
+  try{const [r]=await Promise.all([leeCualquiera(file),cargaCat()]);ING={d:r.d,imgs:r.imgs,archivo:file.name,frMan:{},custom:{},glob:{},filtro:null,base:r.d.piezas.slice()};calcFrentes();armaFilas();muestraIng()}catch(e){o.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
 function opts(tipo,sel){return '<option value="">— elegir —</option>'+(ST.cat||[]).filter(x=>x.tipo===tipo).map(x=>'<option value="'+esc(x.codigo)+'"'+(x.codigo===sel?' selected':'')+'>'+esc(x.nombre)+'</option>').join('')}
 function muestraIng(){
   const {d,archivo,imgs}=ING,o=$('#ing-out');if(!o)return;const hayCat=ST.cat&&ST.cat.length;
-  const grp=d.muebles.map(m=>{const ps=d.piezas.map((z,i)=>[z,i]).filter(([z])=>z.mueble===m.nombre);const fr=ING.fr[m.nombre];
+  const filtroBar='<div class="bar" id="ing-muebles" style="margin:10px 0"><b>Ver mueble:</b><select id="ing-fil" class="isel"><option value="">Todos los muebles ('+d.muebles.length+')</option>'+d.muebles.map(m=>'<option value="'+esc(m.nombre)+'"'+(ING.filtro===m.nombre?' selected':'')+'>'+esc(m.nombre)+(m.cantidad>1?' ×'+m.cantidad:'')+'</option>').join('')+'</select>'+(ING.filtro?'<button class="btn" data-act="ingfiltro" data-m="">Ver todos</button><span class="muted">Solo se muestra este mueble: lo que cambies aquí le afecta solo a él.</span>':'<span class="muted">Escoge un mueble (o tócalo en el resumen de arriba) para ver y cambiar solo su información.</span>')+'</div>';
+  const grp=d.muebles.filter(m=>!ING.filtro||m.nombre===ING.filtro).map(m=>{const ps=d.piezas.map((z,i)=>[z,i]).filter(([z])=>z.mueble===m.nombre);const fr=ING.fr[m.nombre];
     return '<div class="box"><h2>'+esc(m.nombre)+' <span class="muted" style="font-size:13px">× '+m.cantidad+(m.ancho?' · '+f1(m.ancho)+' × '+f1(m.alto)+' × '+f1(m.prof)+' mm':'')+'</span>'+(ING.custom[m.nombre]?' <span class="tag" style="color:#f59e0b">materiales propios</span> <button class="btn" data-act="ingreset" data-m="'+esc(m.nombre)+'" title="Vuelve a poner lo que elegiste para todos los muebles">Volver al general</button>':'')+'</h2>'+
     (fr?'<div class="bar" style="margin:4px 0 8px"><span class="muted">Frente del mueble (para proponer el canto):</span><select data-ifr="'+esc(m.nombre)+'">'+FRS.map(([e,s,t])=>'<option value="'+e+','+s+'"'+(fr.eje===e&&fr.sig===s?' selected':'')+'>'+t+'</option>').join('')+'</select></div>':'')+
     (ps.length?'<div style="overflow-x:auto"><table class="ingt"><tr><th>Pieza</th><th>Dónde va</th><th class="n">Largo</th><th class="n">Ancho</th><th class="n">Esp.</th><th class="n">Total</th><th>Melamina'+(hayCat?'<br><select data-mmu="'+esc(m.nombre)+'" class="isel" title="Pone esta melamina solo en las piezas de ESTE mueble">'+opts('melamina',comun(ps,z=>z.mcod)).replace('— elegir —','— todo este mueble —')+'</select>':'')+'</th><th>Canto'+(hayCat?'<br><select data-cmu="'+esc(m.nombre)+'" class="isel" title="Pone este canto solo en las piezas de ESTE mueble">'+opts('canto',comun(ps,z=>z.ccod)).replace('— elegir —','— todo este mueble —')+'</select>':'')+'</th><th>Veta<br><select data-vmu="'+esc(m.nombre)+'" class="isel" title="Veta para todas las piezas del mueble">'+optVeta(comun(ps,z=>vetaDe(z))||'')+'<option value="auto">Según posición (vertical en piezas paradas)</option></select></th><th title="Cada casilla es un lado de la pieza, con su posición en el mueble visto de frente">Lados con canto</th></tr>'+ps.map(([z,i])=>{const l=ladosDe(z),dr=dirsPz(z);
@@ -471,10 +472,11 @@ function muestraIng(){
     '<div class="warnbox">'+(ST.cat===null?'Todavía no existe el catálogo de melaminas y cantos en Supabase (falta correr el SQL nuevo).':'El catálogo de melaminas y cantos está vacío: falta copiarlo desde Odoo.')+' Mientras tanto puedes marcar los lados con canto.</div>';
   o.innerHTML='<div class="box"><h2>'+esc(archivo)+'</h2>'+previewHtml(d,imgs||[])+todo+'<div class="bar"><button class="btn pri" data-act="ingcrea">Crear proyecto con esto</button><span class="muted">o comparar con</span><select id="ing-cmp">'+proys+'</select><button class="btn" data-act="ingcmp">Comparar</button><button class="btn" data-act="ingxl">⬇ Excel de desglose</button><button class="btn" data-act="ingcsv">⬇ CSV de piezas</button></div><div id="ing-cmpout"></div>'+
     (d.origen==='STEP'?'<div class="muted" style="font-size:12px;margin-top:6px">Los lados con canto son una propuesta por la posición de cada pieza (el lado que da al frente; los frentes y puertas, los 4). Cada casilla dice qué lado es, visto el mueble de frente (▬ canto largo, ▮ canto corto); «Dónde va» indica si la pieza está a la izquierda, a la derecha, arriba o abajo. Si el frente salió al revés, cámbialo arriba. Lo que corrijas a mano queda marcado.</div>':'')+'</div>'+
-    '<div class="box" id="ing-req"></div>'+grp+hr;
+    '<div class="box" id="ing-req"></div>'+filtroBar+grp+hr;
   pintaReq();
   o.onchange=ev=>{const t=ev.target,ds=t.dataset;
     const libres=()=>d.piezas.filter(p=>!ING.custom[p.mueble]);
+    if(t.id==='ing-fil'){ING.filtro=t.value||null;return muestraIng()}
     if(t.id==='ing-mall'){if(!t.value)return;ING.glob.mcod=t.value;ING.glob.ccod=sugCanto(t.value)||ING.glob.ccod;libres().forEach(p=>{p.mcod=t.value;p.ccod=sugCanto(t.value)||p.ccod});return muestraIng()}
     if(t.id==='ing-call'){if(!t.value)return;ING.glob.ccod=t.value;libres().forEach(p=>p.ccod=t.value);return muestraIng()}
     if(t.id==='ing-vall'){if(!t.value)return;ING.glob.veta=t.value;libres().forEach(p=>p.veta=t.value==='auto'?vetaAuto(p):t.value);return muestraIng()}
@@ -643,10 +645,16 @@ async function leeCualquiera(file){
   const wb=XLSX.read(ab,{type:'array'});const d=parseDesglose(wb);let imgs=[];
   try{const bl=d.bloques||[];imgs=(await extraeImagenes(ab)).filter(i=>!(i.fila!=null&&i.fila<=1&&!bl.some(b=>b.hoja===i.hoja)))}catch(e){imgs=[]}
   return{d,imgs}}
+function pvDetalle(d,k){
+  const mus=d.muebles,cl=!!document.getElementById('ing-out'),nm=n=>cl?'<a href="#" data-act="ingfiltro" data-m="'+esc(n)+'" title="Ver solo este mueble"><b>'+esc(n)+'</b></a>':'<b>'+esc(n)+'</b>';
+  if(k==='mu'||k==='un')return '<table><tr><th>Mueble</th><th class="n">Cantidad</th><th>Medidas (ancho × alto × fondo, mm)</th><th class="n">Renglones</th><th class="n">Piezas a cortar</th></tr>'+mus.map(m=>{const ps=d.piezas.filter(p=>p.mueble===m.nombre);return '<tr><td>'+nm(m.nombre)+'</td><td class="n">'+(m.cantidad||1)+'</td><td>'+(m.ancho?f1(m.ancho)+' × '+f1(m.alto)+' × '+f1(m.prof):'')+'</td><td class="n">'+ps.length+'</td><td class="n">'+f1(ps.reduce((s,p)=>s+p.total,0))+'</td></tr>'}).join('')+'</table>';
+  if(k==='rg'||k==='pz')return '<div style="overflow-x:auto"><table><tr><th>Mueble</th><th>Pieza</th><th class="n">Largo</th><th class="n">Ancho</th><th class="n">Esp.</th><th class="n">Por mueble</th><th class="n">Total</th></tr>'+mus.map(m=>{const ps=d.piezas.filter(p=>p.mueble===m.nombre);return ps.map((p,i)=>'<tr><td>'+(i?'':nm(m.nombre)+' <span class="muted">× '+(m.cantidad||1)+'</span>')+'</td><td>'+esc(p.componente)+'</td><td class="n">'+f1(p.alto)+'</td><td class="n">'+f1(p.ancho)+'</td><td class="n">'+(p.espesor?f1(p.espesor):'')+'</td><td class="n">'+f1(p.cant)+'</td><td class="n"><b>'+f1(p.total)+'</b></td></tr>').join('')}).join('')+'</table></div>';
+  return d.materiales.length?'<table><tr><th>Sección</th><th>Descripción</th><th>Unidad</th><th class="n">Cantidad</th></tr>'+d.materiales.map(m=>'<tr><td class="muted">'+esc(m.seccion||'')+'</td><td>'+esc(m.descripcion)+'</td><td>'+esc(m.unidad||'')+'</td><td class="n">'+f1(m.cantidad)+'</td></tr>').join('')+'</table>':'<div class="muted">No hay nada en esta lista.</div>'}
 function previewHtml(d,imgs){
   const unidades=d.muebles.reduce((s,m)=>s+(m.cantidad||1),0),pz=d.piezas.reduce((s,p)=>s+p.total,0);
   const pend=d.muebles.filter(m=>!m.auto&&(m.lista_corte===false||/PTE/i.test(m.desglose||''))).map(m=>m.nombre);
-  return '<div class="pv"><div><b>'+d.muebles.length+'</b>tipos de mueble</div><div><b>'+unidades+'</b>muebles (unidades)</div><div><b>'+d.piezas.length+'</b>renglones de pieza</div><div><b>'+f1(pz)+'</b>piezas a cortar</div><div><b>'+d.materiales.length+'</b>'+(d.origen==='STEP'?'herrajes y otros':'materiales requeridos')+'</div></div>'+
+  window.PVD=d;const cd=(k,n,t)=>'<div data-act="pvdet" data-v="'+k+'" class="pvc" title="Toca para ver el detalle"><b>'+n+'</b>'+t+'</div>';
+  return '<div class="pv">'+cd('mu',d.muebles.length,'tipos de mueble')+cd('un',unidades,'muebles (unidades)')+cd('rg',d.piezas.length,'renglones de pieza')+cd('pz',f1(pz),'piezas a cortar')+cd('mt',d.materiales.length,d.origen==='STEP'?'herrajes y otros':'materiales requeridos')+'</div><div class="pvdet" hidden></div>'+
     (d.origen?'<div class="muted" style="font-size:12px">Leído de un dibujo '+esc(d.origen)+'.</div>':'')+
     (d.avisos.length?'<div class="warnbox">'+d.avisos.map(esc).join('<br>')+'</div>':'')+
     (pend.length?'<div class="warnbox">Sin desglose todavía (PTE): '+pend.map(esc).join(', ')+'. Se crean pero no entran a la lista de corte hasta que se actualice el Excel.</div>':'')+
@@ -946,6 +954,8 @@ document.addEventListener('click',async ev=>{
   const t=ev.target.closest('[data-act]');if(!t){if(ev.target.id==='modal')cerrar();return}
   const a=t.dataset.act,v=t.dataset.v,id=t.dataset.id;
   try{
+    if(a==='ingfiltro'){ev.preventDefault();ING.filtro=t.dataset.m||null;muestraIng();const e=$('#ing-muebles');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});return}
+    if(a==='pvdet'){const pv=t.closest('.pv'),box=pv&&pv.nextElementSibling;if(!box||!window.PVD)return;const ya=t.classList.contains('on');pv.querySelectorAll('.pvc').forEach(x=>x.classList.remove('on'));if(ya){box.hidden=true;return}t.classList.add('on');box.innerHTML=pvDetalle(window.PVD,v);box.hidden=false;return}
     if(a==='home')return home();if(a==='nuevo')return dlgNuevo();if(a==='cerrar')return cerrar();if(a==='npgo')return npgo();
     if(a==='filtro'){ST.filtro=v;return pintaInicio()}
     if(a==='abrir')return abrir(id);
