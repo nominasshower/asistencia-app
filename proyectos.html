@@ -365,9 +365,18 @@ function csvCorte(){const rows=[['Material','Espesor','Mueble','Componente','Anc
 
 /* Materiales */
 function vMateriales(){
-  if(!CUR.mats.length)return $('#tabbody').innerHTML='<div class="empty">Sin requisición de materiales en el Excel.</div>';
+  if(!CUR.mats.length)return vMatCalc();
   const S={};CUR.mats.forEach(m=>(S[m.seccion||'Otros']=S[m.seccion||'Otros']||[]).push(m));
   $('#tabbody').innerHTML=Object.keys(S).map(s=>'<div class="box"><h2>'+esc(s)+'</h2><table><tr><th>Descripción</th><th>Unidad</th><th class="n">Cantidad</th></tr>'+S[s].map(m=>'<tr><td>'+esc(m.descripcion)+'</td><td>'+esc(m.unidad||'')+'</td><td class="n"><b>'+f1(m.cantidad)+'</b></td></tr>').join('')+'</table></div>').join('')}
+
+const HOJAS={'1.22 × 2.44':2.9768,'1.83 × 2.50':4.575,'1.22 × 2.50':3.05,'1.83 × 2.44':4.4652};
+function vMatCalc(){
+  if(!CUR.piezas.length)return $('#tabbody').innerHTML='<div class="empty">Este Excel no trae requisición ni piezas.</div>';
+  ST.hoja=ST.hoja||{};const G=gruposCorte();
+  $('#tabbody').innerHTML='<div class="warnbox" style="background:var(--surface2);color:var(--ink)">El Excel no trae requisición de materiales. Esto se calcula con las piezas del despiece: m² netos y hojas con 20% de desperdicio. Elige el tamaño de hoja de cada material.</div><div class="box"><table><tr><th>Material</th><th class="n">Espesor</th><th class="n">Piezas</th><th class="n">m² netos</th><th>Tamaño de hoja (m)</th><th class="n">Hojas (con 20%)</th></tr>'+
+  G.map((g,i)=>{const tot=g.pz.reduce((s,z)=>s+z.total,0),m2=g.pz.reduce((s,z)=>s+z.ancho*z.alto*z.total/1e6,0);const k=g.mat+'|'+g.esp;const sz=ST.hoja[k]||'1.22 × 2.44';
+    return '<tr><td><b>'+esc(g.mat)+'</b></td><td class="n">'+(g.esp||'')+'</td><td class="n">'+f1(tot)+'</td><td class="n">'+f1(m2)+'</td><td><select data-hoja="'+i+'">'+Object.keys(HOJAS).map(s=>'<option'+(s===sz?' selected':'')+'>'+s+'</option>').join('')+'</select></td><td class="n"><b>'+Math.ceil(m2*1.2/HOJAS[sz])+'</b></td></tr>'}).join('')+'</table></div>';
+  document.querySelectorAll('[data-hoja]').forEach(s=>s.onchange=e=>{const g=G[+e.target.dataset.hoja];ST.hoja[g.mat+'|'+g.esp]=e.target.value;vMatCalc()})}
 
 /* Etiquetas */
 function vEtiquetas(){
