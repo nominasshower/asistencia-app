@@ -576,7 +576,7 @@ function pintaProy(){
   const {p,unidades}=CUR,E=etapasDe(p),pct=progreso(),fin=unidades.filter(u=>u.etapa===E[E.length-1]).length;
   const T=[['tablero','Tablero'],['muebles','Muebles'],['corte','Lista de corte'],['materiales','Materiales'],['dibujos','Dibujos'],['etiquetas','Etiquetas'],['historial','Historial']];
   let h='<div class="muted" style="cursor:pointer" data-act="home">← Todos los proyectos</div><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1>'+esc(p.nombre)+'</h1><div class="muted">'+esc(p.cliente||'Sin cliente')+' · '+esc(p.tipo||'')+' · <span class="mono">'+esc(p.codigo)+'</span>'+(p.entrega?' · Entrega '+fmtF(p.entrega):'')+'</div></div>'+
-  '<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="est" data-chg="estatus" class="btn">'+['activo','pausado','terminado'].map(s=>'<option'+(p.estatus===s?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="btn" data-act="editar">Editar datos</button><button class="btn" data-act="actdes">⬆ Actualizar desglose</button></div></div>'+
+  '<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="est" data-chg="estatus" class="btn">'+['activo','pausado','terminado'].map(s=>'<option'+(p.estatus===s?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="btn" data-act="editar">Editar datos</button><button class="btn" data-act="actdes">⬆ Actualizar desglose</button><button class="btn bad" data-act="borrar" title="Borra el proyecto con sus muebles, piezas y avances">🗑 Eliminar</button></div></div>'+
   '<div class="kpis"><div class="kpi" data-act="kpi" data-v="gral"><small>Avance general</small><b>'+pct+'%</b></div><div class="kpi" data-act="kpi" data-v="fin"><small>Muebles terminados</small><b>'+fin+' <span class="muted" style="font-size:16px">de '+unidades.length+'</span></b></div>'+
   E.map(e=>'<div class="kpi" data-act="kpi" data-v="'+e+'" style="border-top:3px solid '+ED[e].c+'"><small>'+ED[e].ok+'</small><b>'+unidades.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length+'</b></div>').join('')+'</div>'+
   '<div class="tabs">'+T.map(t=>'<button class="tab'+(ST.tab===t[0]?' on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>').join('')+'</div><div id="tabbody"></div>';
@@ -738,7 +738,7 @@ async function guardaEd(){
   try{await patch('proy_proyectos','id=eq.'+p.id,{nombre:nom,cliente:$('#ec').value.trim()||null,tipo:$('#et').value,entrega:$('#ee').value||null,etapas:et,actualizado:new Date().toISOString()});
     const old=etapasDe(p);for(const u of CUR.unidades){if(u.etapa&&!et.includes(u.etapa)){let i=old.indexOf(u.etapa),n=null;while(--i>=0){if(et.includes(old[i])){n=old[i];break}}await patch('proy_unidades','id=eq.'+u.id,{etapa:n})}}
     cerrar();toast('Guardado');abrir(p.id)}catch(e){alert(e.message)}}
-async function borrarProy(){const p=CUR.p;if(prompt('Esto borra el proyecto, sus muebles, piezas y avances. Escribe BORRAR para confirmar:')!=='BORRAR')return;
+async function borrarProy(){const p=CUR.p;if(prompt('Vas a borrar «'+p.nombre+'» con todos sus muebles, piezas y avances. No se puede deshacer.\n\nEscribe BORRAR para confirmar:')!=='BORRAR')return;
   try{await del('proy_proyectos','id=eq.'+p.id);cerrar();toast('Proyecto borrado');home()}catch(e){alert(e.message)}}
 
 
