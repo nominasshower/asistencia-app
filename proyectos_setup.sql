@@ -137,3 +137,4 @@ create policy "rw publico proy_catalogo" on proy_catalogo for all using (true) w
 alter table proy_piezas add column if not exists material_codigo text;
 alter table proy_piezas add column if not exists canto_codigo text;
 alter table proy_piezas add column if not exists canto_lados text;
+alter table proy_piezas add column if not exists veta text;
