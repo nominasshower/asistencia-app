@@ -117,7 +117,7 @@ function parseDesglose(wb){
         const des=r[cD];
         out.muebles.push({item:nnum(r[0>=0?colDe(H,/^ITEM$/):0]),tipo:isStr(r[cT])?String(r[cT]).trim():'Otro',nombre:String(r[cN]).trim(),cantidad:nnum(r[cQ]),material:isStr(r[cC])?String(r[cC]).trim():null,desglose:des==null?null:String(des).trim(),mat,ancho:null,alto:null,prof:null,lista_corte:null});
       }}
-  }else out.avisos.push('No encontré la hoja «Desglose de Gabinetes».');
+  }
   /* 2. Medidas y "lista de corte": hoja2 con Tipo/Nombre/Cantidad/Ancho/Alto */
   for(const n of wb.SheetNames){const R=hojaFilas(wb,n);const hi=R.findIndex(r=>colDe(r,/^TIPO$/)>=0&&colDe(r,/^NOMBRE$/)>=0&&colDe(r,/^ANCHO$/)>=0&&colDe(r,/^ALTO$/)>=0&&colDe(r,/^CANTIDAD$/)>=0);
     if(hi<0)continue;const H=R[hi],cN=colDe(H,/^NOMBRE$/),cT=colDe(H,/^TIPO$/),cA=colDe(H,/^ANCHO$/),cL=colDe(H,/^ALTO$/),cP=colDe(H,/^PROFUND/),cLC=colDe(H,/LISTA DE CORTE/);
@@ -130,7 +130,7 @@ function parseDesglose(wb){
       const iq=r.findIndex(c=>nrm(c)==='QTY.'||nrm(c)==='QTY');
       if(iq>=0){const t=r.find(c=>isStr(c)&&nrm(c)!=='QTY.'&&!/ASERRADO|CINTILLA|VISON|MM$/.test(nrm(c)));const q=nnum(r.slice(iq+1).find(c=>nnum(c)!=null));
         cur={bloque:t?String(t).trim():n,qty:q||1,hoja:n};cols=null;continue}
-      if(cur&&colDe(r,/^PARTIDA$/)>=0){cols={c:colDe(r,/^COMPONENTE$/),m:colDe(r,/^MATERIAL$/),e:colDe(r,/^ESPESOR$/),a:colDe(r,/^ANCHO$/),l:colDe(r,/^ALTO$/),q:colDe(r,/^CANTIDAD$/)};
+      if(cur&&colDe(r,/^COMPONENTE$/)>=0&&colDe(r,/^MATERIAL$/)>=0){cols={c:colDe(r,/^COMPONENTE$/),m:colDe(r,/^MATERIAL$/),e:colDe(r,/^ESPESOR$/),a:colDe(r,/^ANCHO$/),l:colDe(r,/^ALTO$/),q:colDe(r,/^CANTIDAD$/)};
         cols.t=r.findIndex(c=>isStr(c)&&/^\(X\d+\)$/.test(nrm(c)));continue}
       if(cur&&cols){const p=nnum(r[colDe(R[i-1]||[],/^PARTIDA$/)>=0?0:0]);
         const comp=r[cols.c];if(!isStr(comp)||/^TOTAL$/.test(nrm(r[1]))||/^TOTAL$/.test(nrm(comp)))continue;
@@ -139,6 +139,14 @@ function parseDesglose(wb){
   /* enlazar bloque -> mueble */
   const sg=s=>nrm(s).split(' ').map(w=>w.length>3&&w.endsWith('S')?w.slice(0,-1):w).join(' ');const MN=out.muebles.map(m=>[sg(m.nombre),m]);
   out.piezas.forEach(p=>{const b=sg(p.bloque);let best=null,bl=0;MN.forEach(([n,m])=>{if(n.length>bl&&(b===n||b.startsWith(n+' ')||n.startsWith(b+' ')||b.startsWith(n)||n.startsWith(b))&&(m.tipo!=null)){best=m;bl=n.length}});p.mueble=best?best.nombre:null});
+  /* altas automáticas: bloques de piezas que no están en la lista de muebles (o no hay lista) */
+  const tipoHoja=n=>{const s=nrm(n);return /BASE/.test(s)?'Base':/WALL/.test(s)?'Wall':/ACCES/.test(s)?'Accesorio':/ZOCLO/.test(s)?'Zoclo':/^(DESPIESE|HOJA|SHEET|PENDIENTES|PIEZAS)/.test(s)?'Mueble':String(n).trim()};
+  const nuevos={};out.piezas.filter(z=>!z.mueble).forEach(z=>{const k=nrm(z.bloque);(nuevos[k]=nuevos[k]||{b:z.bloque,hoja:z.hoja,qty:z.qtyMueble,pz:[]}).pz.push(z)});
+  out.altas=[];
+  Object.values(nuevos).forEach(g=>{const cnt={};g.pz.forEach(z=>{if(z.material)cnt[z.material]=(cnt[z.material]||0)+z.ancho*z.alto*z.total});
+    const mat=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||(g.pz.find(z=>z.material)||{}).material||null;
+    const m={item:null,tipo:tipoHoja(g.hoja),nombre:g.b,cantidad:g.qty||1,material:mat,desglose:null,mat:{},ancho:null,alto:null,prof:null,lista_corte:true,auto:true};
+    out.muebles.push(m);out.altas.push(m.nombre);g.pz.forEach(z=>z.mueble=m.nombre)});
   /* 4. Requisición */
   const hR=buscaHoja(wb,/REQUISICION/);
   if(hR){const R=hojaFilas(wb,hR);let seccion=null;
@@ -152,9 +160,9 @@ function parseDesglose(wb){
         else if(s0&&isStr(r[cD]))seccion=String(s0).trim();
         if(!isStr(r[cD])||nnum(r[cQ])==null)continue;
         out.materiales.push({seccion,descripcion:String(r[cD]).trim(),unidad:isStr(r[cU])?String(r[cU]).trim():null,cantidad:nnum(r[cQ])})}}}
-  else out.avisos.push('No encontré la hoja «Requisición».');
-  if(!out.muebles.length)out.avisos.push('No se encontraron muebles.');
-  if(!out.piezas.length)out.avisos.push('No se encontraron piezas con medidas.');
+  
+  if(!out.muebles.length)out.avisos.push('No se encontraron muebles ni piezas con medidas.');
+  
   return out}
 
 
@@ -235,11 +243,12 @@ async function leeExcel(file){
   if(!file)return;const v=$('#npv');v.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'…</p>';
   try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const d=parseDesglose(wb);NP.parsed=d;NP.archivo=file.name;
     const unidades=d.muebles.reduce((s,m)=>s+(m.cantidad||1),0),pz=d.piezas.reduce((s,p)=>s+p.total,0);
-    const sinEn=[...new Set(d.piezas.filter(p=>!p.mueble).map(p=>p.bloque))],pend=d.muebles.filter(m=>m.lista_corte===false||/PTE/i.test(m.desglose||'')).map(m=>m.nombre);
+    const pend=d.muebles.filter(m=>!m.auto&&(m.lista_corte===false||/PTE/i.test(m.desglose||''))).map(m=>m.nombre);
     v.innerHTML='<div class="pv"><div><b>'+d.muebles.length+'</b>tipos de mueble</div><div><b>'+unidades+'</b>muebles (unidades)</div><div><b>'+d.piezas.length+'</b>renglones de pieza</div><div><b>'+f1(pz)+'</b>piezas a cortar</div><div><b>'+d.materiales.length+'</b>materiales requeridos</div></div>'+
     (d.avisos.length?'<div class="warnbox">'+d.avisos.map(esc).join('<br>')+'</div>':'')+
     (pend.length?'<div class="warnbox">Sin desglose todavía (PTE): '+pend.map(esc).join(', ')+'. Se crean pero no entran a la lista de corte hasta que se actualice el Excel.</div>':'')+
-    (sinEn.length?'<div class="warnbox">Hay piezas cuyo nombre no coincide con ningún mueble de la lista (revisa el nombre en el Excel): '+sinEn.map(esc).join(', ')+'.</div>':'');
+    (d.altas&&d.altas.length?'<div class="warnbox" style="background:var(--surface2);color:var(--ink)">Muebles dados de alta automáticamente desde el despiece ('+d.altas.length+'): '+d.altas.map(esc).join(', ')+'.</div>':'')+
+    (!d.materiales.length?'<div class="muted" style="font-size:12px">Este Excel no trae requisición de materiales; la lista de corte se arma con las piezas.</div>':'');
     if(!NP.destino){if(!$('#npn').value)$('#npn').value=d.nombre||file.name.replace(/\.xlsx?$/i,'').replace(/^Desglose\s*-\s*/i,'');}
     $('#npgo').disabled=false;
   }catch(e){v.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
