@@ -80,6 +80,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .errbox{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:12px;margin:12px 0}
 .errbox code{background:rgba(0,0,0,.2);padding:1px 5px;border-radius:4px}
 #print-sheet{display:none}
+.nmc{cursor:pointer}.nmc:hover b{text-decoration:underline}.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.gal .g{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px}.gal img,.fimg{width:100%;background:#fff;border-radius:6px;object-fit:contain;max-height:260px}.fimg{max-height:420px;margin-bottom:8px}
 .etq{width:4in;height:2in;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.08in .12in;gap:2px;font-family:Arial,sans-serif;background:#fff;color:#000;border:1px dashed #bbb;page-break-after:always;text-align:center}
 .etq .r{font-size:10px;font-weight:600}.etq .i{font-size:20px;font-weight:900;letter-spacing:2px}.etq .nm{font-size:13px;font-weight:700}.etq svg{max-width:3.6in;height:.7in}
 @media print{.top,.tabs,.bar,.scan,.btn,#modal,#toast{display:none!important}}
@@ -94,6 +95,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 <main id="app"><p class="muted">Cargando…</p></main>
 <div id="modal"></div><div id="toast"></div><div id="print-sheet"></div>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
 /* ---- Lector del Excel "Desglose - <proyecto>.xlsx" ---- */
 const nrm=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
@@ -125,17 +127,17 @@ function parseDesglose(wb){
       m.ancho=nnum(r[cA]);m.alto=nnum(r[cL]);m.prof=cP>=0?nnum(r[cP]):null;if(cLC>=0&&r[cLC]!=null)m.lista_corte=/^S/.test(nrm(r[cLC]))}
     break}
   /* 3. Piezas: hojas con bloques "QTY." + encabezado PARTIDA */
-  for(const n of wb.SheetNames){const R=hojaFilas(wb,n);let cur=null,cols=null;
+  for(const n of wb.SheetNames){const R=hojaFilas(wb,n);let cur=null,cols=null;const off=(()=>{try{return XLSX.utils.decode_range(wb.Sheets[n]['!ref']||'A1').s.r}catch(e){return 0}})();
     for(let i=0;i<R.length;i++){const r=R[i];
       const iq=r.findIndex(c=>nrm(c)==='QTY.'||nrm(c)==='QTY');
       if(iq>=0){const t=r.find(c=>isStr(c)&&nrm(c)!=='QTY.'&&!/ASERRADO|CINTILLA|VISON|MM$/.test(nrm(c)));const q=nnum(r.slice(iq+1).find(c=>nnum(c)!=null));
-        cur={bloque:t?String(t).trim():n,qty:q||1,hoja:n};cols=null;continue}
+        cur={bloque:t?String(t).trim():n,qty:q||1,hoja:n,fila:i+off};cols=null;continue}
       if(cur&&colDe(r,/^COMPONENTE$/)>=0&&colDe(r,/^MATERIAL$/)>=0){cols={c:colDe(r,/^COMPONENTE$/),m:colDe(r,/^MATERIAL$/),e:colDe(r,/^ESPESOR$/),a:colDe(r,/^ANCHO$/),l:colDe(r,/^ALTO$/),q:colDe(r,/^CANTIDAD$/)};
         cols.t=r.findIndex(c=>isStr(c)&&/^\(X\d+\)$/.test(nrm(c)));continue}
       if(cur&&cols){const p=nnum(r[colDe(R[i-1]||[],/^PARTIDA$/)>=0?0:0]);
         const comp=r[cols.c];if(!isStr(comp)||/^TOTAL$/.test(nrm(r[1]))||/^TOTAL$/.test(nrm(comp)))continue;
         const a=nnum(r[cols.a]),l=nnum(r[cols.l]),q=nnum(r[cols.q]);if(a==null||l==null||!q)continue;
-        out.piezas.push({bloque:cur.bloque,hoja:cur.hoja,qtyMueble:cur.qty,componente:String(comp).trim(),material:isStr(r[cols.m])?String(r[cols.m]).trim():null,espesor:nnum(r[cols.e]),ancho:a,alto:l,cant:q,total:cols.t>=0&&nnum(r[cols.t])!=null?nnum(r[cols.t]):q*cur.qty})}}}
+        out.piezas.push({bloque:cur.bloque,hoja:cur.hoja,bfila:cur.fila,qtyMueble:cur.qty,componente:String(comp).trim(),material:isStr(r[cols.m])?String(r[cols.m]).trim():null,espesor:nnum(r[cols.e]),ancho:a,alto:l,cant:q,total:cols.t>=0&&nnum(r[cols.t])!=null?nnum(r[cols.t]):q*cur.qty})}}}
   /* enlazar bloque -> mueble */
   const sg=s=>nrm(s).split(' ').map(w=>w.length>3&&w.endsWith('S')?w.slice(0,-1):w).join(' ');const MN=out.muebles.map(m=>[sg(m.nombre),m]);
   out.piezas.forEach(p=>{const b=sg(p.bloque);let best=null,bl=0;MN.forEach(([n,m])=>{if(n.length>bl&&(b===n||b.startsWith(n+' ')||n.startsWith(b+' ')||b.startsWith(n)||n.startsWith(b))&&(m.tipo!=null)){best=m;bl=n.length}});p.mueble=best?best.nombre:null});
@@ -147,6 +149,7 @@ function parseDesglose(wb){
     const mat=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||(g.pz.find(z=>z.material)||{}).material||null;
     const m={item:null,tipo:tipoHoja(g.hoja),nombre:g.b,cantidad:g.qty||1,material:mat,desglose:null,mat:{},ancho:null,alto:null,prof:null,lista_corte:true,auto:true};
     out.muebles.push(m);out.altas.push(m.nombre);g.pz.forEach(z=>z.mueble=m.nombre)});
+  const BL={};out.piezas.forEach(z=>{if(z.mueble)BL[z.hoja+'|'+z.bfila]={hoja:z.hoja,fila:z.bfila,mueble:z.mueble}});out.bloques=Object.values(BL);
   /* 4. Requisición */
   const hR=buscaHoja(wb,/REQUISICION/);
   if(hR){const R=hojaFilas(wb,hR);let seccion=null;
@@ -190,6 +193,11 @@ const patch=(t,q,b)=>api('PATCH',t+'?'+q,b,'return=minimal');
 const del=(t,q)=>api('DELETE',t+'?'+q);
 
 let USER=localStorage.getItem('proy_usuario')||'';
+let NOMBRES={};const IMGC={};
+const fr=m=>m?(m.descripcion||NOMBRES[nrm(m.nombre)]||''):'';
+const mt=m=>{const f=fr(m);return m?(f?f+' ('+m.nombre+')':m.nombre):''};
+const mh=m=>{if(!m)return '';const f=fr(m);return f?'<b>'+esc(f)+'</b> <span class="mono muted" style="font-size:11px">'+esc(m.nombre)+'</span>':'<b>'+esc(m.nombre)+'</b>'};
+const nmc=(m,x)=>m?'<span class="nmc" data-act="ficha" data-id="'+m.id+'">'+(x||mh(m))+'</span>':'';
 let ST={proys:[],unid:[],filtro:'activo',q:'',cur:null,tab:'tablero',est:'',aviso:''};
 let CUR=null; /* proyecto abierto: {p,muebles,unidades,piezas,mats,eventos} */
 
@@ -241,14 +249,14 @@ function dlgNuevo(destino){
   const d=$('#drop'),f=$('#npf');d.onclick=()=>f.click();f.onchange=()=>leeExcel(f.files[0])}
 async function leeExcel(file){
   if(!file)return;const v=$('#npv');v.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'…</p>';
-  try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const d=parseDesglose(wb);NP.parsed=d;NP.archivo=file.name;
+  try{const ab=await file.arrayBuffer();const wb=XLSX.read(ab,{type:'array'});const d=parseDesglose(wb);NP.parsed=d;NP.archivo=file.name;NP.imgs=[];try{const bl=d.bloques||[];NP.imgs=(await extraeImagenes(ab)).filter(i=>!(i.fila!=null&&i.fila<=1&&!bl.some(b=>b.hoja===i.hoja)))}catch(e){NP.imgs=[]}
     const unidades=d.muebles.reduce((s,m)=>s+(m.cantidad||1),0),pz=d.piezas.reduce((s,p)=>s+p.total,0);
     const pend=d.muebles.filter(m=>!m.auto&&(m.lista_corte===false||/PTE/i.test(m.desglose||''))).map(m=>m.nombre);
     v.innerHTML='<div class="pv"><div><b>'+d.muebles.length+'</b>tipos de mueble</div><div><b>'+unidades+'</b>muebles (unidades)</div><div><b>'+d.piezas.length+'</b>renglones de pieza</div><div><b>'+f1(pz)+'</b>piezas a cortar</div><div><b>'+d.materiales.length+'</b>materiales requeridos</div></div>'+
     (d.avisos.length?'<div class="warnbox">'+d.avisos.map(esc).join('<br>')+'</div>':'')+
     (pend.length?'<div class="warnbox">Sin desglose todavía (PTE): '+pend.map(esc).join(', ')+'. Se crean pero no entran a la lista de corte hasta que se actualice el Excel.</div>':'')+
     (d.altas&&d.altas.length?'<div class="warnbox" style="background:var(--surface2);color:var(--ink)">Muebles dados de alta automáticamente desde el despiece ('+d.altas.length+'): '+d.altas.map(esc).join(', ')+'.</div>':'')+
-    (!d.materiales.length?'<div class="muted" style="font-size:12px">Este Excel no trae requisición de materiales; la lista de corte se arma con las piezas.</div>':'');
+    '<div class="muted" style="font-size:12px;margin:6px 0">'+(NP.imgs.length?NP.imgs.length+' dibujo(s) encontrados en el Excel; se ligan al mueble donde estaban y se pueden ajustar en la pestaña Dibujos.':'El Excel no trae dibujos.')+'</div>'+(!d.materiales.length?'<div class="muted" style="font-size:12px">Este Excel no trae requisición de materiales; la lista de corte se arma con las piezas.</div>':'');
     if(!NP.destino){if(!$('#npn').value)$('#npn').value=d.nombre||file.name.replace(/\.xlsx?$/i,'').replace(/^Desglose\s*-\s*/i,'');}
     $('#npgo').disabled=false;
   }catch(e){v.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
@@ -277,14 +285,16 @@ async function npgo(){
       const {p,muebles,unidades}=CUR,carry={};let mx=0;unidades.forEach(u=>{const m=muebles.find(x=>x.id===u.mueble_id);if(m)carry[m.nombre+'|'+u.num]={codigo:u.codigo,etapa:u.etapa,fechas:u.fechas};const n=parseInt(String(u.codigo).split('-').pop(),10);if(n>mx)mx=n});
       await del('proy_piezas','proyecto_id=eq.'+p.id);await del('proy_materiales','proyecto_id=eq.'+p.id);await del('proy_muebles','proyecto_id=eq.'+p.id);
       const cpz={};(CUR.pf||[]).forEach(x=>{if(x.cortada)cpz[x.codigo]={cortada:x.cortada,usuario:x.usuario}});
-      const R=filasDesde(d,p.id,carry,p.codigo,mx);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);if(CUR.pf!==null)try{await ins('proy_pzfis',filasPzFis(p.id,R.un,R.pz,cpz))}catch(e){}
+      const R=filasDesde(d,p.id,carry,p.codigo,mx);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);if(NP.imgs&&NP.imgs.length&&CUR.img!==null)try{await del('proy_imagenes','proyecto_id=eq.'+p.id);await ins('proy_imagenes',filasImg(p.id,NP.imgs,R.mu,d.bloques||[]))}catch(e){}
+      if(CUR.pf!==null)try{await ins('proy_pzfis',filasPzFis(p.id,R.un,R.pz,cpz))}catch(e){}
       await patch('proy_proyectos','id=eq.'+p.id,{archivo:NP.archivo,actualizado:new Date().toISOString()});
       cerrar();toast('Desglose actualizado');return abrir(p.id)}
     const nom=$('#npn').value.trim();if(!nom)throw new Error('Pon el nombre del proyecto');
     const et=[...document.querySelectorAll('.npk:checked')].map(x=>x.value);if(!et.length)throw new Error('Elige al menos una etapa');
     const pid=uuid();let cod=genCodigo(nom);const row={id:pid,codigo:cod,nombre:nom,cliente:$('#npc').value.trim()||null,tipo:$('#npt').value,entrega:$('#npe').value||null,etapas:et,archivo:NP.archivo};
     for(let t=0;;t++){try{await api('POST','proy_proyectos',row,'return=minimal');break}catch(e){if(t<4&&/duplicate|unique/i.test(e.message)){cod=genCodigo(nom);row.codigo=cod}else throw e}}
-    if(NP.parsed){const R=filasDesde(NP.parsed,pid,null,cod,0);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);try{await ins('proy_pzfis',filasPzFis(pid,R.un,R.pz,null))}catch(e){}}
+    if(NP.parsed){const R=filasDesde(NP.parsed,pid,null,cod,0);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);try{await ins('proy_pzfis',filasPzFis(pid,R.un,R.pz,null))}catch(e){}
+      if(NP.imgs&&NP.imgs.length)try{await ins('proy_imagenes',filasImg(pid,NP.imgs,R.mu,NP.parsed.bloques||[]))}catch(e){}}
     cerrar();toast('Proyecto creado');abrir(pid)
   }catch(e){b.disabled=false;b.textContent=NP.destino?'Actualizar':'Crear proyecto';alert(e.message)}}
 function cerrar(){modal(null)}
@@ -295,23 +305,24 @@ async function abrir(id,tab){
   try{const [p,mu,un,pz,ma]=await Promise.all([get('proy_proyectos?id=eq.'+id),getAll('proy_muebles?proyecto_id=eq.'+id+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+id+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+id),getAll('proy_materiales?proyecto_id=eq.'+id)]);
     if(!p||!p[0]){toast('No existe ese proyecto');return home()}
     let pf=null;try{pf=await getAll('proy_pzfis?proyecto_id=eq.'+id+'&order=codigo')}catch(e){pf=null}
-    CUR={p:p[0],muebles:mu,unidades:un,piezas:pz,mats:ma,pf:pf,eventos:null};ST.tab=tab||ST.tab||'tablero';location.hash='#/p/'+id;pintaProy()}
+    let im=[];try{im=await getAll('proy_imagenes?proyecto_id=eq.'+id+'&select=id,mueble_id,nombre,ancho,alto')}catch(e){im=null}
+    CUR={p:p[0],muebles:mu,unidades:un,piezas:pz,mats:ma,pf:pf,img:im,eventos:null};ST.tab=tab||ST.tab||'tablero';location.hash='#/p/'+id;pintaProy()}
   catch(e){mostrarError(e)}}
 function home(){CUR=null;location.hash='#/';cargaInicio()}
 function progreso(){const {p,unidades}=CUR,E=etapasDe(p);let s=0;unidades.forEach(u=>s+=idxE(p,u.etapa)+1);return unidades.length?Math.round(s/(unidades.length*E.length)*100):0}
 function pintaProy(){
   const {p,unidades}=CUR,E=etapasDe(p),pct=progreso(),fin=unidades.filter(u=>u.etapa===E[E.length-1]).length;
-  const T=[['tablero','Tablero'],['muebles','Muebles'],['corte','Lista de corte'],['materiales','Materiales'],['etiquetas','Etiquetas'],['historial','Historial']];
+  const T=[['tablero','Tablero'],['muebles','Muebles'],['corte','Lista de corte'],['materiales','Materiales'],['dibujos','Dibujos'],['etiquetas','Etiquetas'],['historial','Historial']];
   let h='<div class="muted" style="cursor:pointer" data-act="home">← Todos los proyectos</div><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1>'+esc(p.nombre)+'</h1><div class="muted">'+esc(p.cliente||'Sin cliente')+' · '+esc(p.tipo||'')+' · <span class="mono">'+esc(p.codigo)+'</span>'+(p.entrega?' · Entrega '+fmtF(p.entrega):'')+'</div></div>'+
   '<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="est" data-chg="estatus" class="btn">'+['activo','pausado','terminado'].map(s=>'<option'+(p.estatus===s?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="btn" data-act="editar">Editar datos</button><button class="btn" data-act="actdes">⬆ Actualizar desglose</button></div></div>'+
   '<div class="kpis"><div class="kpi" data-act="kpi" data-v="gral"><small>Avance general</small><b>'+pct+'%</b></div><div class="kpi" data-act="kpi" data-v="fin"><small>Muebles terminados</small><b>'+fin+' <span class="muted" style="font-size:16px">de '+unidades.length+'</span></b></div>'+
   E.map(e=>'<div class="kpi" data-act="kpi" data-v="'+e+'" style="border-top:3px solid '+ED[e].c+'"><small>'+ED[e].ok+'</small><b>'+unidades.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length+'</b></div>').join('')+'</div>'+
   '<div class="tabs">'+T.map(t=>'<button class="tab'+(ST.tab===t[0]?' on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>').join('')+'</div><div id="tabbody"></div>';
   $('#app').innerHTML=h;pintaTab()}
-function pintaTab(){const f={tablero:vTablero,muebles:vMuebles,corte:vCorte,materiales:vMateriales,etiquetas:vEtiquetas,historial:vHistorial}[ST.tab];$('#tabbody').innerHTML='';f()}
+function pintaTab(){const f={tablero:vTablero,muebles:vMuebles,corte:vCorte,materiales:vMateriales,dibujos:vDibujos,etiquetas:vEtiquetas,historial:vHistorial}[ST.tab];$('#tabbody').innerHTML='';f()}
 
 function dlgKpi(v){
-  const {p,unidades}=CUR,E=etapasDe(p),nom=u=>{const m=mueble(u.mueble_id);return esc(m?m.nombre:'')+(m&&m.cantidad>1?' '+u.num+'/'+m.cantidad:'')};
+  const {p,unidades}=CUR,E=etapasDe(p),nom=u=>{const m=mueble(u.mueble_id);return nmc(m)+(m&&m.cantidad>1?' '+u.num+'/'+m.cantidad:'')};
   const fila=(u,e)=>'<tr><td class="mono">'+esc(u.codigo)+'</td><td>'+nom(u)+'</td><td>'+(u.etapa?esc(ED[u.etapa]?ED[u.etapa].ok:u.etapa):'Por iniciar')+'</td><td>'+(e&&u.fechas&&u.fechas[e]?new Date(u.fechas[e]).toLocaleString('es-MX'):'')+'</td></tr>';
   const tb=(us,e)=>us.length?'<table><tr><th>Serie</th><th>Mueble</th><th>Estado actual</th><th>'+(e?'Fecha':'')+'</th></tr>'+us.map(u=>fila(u,e)).join('')+'</table>':'<div class="muted">Ninguno.</div>';
   let h='';
@@ -349,7 +360,7 @@ function vTablero(){
   if(!unidades.length)h+='<div class="empty">Este proyecto no tiene muebles todavía. Usa <b>⬆ Actualizar desglose</b> para subir el Excel.</div>';
   else h+='<div class="kan">'+cols.map(c=>{const us=unidades.filter(u=>(u.etapa||null)===c.k);
     return '<div class="col"><h4><span>'+esc(c.n)+'</span><b style="background:'+c.c+'">'+us.length+'</b></h4>'+us.map(u=>{const m=mueble(u.mueble_id);const sg=sigEtapa(p,u),an=antEtapa(p,u);
-      return '<div class="u" style="border-left-color:'+c.c+'"><div class="c">'+esc(u.codigo)+'</div><b>'+esc(m?m.nombre:'?')+'</b>'+(m&&m.cantidad>1?' <span class="muted">'+u.num+'/'+m.cantidad+'</span>':'')+(m&&m.pendiente?' <span class="tag warn">sin desglose</span>':'')+pzTag(u)+
+      return '<div class="u" style="border-left-color:'+c.c+'"><div class="c">'+esc(u.codigo)+'</div>'+nmc(m)+(m&&m.cantidad>1?' <span class="muted">'+u.num+'/'+m.cantidad+'</span>':'')+(m&&m.pendiente?' <span class="tag warn">sin desglose</span>':'')+pzTag(u)+
       '<div class="a">'+(u.etapa?'<button class="btn sm" data-act="ant" data-id="'+u.id+'" title="Regresar">◀</button>':'')+(sg?'<button class="btn sm pri" data-act="sig" data-id="'+u.id+'">'+ED[sg].n+' ▶</button>':'<span class="tag ok">listo</span>')+'</div></div>'}).join('')+'</div>'}).join('')+'</div>';
   $('#tabbody').innerHTML=h;const s=$('#scan');if(s){s.focus();s.onkeydown=e=>{if(e.key==='Enter'){escanea(s.value.trim());s.value=''}};$('#est-sel').onchange=e=>ST.est=e.target.value}}
 async function escanea(code){
@@ -363,11 +374,11 @@ async function escanea(code){
   if(iu>=ie)return say('• '+code+' ya estaba en '+ED[est].ok.toLowerCase(),'warn');
   if(est!==E[0]&&CUR.pf&&CUR.pf.some(x=>x.unidad_id===u.id)&&CUR.pf.some(x=>x.unidad_id===u.id&&!x.cortada)&&!confirm(code+' tiene piezas sin escanear en corte ('+CUR.pf.filter(x=>x.unidad_id===u.id&&!x.cortada).length+'). ¿Seguir de todos modos?'))return;
   if(iu<ie-1&&!confirm(code+' ('+(mm?mm.nombre:'')+') va en «'+(u.etapa?ED[u.etapa].ok:'por iniciar')+'» y se va a pasar directo a «'+ED[est].ok+'». ¿Seguro?'))return;
-  try{await setEtapa(u.id,est,'escaneo');say('✓ '+code+' · '+(mm?mm.nombre:'')+' → '+ED[est].ok,'ok');const keep=m.textContent,kc=m.className;pintaProy();const mm2=$('#scan-m');if(mm2){mm2.className=kc;mm2.textContent=keep}}catch(e){say('✗ '+e.message,'bad')}}
+  try{await setEtapa(u.id,est,'escaneo');say('✓ '+code+' · '+(mm?mt(mm):'')+' → '+ED[est].ok,'ok');const keep=m.textContent,kc=m.className;pintaProy();const mm2=$('#scan-m');if(mm2){mm2.className=kc;mm2.textContent=keep}}catch(e){say('✗ '+e.message,'bad')}}
 
 async function escaneaPieza(pf,say){
   const {p}=CUR;if(!USER&&!pideUsuario())return;const u=CUR.unidades.find(x=>x.id===pf.unidad_id),mm=u&&mueble(u.mueble_id);
-  const rot=pf.componente+' · '+(mm?mm.nombre:'')+' '+pf.num+'/'+pf.de;
+  const rot=pf.componente+' · '+(mm?mt(mm):'')+' '+pf.num+'/'+pf.de;
   if(pf.cortada)return say('• '+pf.codigo+' ya estaba cortada ('+rot+')','warn');
   try{const ts=new Date().toISOString();await patch('proy_pzfis','id=eq.'+pf.id,{cortada:ts,usuario:USER});pf.cortada=ts;pf.usuario=USER;
     api('POST','proy_eventos',{proyecto_id:p.id,unidad_id:pf.unidad_id,codigo:pf.codigo,etapa:'corte',accion:'pieza',usuario:USER},'return=minimal').catch(()=>{});
@@ -384,7 +395,7 @@ function vMuebles(){
   $('#tabbody').innerHTML=tipos.map(t=>{const ms=muebles.filter(m=>(m.tipo||'Otro')===t);
     return '<div class="box"><h2>'+esc(t)+' <span class="muted" style="font-size:13px">'+ms.reduce((s,m)=>s+m.cantidad,0)+' muebles</span></h2><table><tr><th>Mueble</th><th class="n">Cant.</th><th>Material</th><th class="n">Medidas (mm)</th><th>Desglose</th><th>Avance</th></tr>'+
     ms.map(m=>{const us=unidades.filter(u=>u.mueble_id===m.id);const fin=us.filter(u=>u.etapa===E[E.length-1]).length;const med=m.ancho?f1(m.ancho)+' × '+f1(m.alto)+(m.prof?' × '+f1(m.prof):''):'';
-      return '<tr><td><b>'+esc(m.nombre)+'</b></td><td class="n">'+m.cantidad+'</td><td>'+esc(m.material||'')+'</td><td class="n">'+med+'</td><td>'+(m.pendiente?'<span class="tag warn">pendiente</span>':'<span class="tag ok">listo</span>')+'</td><td>'+E.map(e=>{const n=us.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length;return '<span class="tag" style="border-color:'+ED[e].c+'" title="'+ED[e].ok+'">'+ED[e].n.slice(0,3)+' '+n+'/'+us.length+'</span>'}).join(' ')+'</td></tr>'}).join('')+'</table></div>'}).join('')}
+      return '<tr><td>'+nmc(m)+'</td><td class="n">'+m.cantidad+'</td><td>'+esc(m.material||'')+'</td><td class="n">'+med+'</td><td>'+(m.pendiente?'<span class="tag warn">pendiente</span>':'<span class="tag ok">listo</span>')+'</td><td>'+E.map(e=>{const n=us.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length;return '<span class="tag" style="border-color:'+ED[e].c+'" title="'+ED[e].ok+'">'+ED[e].n.slice(0,3)+' '+n+'/'+us.length+'</span>'}).join(' ')+'</td></tr>'}).join('')+'</table></div>'}).join('')}
 
 /* Lista de corte */
 function hojaDe(mat,esp){ /* tamaño de hoja desde la requisición */
@@ -399,9 +410,9 @@ function vCorte(){
     const tot=pz.reduce((s,z)=>s+z.total,0),m2=pz.reduce((s,z)=>s+z.ancho*z.alto*z.total/1e6,0),hj=hojaDe(g.mat,g.esp);
     h+='<div class="box"><h2>'+esc(g.mat)+(g.esp?' · '+g.esp+' mm':'')+'</h2><div class="muted" style="margin-bottom:8px">'+f1(tot)+' piezas · '+f1(m2)+' m² netos'+(hj&&hj.area&&!mf?' · mínimo '+Math.ceil(m2*1.2/hj.area)+' hojas con 20% de desperdicio ('+f1(hj.area)+' m² c/u) · requisitadas '+hj.req:'')+'</div>'+
     '<table><tr><th>Mueble</th><th>Componente</th><th class="n">Ancho</th><th class="n">Alto</th><th class="n">Cant. x mueble</th><th class="n">Total</th></tr>'+
-    pz.map(z=>'<tr><td>'+esc((mueble(z.mueble_id)||{}).nombre||z.bloque)+'</td><td>'+esc(z.componente)+'</td><td class="n">'+f1(z.ancho)+'</td><td class="n">'+f1(z.alto)+'</td><td class="n">'+f1(z.cant)+'</td><td class="n"><b>'+f1(z.total)+'</b></td></tr>').join('')+'</table></div>'});
+    pz.map(z=>'<tr><td>'+(mueble(z.mueble_id)?nmc(mueble(z.mueble_id)):esc(z.bloque))+'</td><td>'+esc(z.componente)+'</td><td class="n">'+f1(z.ancho)+'</td><td class="n">'+f1(z.alto)+'</td><td class="n">'+f1(z.cant)+'</td><td class="n"><b>'+f1(z.total)+'</b></td></tr>').join('')+'</table></div>'});
   $('#tabbody').innerHTML=h;const s=$('#mf');if(s)s.onchange=e=>{ST.mf=e.target.value;vCorte()}}
-function csvCorte(){const rows=[['Material','Espesor','Mueble','Componente','Ancho','Alto','Cant x mueble','Total']];gruposCorte().forEach(g=>g.pz.forEach(z=>rows.push([g.mat,g.esp,(mueble(z.mueble_id)||{}).nombre||z.bloque,z.componente,z.ancho,z.alto,z.cant,z.total])));
+function csvCorte(){const rows=[['Material','Espesor','Mueble','Componente','Ancho','Alto','Cant x mueble','Total']];gruposCorte().forEach(g=>g.pz.forEach(z=>rows.push([g.mat,g.esp,mt(mueble(z.mueble_id))||z.bloque,z.componente,z.ancho,z.alto,z.cant,z.total])));
   const t='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='Lista de corte - '+CUR.p.nombre+'.csv';a.click()}
 
 /* Materiales */
@@ -429,7 +440,7 @@ function vEtiquetas(){
   else{const c=pf.filter(x=>x.cortada).length,mn=[...new Set(unidades.map(u=>(mueble(u.mueble_id)||{}).nombre))].filter(Boolean);
     h+='<p class="muted">'+pf.length+' piezas · '+c+' cortadas. Cada etiqueta trae mueble, serie, pieza, medidas y material; al escanearla en el Tablero se marca como cortada.</p><div class="bar"><select id="pzm"><option value="">Todos los muebles</option>'+mn.map(n=>'<option'+(ST.pzm===n?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select><select id="pzs"><option value="4x2"'+(ST.pzs!=='2x1'?' selected':'')+'>Etiqueta 4×2 in</option><option value="2x1"'+(ST.pzs==='2x1'?' selected':'')+'>Etiqueta 2×1 in</option></select><button class="btn pri" data-act="etqp" data-v="todas">🖨 Imprimir piezas</button><button class="btn" data-act="etqp" data-v="sin">Solo las no cortadas</button></div>'}
   h+='</div><div class="box"><h2>Etiquetas de mueble (armado)</h2><div class="bar"><button class="btn pri" data-act="etq" data-v="todas">🖨 Imprimir todas ('+unidades.length+')</button><button class="btn" data-act="etq" data-v="sin">Solo las que no han iniciado</button></div><div class="muted" style="margin-bottom:8px">Cada mueble tiene su propia serie; sus piezas llevan esa misma serie más el número de pieza, así queda la trazabilidad. Al escanearla en Armado, Pintura, etc. avanza de etapa.</div>'+
-  '<table><tr><th>Serie</th><th>Mueble</th><th>Piezas</th><th>Estado</th></tr>'+unidades.map(u=>{const m=mueble(u.mueble_id),a=(pf||[]).filter(x=>x.unidad_id===u.id);return '<tr><td class="mono">'+esc(u.codigo)+'</td><td>'+esc(m?m.nombre:'')+(m&&m.cantidad>1?' '+u.num+'/'+m.cantidad:'')+'</td><td>'+(a.length?a.filter(x=>x.cortada).length+'/'+a.length:'')+'</td><td>'+(u.etapa?esc(ED[u.etapa]?ED[u.etapa].ok:u.etapa):'Por iniciar')+'</td></tr>'}).join('')+'</table></div>';
+  '<table><tr><th>Serie</th><th>Mueble</th><th>Piezas</th><th>Estado</th></tr>'+unidades.map(u=>{const m=mueble(u.mueble_id),a=(pf||[]).filter(x=>x.unidad_id===u.id);return '<tr><td class="mono">'+esc(u.codigo)+'</td><td>'+nmc(m)+(m&&m.cantidad>1?' '+u.num+'/'+m.cantidad:'')+'</td><td>'+(a.length?a.filter(x=>x.cortada).length+'/'+a.length:'')+'</td><td>'+(u.etapa?esc(ED[u.etapa]?ED[u.etapa].ok:u.etapa):'Por iniciar')+'</td></tr>'}).join('')+'</table></div>';
   $('#tabbody').innerHTML=h;const s=$('#pzm');if(s)s.onchange=e=>ST.pzm=e.target.value;const z=$('#pzs');if(z)z.onchange=e=>ST.pzs=e.target.value}
 async function cargaBarcode(){if(!window.JsBarcode)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';s.onload=ok;s.onerror=()=>no(new Error('No cargó el generador de códigos de barras'));document.head.appendChild(s)}).catch(e=>alert(e.message))}
 function lanzaImpresion(sz){const ps=document.createElement('style');ps.id='pstyle';const sm=sz==='2x1';
@@ -438,7 +449,7 @@ function lanzaImpresion(sz){const ps=document.createElement('style');ps.id='psty
 async function imprimeEtq(modo){
   await cargaBarcode();
   const us=CUR.unidades.filter(u=>modo==='todas'||!u.etapa);if(!us.length)return toast('No hay etiquetas por imprimir');
-  $('#print-sheet').innerHTML=us.map((u,i)=>{const m=mueble(u.mueble_id);return '<div class="etq"><div class="r">'+esc(CUR.p.nombre.toUpperCase())+' · '+esc((m&&m.tipo)||'')+'</div><div class="i">'+esc(u.codigo)+'</div><svg id="bc'+i+'"></svg><div class="nm">'+esc(m?m.nombre:'')+(m&&m.cantidad>1?' ('+u.num+' de '+m.cantidad+')':'')+'</div></div>'}).join('');
+  $('#print-sheet').innerHTML=us.map((u,i)=>{const m=mueble(u.mueble_id);return '<div class="etq"><div class="r">'+esc(CUR.p.nombre.toUpperCase())+' · '+esc((m&&m.tipo)||'')+'</div><div class="i">'+esc(u.codigo)+'</div><svg id="bc'+i+'"></svg><div class="nm">'+esc(mt(m))+(m&&m.cantidad>1?' ('+u.num+' de '+m.cantidad+')':'')+'</div></div>'}).join('');
   us.forEach((u,i)=>{try{JsBarcode('#bc'+i,u.codigo,{format:'CODE128',displayValue:false,height:40,margin:0,width:1.6})}catch(e){}});
   lanzaImpresion('4x2')}
 async function imprimePz(modo){
@@ -446,7 +457,7 @@ async function imprimePz(modo){
   const L=(CUR.pf||[]).filter(x=>(modo==='todas'||!x.cortada)&&(!ST.pzm||(mueble((CUR.unidades.find(u=>u.id===x.unidad_id)||{}).mueble_id)||{}).nombre===ST.pzm));
   if(!L.length)return toast('No hay piezas por imprimir');
   $('#print-sheet').innerHTML=L.map((x,i)=>{const u=CUR.unidades.find(y=>y.id===x.unidad_id),m=u&&mueble(u.mueble_id);
-    return '<div class="etq"><div class="r">'+esc((m?m.nombre:'')+' · '+(u?u.codigo:''))+'</div><div class="nm">'+esc(x.componente)+' · '+x.num+' de '+x.de+'</div><svg id="pb'+i+'"></svg><div class="r">'+f1(x.ancho)+' × '+f1(x.alto)+' mm'+(x.espesor?' · '+x.espesor+' mm':'')+'</div><div class="r">'+esc(x.material||'')+'</div><div class="i" style="font-size:'+(sm?'9':'15')+'px">'+esc(x.codigo)+'</div></div>'}).join('');
+    return '<div class="etq"><div class="r">'+esc((m?mt(m):'')+' · '+(u?u.codigo:''))+'</div><div class="nm">'+esc(x.componente)+' · '+x.num+' de '+x.de+'</div><svg id="pb'+i+'"></svg><div class="r">'+f1(x.ancho)+' × '+f1(x.alto)+' mm'+(x.espesor?' · '+x.espesor+' mm':'')+'</div><div class="r">'+esc(x.material||'')+'</div><div class="i" style="font-size:'+(sm?'9':'15')+'px">'+esc(x.codigo)+'</div></div>'}).join('');
   L.forEach((x,i)=>{try{JsBarcode('#pb'+i,x.codigo,{format:'CODE128',displayValue:false,height:sm?24:34,margin:0,width:sm?1:1.4})}catch(e){}});
   lanzaImpresion(sz)}
 
@@ -455,7 +466,7 @@ async function vHistorial(){
   $('#tabbody').innerHTML='<p class="muted">Cargando…</p>';
   try{if(!CUR.eventos)CUR.eventos=await get('proy_eventos?proyecto_id=eq.'+CUR.p.id+'&order=fecha.desc&limit=200')}catch(e){return $('#tabbody').innerHTML='<div class="errbox">'+esc(e.message)+'</div>'}
   const ev=CUR.eventos;
-  $('#tabbody').innerHTML=ev.length?'<div class="box"><table><tr><th>Fecha</th><th>Código</th><th>Mueble</th><th>Etapa</th><th>Quién</th></tr>'+ev.map(e=>{const u=CUR.unidades.find(x=>x.id===e.unidad_id),m=u&&mueble(u.mueble_id);return '<tr><td>'+new Date(e.fecha).toLocaleString('es-MX')+'</td><td class="mono">'+esc(e.codigo||'')+'</td><td>'+esc(m?m.nombre:'')+'</td><td>'+esc(ED[e.etapa]?ED[e.etapa].ok:e.etapa)+(e.accion==='retroceso'?' <span class="tag warn">regreso</span>':'')+'</td><td>'+esc(e.usuario||'')+'</td></tr>'}).join('')+'</table></div>':'<div class="empty">Todavía no hay movimientos.</div>'}
+  $('#tabbody').innerHTML=ev.length?'<div class="box"><table><tr><th>Fecha</th><th>Código</th><th>Mueble</th><th>Etapa</th><th>Quién</th></tr>'+ev.map(e=>{const u=CUR.unidades.find(x=>x.id===e.unidad_id),m=u&&mueble(u.mueble_id);return '<tr><td>'+new Date(e.fecha).toLocaleString('es-MX')+'</td><td class="mono">'+esc(e.codigo||'')+'</td><td>'+esc(mt(m))+'</td><td>'+esc(ED[e.etapa]?ED[e.etapa].ok:e.etapa)+(e.accion==='retroceso'?' <span class="tag warn">regreso</span>':'')+'</td><td>'+esc(e.usuario||'')+'</td></tr>'}).join('')+'</table></div>':'<div class="empty">Todavía no hay movimientos.</div>'}
 
 /* Editar datos */
 function dlgEditar(){const p=CUR.p;modal('<h2>Editar proyecto</h2><label>Nombre</label><input type="text" id="en" value="'+esc(p.nombre)+'"><label>Cliente</label><input type="text" id="ec" value="'+esc(p.cliente||'')+'"><label>Tipo</label><select id="et">'+TIPOS.map(t=>'<option'+(p.tipo===t?' selected':'')+'>'+t+'</option>').join('')+'</select><label>Fecha de entrega</label><input type="date" id="ee" value="'+(p.entrega||'')+'"><label>Etapas del proceso</label><div class="etp">'+ETAPAS_ALL.map(e=>'<label><input type="checkbox" class="ek" value="'+e+'"'+(etapasDe(p).includes(e)?' checked':'')+'> '+ED[e].n+'</label>').join('')+'</div><div class="muted" style="font-size:12px;margin-top:6px">Si quitas una etapa en la que ya hay avances, esos muebles quedan en la etapa anterior.</div><div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px"><button class="btn bad" data-act="borrar">Borrar proyecto</button><span><button class="btn" data-act="cerrar">Cancelar</button> <button class="btn pri" data-act="guardaed">Guardar</button></span></div>')}
@@ -467,6 +478,65 @@ async function guardaEd(){
     cerrar();toast('Guardado');abrir(p.id)}catch(e){alert(e.message)}}
 async function borrarProy(){const p=CUR.p;if(prompt('Esto borra el proyecto, sus muebles, piezas y avances. Escribe BORRAR para confirmar:')!=='BORRAR')return;
   try{await del('proy_proyectos','id=eq.'+p.id);cerrar();toast('Proyecto borrado');home()}catch(e){alert(e.message)}}
+
+
+/* ---------- Dibujos / imágenes del Excel ---------- */
+async function reduce(blob,max){
+  const bm=await createImageBitmap(blob);const k=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);return{data:c.toDataURL('image/jpeg',0.85),w:c.width,h:c.height}}
+async function hashBuf(ab){const d=await crypto.subtle.digest('SHA-1',ab);return[...new Uint8Array(d)].slice(0,6).map(b=>b.toString(16).padStart(2,'0')).join('')}
+async function extraeImagenes(ab){
+  const z=await JSZip.loadAsync(ab),txt=async n=>z.file(n)?await z.file(n).async('string'):null;
+  const wbx=await txt('xl/workbook.xml'),rel=await txt('xl/_rels/workbook.xml.rels');if(!wbx||!rel)return[];
+  const rmap={};[...rel.matchAll(/<Relationship\b[^>]*>/g)].forEach(m=>{const id=(m[0].match(/\bId="([^"]+)"/)||[])[1],t=(m[0].match(/\bTarget="([^"]+)"/)||[])[1];if(id)rmap[id]=t});
+  const out=[],vistos={};
+  for(const m of wbx.matchAll(/<sheet\b[^>]*>/g)){
+    const nombre=(m[0].match(/\bname="([^"]*)"/)||[])[1],rid=(m[0].match(/\br:id="([^"]+)"/)||[])[1];if(!rid||!rmap[rid])continue;
+    const hoja=nombre.replace(/&amp;/g,'&').replace(/&apos;/g,"'").replace(/&quot;/g,'"'),sf=rmap[rid].replace(/^\/?(xl\/)?/,''),srel=await txt('xl/worksheets/_rels/'+sf.split('/').pop()+'.rels');if(!srel)continue;
+    const dm=[...srel.matchAll(/<Relationship\b[^>]*>/g)].map(x=>x[0]).find(x=>/drawing"/.test(x)&&/\/drawing/.test(x));if(!dm)continue;
+    const dt=(dm.match(/\bTarget="([^"]+)"/)||[])[1].split('/').pop(),dx=await txt('xl/drawings/'+dt),dr=await txt('xl/drawings/_rels/'+dt+'.rels');if(!dx||!dr)continue;
+    const im={};[...dr.matchAll(/<Relationship\b[^>]*>/g)].forEach(r=>{const id=(r[0].match(/\bId="([^"]+)"/)||[])[1],t=(r[0].match(/\bTarget="([^"]+)"/)||[])[1];if(id&&t)im[id]=t.split('/').pop()});
+    for(const a of dx.matchAll(/<xdr:(twoCellAnchor|oneCellAnchor|absoluteAnchor)[\s\S]*?<\/xdr:\1>/g)){
+      const emb=(a[0].match(/r:embed="([^"]+)"/)||[])[1];if(!emb||!im[emb])continue;
+      const fm=a[0].match(/<xdr:from>[\s\S]*?<xdr:col>(\d+)<\/xdr:col>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/),f=z.file('xl/media/'+im[emb]);if(!f)continue;
+      const ab2=await f.async('arraybuffer');if(ab2.byteLength<4000)continue;const hs=await hashBuf(ab2);
+      if(vistos[hs]){vistos[hs].hojas.push(hoja);continue}
+      try{const r=await reduce(new Blob([ab2]),900);const o={hoja,fila:fm?+fm[2]:null,col:fm?+fm[1]:null,hash:hs,data:r.data,ancho:r.w,alto:r.h,nombre:im[emb],hojas:[hoja]};vistos[hs]=o;out.push(o)}catch(e){}}}
+  return out}
+function filasImg(pid,imgs,muebles,bloques){
+  const idm={};muebles.forEach(m=>idm[m.nombre]=m.id);
+  return imgs.map(i=>{let mid=null;if(i.fila!=null){const bs=bloques.filter(b=>b.hoja===i.hoja&&b.fila<=i.fila).sort((a,b)=>b.fila-a.fila);if(bs[0])mid=idm[bs[0].mueble]||null}
+    return{id:uuid(),proyecto_id:pid,mueble_id:mid,nombre:i.nombre,hoja:i.hoja,hash:i.hash,ancho:i.ancho,alto:i.alto,data:i.data}})}
+async function dataImg(id){if(IMGC[id])return IMGC[id];const r=await get('proy_imagenes?id=eq.'+id+'&select=data');IMGC[id]=r&&r[0]?r[0].data:'';return IMGC[id]}
+
+/* Ficha del mueble */
+async function dlgFicha(mid){
+  const m=mueble(mid);if(!m)return;const {p,unidades,piezas,pf}=CUR,E=etapasDe(p);
+  modal('<p class="muted">Cargando…</p>');
+  const imgs=(CUR.img||[]).filter(x=>x.mueble_id===mid);let ih='';
+  for(const i of imgs){ih+='<img class="fimg" src="'+(await dataImg(i.id))+'" alt="">'}
+  const us=unidades.filter(u=>u.mueble_id===mid),pz=piezas.filter(z=>z.mueble_id===mid),f=fr(m);
+  modal('<div style="display:flex;justify-content:space-between;gap:8px"><div><h2 style="margin:0">'+esc(f||m.nombre)+'</h2><div class="mono muted">'+esc(m.nombre)+' · '+esc(m.tipo||'')+'</div></div><button class="btn sm" data-act="cerrar">Cerrar</button></div>'+
+  (CUR.img===null?'':ih||'<div class="muted" style="margin:10px 0">Sin dibujo de referencia para este mueble. Se puede agregar en la pestaña Dibujos.</div>')+
+  '<label>Nombre fácil (se recuerda para otros proyectos con el mismo código)</label><div style="display:flex;gap:6px"><input type="text" id="fnm" value="'+esc(f)+'" placeholder="Ej. Sink Base 33 pulg"><button class="btn pri" data-act="gnom" data-id="'+m.id+'">Guardar</button></div>'+
+  '<div class="muted" style="margin:10px 0">'+[m.material,m.ancho?f1(m.ancho)+' × '+f1(m.alto)+(m.prof?' × '+f1(m.prof):'')+' mm':'',m.cantidad+' pieza(s) de este mueble',m.pendiente?'sin desglose':''].filter(Boolean).map(esc).join(' · ')+'</div>'+
+  '<h3 style="font-size:14px;margin:8px 0 4px">Muebles (series)</h3><table><tr><th>Serie</th><th>Estado</th><th>Piezas cortadas</th></tr>'+us.map(u=>{const a=(pf||[]).filter(x=>x.unidad_id===u.id);return '<tr><td class="mono">'+esc(u.codigo)+'</td><td>'+(u.etapa?esc(ED[u.etapa].ok):'Por iniciar')+'</td><td>'+(a.length?a.filter(x=>x.cortada).length+'/'+a.length:'')+'</td></tr>'}).join('')+'</table>'+
+  (pz.length?'<h3 style="font-size:14px;margin:12px 0 4px">Piezas de corte</h3><table><tr><th>Componente</th><th>Material</th><th class="n">Ancho</th><th class="n">Alto</th><th class="n">Cant.</th></tr>'+pz.map(z=>'<tr><td>'+esc(z.componente)+'</td><td>'+esc(z.material||'')+'</td><td class="n">'+f1(z.ancho)+'</td><td class="n">'+f1(z.alto)+'</td><td class="n">'+f1(z.cant)+'</td></tr>').join('')+'</table>':''))}
+async function guardaNombre(mid){
+  const m=mueble(mid),v=$('#fnm').value.trim();try{await patch('proy_muebles','id=eq.'+mid,{descripcion:v||null});m.descripcion=v||null;
+    const k=nrm(m.nombre);if(v){await api('POST','proy_nombres?on_conflict=codigo',{codigo:k,nombre:v,actualizado:new Date().toISOString()},'resolution=merge-duplicates,return=minimal');NOMBRES[k]=v}else{delete NOMBRES[k];await del('proy_nombres','codigo=eq.'+encodeURIComponent(k))}
+    toast('Nombre guardado');pintaProy();dlgFicha(mid)}catch(e){alert(e.message)}}
+
+/* Pestaña Dibujos */
+async function vDibujos(){
+  if(CUR.img===null)return $('#tabbody').innerHTML='<div class="errbox">Falta crear la tabla de dibujos en Supabase (<code>proy_imagenes</code>). Corre el SQL nuevo y recarga.</div>';
+  const im=CUR.img;let h='<div class="bar"><button class="btn pri" id="subeimg">+ Agregar dibujo</button><input type="file" id="fimg" accept="image/*" hidden><span class="muted">Los dibujos del Excel se cargan solos y se ligan al mueble donde estaban. Aquí puedes cambiarlos de mueble, quitarlos o agregar otros.</span></div>';
+  if(!im.length)h+='<div class="empty">Este proyecto no tiene dibujos.</div>';
+  else{h+='<div class="gal" id="gal"></div>'}
+  $('#tabbody').innerHTML=h;$('#subeimg').onclick=()=>$('#fimg').click();$('#fimg').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await reduce(f,900);await ins('proy_imagenes',[{id:uuid(),proyecto_id:CUR.p.id,mueble_id:null,nombre:f.name,ancho:r.w,alto:r.h,data:r.data}]);toast('Dibujo agregado');abrir(CUR.p.id,'dibujos')}catch(er){alert(er.message)}};
+  const gal=$('#gal');if(!gal)return;
+  for(const i of im){const d=document.createElement('div');d.className='g';d.innerHTML='<img alt="" src="'+(await dataImg(i.id))+'"><div class="muted" style="font-size:12px;margin:4px 0">'+esc(i.nombre||'')+'</div><select data-img="'+i.id+'" style="width:100%;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)"><option value="">Proyecto en general</option>'+CUR.muebles.map(m=>'<option value="'+m.id+'"'+(i.mueble_id===m.id?' selected':'')+'>'+esc(mt(m))+'</option>').join('')+'</select><button class="btn sm bad" style="margin-top:6px" data-act="delimg" data-id="'+i.id+'">Quitar</button>';gal.appendChild(d)}
+  gal.querySelectorAll('select[data-img]').forEach(s=>s.onchange=async e=>{try{await patch('proy_imagenes','id=eq.'+e.target.dataset.img,{mueble_id:e.target.value||null});CUR.img.find(x=>x.id===e.target.dataset.img).mueble_id=e.target.value||null;toast('Listo')}catch(er){alert(er.message)}})}
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async ev=>{
@@ -483,6 +553,9 @@ document.addEventListener('click',async ev=>{
     if(a==='editar')return dlgEditar();if(a==='guardaed')return guardaEd();if(a==='borrar')return borrarProy();
     if(a==='csv')return csvCorte();if(a==='imp')return window.print();
     if(a==='kpi')return dlgKpi(v);
+    if(a==='ficha')return dlgFicha(id);
+    if(a==='gnom')return guardaNombre(id);
+    if(a==='delimg'){if(!confirm('¿Quitar este dibujo?'))return;await del('proy_imagenes','id=eq.'+id);CUR.img=CUR.img.filter(x=>x.id!==id);return vDibujos()}
     if(a==='etq')return imprimeEtq(v);
     if(a==='etqp')return imprimePz(v);
     if(a==='genpz')return generaPzFis();
@@ -490,7 +563,8 @@ document.addEventListener('click',async ev=>{
     if(a==='tema'){const r=document.documentElement,n=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=n;localStorage.setItem('proy_tema',n)}
   }catch(e){alert(e.message)}});
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset.chg==='estatus'){try{await patch('proy_proyectos','id=eq.'+CUR.p.id,{estatus:t.value});CUR.p.estatus=t.value;toast('Estatus: '+t.value)}catch(e){alert(e.message)}}});
-function boot(){const th=localStorage.getItem('proy_tema');if(th)document.documentElement.dataset.theme=th;usuarioBtn();const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);m?abrir(m[1]):cargaInicio()}
+async function cargaNombres(){try{(await getAll('proy_nombres?select=codigo,nombre')).forEach(x=>NOMBRES[x.codigo]=x.nombre)}catch(e){}}
+function boot(){const th=localStorage.getItem('proy_tema');if(th)document.documentElement.dataset.theme=th;usuarioBtn();const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);cargaNombres().then(()=>{m?abrir(m[1]):cargaInicio()})}
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);if(!m&&CUR)home()});
 setInterval(()=>{if(document.hidden||$('#modal').classList.contains('on')||document.activeElement&&document.activeElement.tagName==='INPUT')return;if(CUR&&ST.tab==='tablero')abrir(CUR.p.id)},60000);
 boot();
