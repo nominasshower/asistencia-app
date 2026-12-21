@@ -195,7 +195,13 @@ function dimsMesh(m){ /* medidas de la pieza: caja alineada a los ejes u orienta
     for(let i=0;i<a.length;i+=3)for(let k=0;k<3;k++){const pr=a[i]*V[0][k]+a[i+1]*V[1][k]+a[i+2]*V[2][k];if(pr<mi[k])mi[k]=pr;if(pr>ma[k])ma[k]=pr}
     const ob=ma.map((v,k)=>v-mi[k]);if(vol(ob)<vol(aabb)*0.98)best=ob}catch(e){}
   return{dims:best.slice().sort((x,y)=>y-x).map(r1),aabb:aabb.map(r1),mn:mn.map(r1),mx:mx.map(r1),rot:best!==aabb&&vol(best)<vol(aabb)*0.98}}
-const baseNombre=s=>String(s||'').replace(/\s*<\d+>\s*$/,'').replace(/\s*:\d+\s*$/,'').replace(/\s*\(\d+\)\s*$/,'').replace(/[-_ ]\d+\s*$/,'').trim()||String(s||'Sin nombre');
+const ACENTOS=[[/Fald\W*uarzo/i,'Faldón Cuarzo'],[/El\W+rica/i,'Eléctrica'],[/C\W*rdenas/i,'Cárdenas']];
+const baseNombre=s=>{let n=String(s||'').replace(/\s*<\d+>\s*$/,'').replace(/\s*:\d+\s*$/,'').replace(/\s*\(\d+\)\s*$/,'').replace(/[-_]\d+\s*$/,'');
+  const i=n.search(/\s+Cocina\s+\S+(\s+\S+)?\s*$/i);if(i>0)n=n.slice(0,i); /* quita el nombre del proyecto que SolidWorks pega a cada componente */
+  ACENTOS.forEach(([r,t])=>{n=n.replace(r,t)});return n.trim()||String(s||'Sin nombre')};
+/* componentes que no se fabrican en taller: se listan aparte, no entran a la lista de corte */
+const esAparato=n=>/^(Espacio|Refrigerador|Microondas|Campana|Tarja|Parrilla|Estufa|Lavavajillas|Horno|Led)\b/i.test(n||'')&&!/Wall|End Panel|Vista|Peine|Base/i.test(n||'');
+const esCuarzo=n=>/^(Cuarzo|Backsplash|Fald[oó]n)/i.test(n||'');
 const esHerraje=n=>/HERRAJ|BISAGRA|HINGE|TORNILLO|SCREW|BOLT|NUT|TUERCA|CORREDERA|SLIDE|JALADERA|HANDLE|PIJA|TAQUETE|CAMLOCK|MENSULA|PIN|CLIP|PATA|LEVELER|MINIFIX|DOWEL|ESPIGA/i.test(n||'');
 function materialDe(n){const s=String(n||'').toUpperCase();const m=s.match(/MDP|MDF|TRIPLAY|MELAMINA|AGLOMERADO|LAMINADO|FOIL|CUARZO|ASERRADO|VIS[OÓ]N/);return m?m[0]:null}
 /* Lados con canto: L1/L2 = cantos largos (extremos del eje ancho), A1/A2 = cantos cortos (extremos del eje largo).
@@ -225,20 +231,20 @@ async function parseSTEP(ab,occt,archivo){
   const muebles=[];
   const visita=(n,esRaiz)=>{const hijos=n.children||[];const sub=hijos.filter(c=>cuenta(c)>=2);
     if(sub.length){const sueltas=[];(n.meshes||[]).forEach(i=>sueltas.push({idx:i,nodo:n}));hijos.filter(c=>cuenta(c)<2).forEach(c=>hojas(c,sueltas));
-      if(sueltas.length)muebles.push({nombre:esRaiz?'Piezas sueltas':baseNombre(n.name||'Piezas sueltas'),partes:sueltas,nodo:n,sueltas:true});
+      if(sueltas.length)muebles.push({nombre:'Paneles y piezas sueltas',partes:sueltas,nodo:n,sueltas:true});
       sub.forEach(c=>visita(c,false))}
     else{const p=hojas(n,[]);if(p.length)muebles.push({nombre:baseNombre(n.name)||'Mueble',partes:p,nodo:n})}};
   visita(res.root,true);
   const nomArch=String(archivo||'').replace(/\.(step|stp)$/i,'');
-  if(nomArch)muebles.forEach(m=>{if(raro(m.nombre))m.nombre=nomArch});
+  if(nomArch)muebles.forEach(m=>{if(raro(m.nombre)){const c=m.nombre.replace(/[^\x20-\x7E\u00A0-\u017F]/g,'').replace(/\s+/g,' ').trim();m.nombre=c.length>=3?c:nomArch}});
   if(!muebles.length)muebles.push({nombre:'Modelo',partes:meshes.map((m,i)=>({idx:i,nodo:res.root})),nodo:res.root});
   /* agrupar muebles repetidos (misma base y misma firma de piezas) */
   const grupos={};
   muebles.forEach(m=>{
-    const filas=m.partes.map(p=>{const mm=meshes[p.idx],d=dimsMesh(mm);let nb=baseNombre(mm.name||p.nodo.name);if(raro(nb)&&nomArch)nb=nomArch;return d?{nombre:nb,dims:d.dims,aabb:d.aabb,mn:d.mn,mx:d.mx,rot:d.rot}:null}).filter(Boolean);
+    const filas=m.partes.map(p=>{const mm=meshes[p.idx],d=dimsMesh(mm);let nb=baseNombre(mm.name||p.nodo.name);if(raro(nb)){const c=nb.replace(/[^\x20-\x7E\u00A0-\u017F]/g,'').replace(/\s+/g,' ').trim();nb=c.length>=3?c:(nomArch||nb)}return d?{nombre:nb,dims:d.dims,aabb:d.aabb,mn:d.mn,mx:d.mx,rot:d.rot}:null}).filter(Boolean);
     m.filas=filas;m.firma=m.nombre+'|'+filas.map(f=>f.nombre+f.dims.join('x')).sort().join(';');
     const g=grupos[m.firma]=grupos[m.firma]||{m:m,cant:0};g.cant++});
-  const herr={};
+  const herr={},otros={},visto={};
   Object.values(grupos).forEach(g=>{const m=g.m;
     const tipoCaja=m.filas.reduce((a,f)=>{for(let k=0;k<3;k++)a[k]=Math.max(a[k],f.aabb[k]);return a},[0,0,0]);
     const ext={mn:[0,1,2].map(k=>Math.min(...m.filas.map(f=>f.mn[k]))),mx:[0,1,2].map(k=>Math.max(...m.filas.map(f=>f.mx[k])))};
@@ -246,13 +252,17 @@ async function parseSTEP(ab,occt,archivo){
     const sinNombre=m.filas.every(f=>f.nombre===m.nombre||f.nombre===nomArch);let np=0;
     const cnt={};
     m.filas.forEach(f=>{
+      if(/^Espacio/i.test(f.nombre)||/^Espacio/i.test(m.nombre))return; /* el modelo del cuarto, no se lista */
+      if(esAparato(f.nombre)||esAparato(m.nombre)){const k='APARATOS Y OTROS (del modelo)|'+(esAparato(f.nombre)?f.nombre:m.nombre),vk=k+'|'+m.nombre;if(!visto[vk]){visto[vk]=1;otros[k]=(otros[k]||0)+g.cant}return}
+      if(esCuarzo(f.nombre)){const k='CUARZO (del modelo)|'+f.nombre+' '+Math.round(f.dims[0])+' x '+Math.round(f.dims[1])+' x '+Math.round(f.dims[2])+' mm';otros[k]=(otros[k]||0)+g.cant;return}
       if(!(f.dims[0]>=100&&f.dims[2]<=40)||esHerraje(f.nombre)){const k=f.nombre;herr[k]=(herr[k]||0)+g.cant;return}
       const k=f.nombre+'|'+f.dims.join('x');(cnt[k]=cnt[k]||{f:f,n:0,geo:[]}).n++;cnt[k].geo.push({mn:f.mn,mx:f.mx,rot:f.rot})});
     Object.values(cnt).forEach(c=>{const f=c.f,mat=materialDe(f.nombre);
       const comp=sinNombre?'Pieza '+String.fromCharCode(65+(np++%26))+(np>26?Math.ceil(np/26):''):f.nombre;
       R.piezas.push({geo:c.geo,mext:ext,bloque:mu.nombre,hoja:'STEP',bfila:null,qtyMueble:g.cant,componente:comp,material:mat,espesor:f.dims[2],ancho:f.dims[1],alto:f.dims[0],cant:c.n,total:c.n*g.cant,mueble:mu.nombre});
       if(mat&&!mu.material)mu.material=mat});
-    R.muebles.push(mu)});
+    if(Object.keys(cnt).length)R.muebles.push(mu)});
+  Object.keys(otros).forEach(k=>{const [sec,d]=k.split('|');R.materiales.push({seccion:sec,descripcion:d,unidad:'PIEZA',cantidad:otros[k]})});
   Object.keys(herr).forEach(k=>R.materiales.push({seccion:'HERRAJES Y OTROS (del modelo)',descripcion:k,unidad:'PIEZA',cantidad:herr[k]}));
   R.avisos.push('Las medidas salen del modelo 3D (largo × ancho × espesor de cada pieza). Revísalas antes de crear el proyecto.');
   return R}
