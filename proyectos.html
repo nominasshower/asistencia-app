@@ -169,6 +169,133 @@ function parseDesglose(wb){
   return out}
 
 
+/* ---- Lectores de dibujos: STEP (SolidWorks) y DXF (AutoCAD) ---- */
+const r1=x=>Math.round(x*10)/10;
+function resultadoBase(origen){return{nombre:null,fecha:null,solicitante:null,muebles:[],piezas:[],materiales:[],avisos:[],altas:[],bloques:[],origen:origen}}
+function muebleDe(nombre,cant,extra){return Object.assign({item:null,tipo:'Mueble',nombre:nombre,cantidad:cant||1,material:null,desglose:null,mat:{},ancho:null,alto:null,prof:null,lista_corte:true,auto:true},extra||{})}
+
+/* ===================== STEP ===================== */
+function jacobi3(A){ /* valores/vectores propios de matriz simétrica 3x3 */
+  const V=[[1,0,0],[0,1,0],[0,0,1]];A=A.map(r=>r.slice());
+  for(let it=0;it<30;it++){let p=0,q=1,mx=Math.abs(A[0][1]);if(Math.abs(A[0][2])>mx){p=0;q=2;mx=Math.abs(A[0][2])}if(Math.abs(A[1][2])>mx){p=1;q=2;mx=Math.abs(A[1][2])}
+    if(mx<1e-12)break;const th=(A[q][q]-A[p][p])/(2*A[p][q]),t=Math.sign(th||1)/(Math.abs(th)+Math.sqrt(th*th+1)),c=1/Math.sqrt(t*t+1),s=t*c;
+    for(let k=0;k<3;k++){const akp=A[k][p],akq=A[k][q];A[k][p]=c*akp-s*akq;A[k][q]=s*akp+c*akq}
+    for(let k=0;k<3;k++){const apk=A[p][k],aqk=A[q][k];A[p][k]=c*apk-s*aqk;A[q][k]=s*apk+c*aqk}
+    for(let k=0;k<3;k++){const vkp=V[k][p],vkq=V[k][q];V[k][p]=c*vkp-s*vkq;V[k][q]=s*vkp+c*vkq}}
+  return V}
+function dimsMesh(m){ /* medidas de la pieza: caja alineada a los ejes u orientada (la de menor volumen) */
+  const a=m.attributes.position.array,n=a.length/3;if(!n)return null;
+  let mn=[1e99,1e99,1e99],mx=[-1e99,-1e99,-1e99],c=[0,0,0];
+  for(let i=0;i<a.length;i+=3)for(let k=0;k<3;k++){const v=a[i+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;c[k]+=v}
+  const aabb=mx.map((v,k)=>v-mn[k]);let best=aabb.slice();const vol=d=>d[0]*d[1]*d[2];
+  c=c.map(v=>v/n);const C=[[0,0,0],[0,0,0],[0,0,0]];
+  for(let i=0;i<a.length;i+=3){const d=[a[i]-c[0],a[i+1]-c[1],a[i+2]-c[2]];for(let r=0;r<3;r++)for(let s=0;s<3;s++)C[r][s]+=d[r]*d[s]}
+  try{const V=jacobi3(C),mi=[1e99,1e99,1e99],ma=[-1e99,-1e99,-1e99];
+    for(let i=0;i<a.length;i+=3)for(let k=0;k<3;k++){const pr=a[i]*V[0][k]+a[i+1]*V[1][k]+a[i+2]*V[2][k];if(pr<mi[k])mi[k]=pr;if(pr>ma[k])ma[k]=pr}
+    const ob=ma.map((v,k)=>v-mi[k]);if(vol(ob)<vol(aabb)*0.98)best=ob}catch(e){}
+  return{dims:best.slice().sort((x,y)=>y-x).map(r1),aabb:aabb.map(r1)}}
+const baseNombre=s=>String(s||'').replace(/\s*<\d+>\s*$/,'').replace(/\s*:\d+\s*$/,'').replace(/\s*\(\d+\)\s*$/,'').replace(/[-_ ]\d+\s*$/,'').trim()||String(s||'Sin nombre');
+const esHerraje=n=>/HERRAJ|BISAGRA|HINGE|TORNILLO|SCREW|BOLT|NUT|TUERCA|CORREDERA|SLIDE|JALADERA|HANDLE|PIJA|TAQUETE|CAMLOCK|MENSULA|PIN|CLIP|PATA|LEVELER|MINIFIX|DOWEL|ESPIGA/i.test(n||'');
+function materialDe(n){const s=String(n||'').toUpperCase();const m=s.match(/MDP|MDF|TRIPLAY|MELAMINA|AGLOMERADO|LAMINADO|FOIL|CUARZO|ASERRADO|VIS[OÓ]N/);return m?m[0]:null}
+async function parseSTEP(ab,occt){
+  const R=resultadoBase('STEP'),res=occt.ReadStepFile(new Uint8Array(ab),null);
+  if(!res||!res.success){R.avisos.push('No pude leer el archivo STEP.');return R}
+  const meshes=res.meshes;
+  /* hojas del árbol: nodos con mallas */
+  const cuenta=n=>((n.meshes||[]).length)+(n.children||[]).reduce((s,c)=>s+cuenta(c),0);
+  const hojas=(n,acc)=>{(n.meshes||[]).forEach(i=>acc.push({idx:i,nodo:n}));(n.children||[]).forEach(c=>hojas(c,acc));return acc};
+  const muebles=[];
+  const visita=(n,esRaiz)=>{const hijos=n.children||[];const sub=hijos.filter(c=>cuenta(c)>=2);
+    if(sub.length){const sueltas=[];(n.meshes||[]).forEach(i=>sueltas.push({idx:i,nodo:n}));hijos.filter(c=>cuenta(c)<2).forEach(c=>hojas(c,sueltas));
+      if(sueltas.length)muebles.push({nombre:esRaiz?'Piezas sueltas':baseNombre(n.name||'Piezas sueltas'),partes:sueltas,nodo:n,sueltas:true});
+      sub.forEach(c=>visita(c,false))}
+    else{const p=hojas(n,[]);if(p.length)muebles.push({nombre:baseNombre(n.name)||'Mueble',partes:p,nodo:n})}};
+  visita(res.root,true);
+  if(!muebles.length)muebles.push({nombre:'Modelo',partes:meshes.map((m,i)=>({idx:i,nodo:res.root})),nodo:res.root});
+  /* agrupar muebles repetidos (misma base y misma firma de piezas) */
+  const grupos={};
+  muebles.forEach(m=>{
+    const filas=m.partes.map(p=>{const mm=meshes[p.idx],d=dimsMesh(mm);return d?{nombre:baseNombre(mm.name||p.nodo.name),dims:d.dims,aabb:d.aabb}:null}).filter(Boolean);
+    m.filas=filas;m.firma=m.nombre+'|'+filas.map(f=>f.nombre+f.dims.join('x')).sort().join(';');
+    const g=grupos[m.firma]=grupos[m.firma]||{m:m,cant:0};g.cant++});
+  const herr={};
+  Object.values(grupos).forEach(g=>{const m=g.m;
+    const tipoCaja=m.filas.reduce((a,f)=>{for(let k=0;k<3;k++)a[k]=Math.max(a[k],f.aabb[k]);return a},[0,0,0]);
+    const mu=muebleDe(m.nombre,g.cant,{ancho:tipoCaja[0]||null,alto:tipoCaja[1]||null,prof:tipoCaja[2]||null});
+    const cnt={};
+    m.filas.forEach(f=>{
+      if(!(f.dims[0]>=100&&f.dims[2]<=40)||esHerraje(f.nombre)){const k=f.nombre;herr[k]=(herr[k]||0)+g.cant;return}
+      const k=f.nombre+'|'+f.dims.join('x');(cnt[k]=cnt[k]||{f:f,n:0}).n++});
+    Object.values(cnt).forEach(c=>{const f=c.f,mat=materialDe(f.nombre);
+      R.piezas.push({bloque:mu.nombre,hoja:'STEP',bfila:null,qtyMueble:g.cant,componente:f.nombre,material:mat,espesor:f.dims[2],ancho:f.dims[1],alto:f.dims[0],cant:c.n,total:c.n*g.cant,mueble:mu.nombre});
+      if(mat&&!mu.material)mu.material=mat});
+    R.muebles.push(mu)});
+  Object.keys(herr).forEach(k=>R.materiales.push({seccion:'HERRAJES Y OTROS (del modelo)',descripcion:k,unidad:'PIEZA',cantidad:herr[k]}));
+  R.avisos.push('Las medidas salen del modelo 3D (largo × ancho × espesor de cada pieza). Revísalas antes de crear el proyecto.');
+  return R}
+
+/* ===================== DXF ===================== */
+function dxfPares(txt){const L=txt.split(/\r?\n/),P=[];for(let i=0;i+1<L.length;i+=2){P.push([parseInt(L[i].trim(),10),L[i+1]])}return P}
+function dxfEntidades(P,ini,fin){ /* lista de entidades entre ini y fin (índices de pares) */
+  const ents=[];let e=null;
+  for(let i=ini;i<fin;i++){const [c,v]=P[i];
+    if(c===0){if(e)ents.push(e);e={t:v.trim(),d:[]}}else if(e)e.d.push([c,v])}
+  if(e)ents.push(e);return ents}
+const gv=(e,c,def)=>{const x=e.d.find(p=>p[0]===c);return x?x[1]:def};
+const gn=(e,c,def)=>{const x=e.d.find(p=>p[0]===c);return x?parseFloat(x[1]):def};
+const gall=(e,c)=>e.d.filter(p=>p[0]===c).map(p=>parseFloat(p[1]));
+function dxfPoly(e,ents,i){ /* devuelve {pts:[[x,y]],cerrada} */
+  if(e.t==='LWPOLYLINE'){const xs=gall(e,10),ys=gall(e,20);return{pts:xs.map((x,k)=>[x,ys[k]]),cerrada:(gn(e,70,0)&1)===1}}
+  if(e.t==='POLYLINE'){const pts=[];let k=i+1;while(k<ents.length&&ents[k].t==='VERTEX'){pts.push([gn(ents[k],10,0),gn(ents[k],20,0)]);k++}return{pts:pts,cerrada:(gn(e,70,0)&1)===1,sig:k}}
+  return null}
+function rectDe(pts){ /* ¿4 puntos formando un rectángulo alineado a los ejes? */
+  let p=pts.slice();if(p.length===5&&Math.hypot(p[0][0]-p[4][0],p[0][1]-p[4][1])<1e-6)p=p.slice(0,4);if(p.length!==4)return null;
+  const xs=[...new Set(p.map(q=>Math.round(q[0]*1000)))],ys=[...new Set(p.map(q=>Math.round(q[1]*1000)))];if(xs.length!==2||ys.length!==2)return null;
+  return{x0:Math.min(...xs)/1000,x1:Math.max(...xs)/1000,y0:Math.min(...ys)/1000,y1:Math.max(...ys)/1000}}
+function bboxEnts(ents){let mn=[1e99,1e99],mx=[-1e99,-1e99],n=0;const add=(x,y)=>{if(x<mn[0])mn[0]=x;if(y<mn[1])mn[1]=y;if(x>mx[0])mx[0]=x;if(y>mx[1])mx[1]=y;n++};
+  ents.forEach((e,i)=>{if(e.t==='LINE'){add(gn(e,10,0),gn(e,20,0));add(gn(e,11,0),gn(e,21,0))}
+    else if(e.t==='LWPOLYLINE'||e.t==='POLYLINE'){const p=dxfPoly(e,ents,i);if(p)p.pts.forEach(q=>add(q[0],q[1]))}
+    else if(e.t==='CIRCLE'||e.t==='ARC'){const r=gn(e,40,0),x=gn(e,10,0),y=gn(e,20,0);add(x-r,y-r);add(x+r,y+r)}});
+  return n?{w:mx[0]-mn[0],h:mx[1]-mn[1],x0:mn[0],y0:mn[1]}:null}
+function parseDXF(txt){
+  const R=resultadoBase('DXF'),P=dxfPares(txt);
+  /* secciones */
+  const sec={};for(let i=0;i<P.length;i++){if(P[i][0]===0&&P[i][1].trim()==='SECTION'&&P[i+1]&&P[i+1][0]===2){const nom=P[i+1][1].trim();let j=i+2;while(j<P.length&&!(P[j][0]===0&&P[j][1].trim()==='ENDSEC'))j++;sec[nom]=[i+2,j];i=j}}
+  if(!sec.ENTITIES&&!sec.BLOCKS){R.avisos.push('No parece un DXF de texto válido (si es binario, guárdalo como DXF ASCII).');return R}
+  /* unidades */
+  let uni=4;if(sec.HEADER){for(let i=sec.HEADER[0];i<sec.HEADER[1];i++){if(P[i][0]===9&&P[i][1].trim()==='$INSUNITS'&&P[i+1])uni=parseInt(P[i+1][1],10)}}
+  const f={0:1,1:25.4,2:304.8,4:1,5:10,6:1000,3:1609344}[uni];const k=f||1;if(uni===0||f==null)R.avisos.push('El DXF no dice sus unidades; se asumen milímetros.');
+  const nombreU={1:'pulgadas',4:'mm',5:'cm',6:'m',2:'pies'}[uni]||'mm';
+  /* bloques */
+  const bloques={};if(sec.BLOCKS){const ents=dxfEntidades(P,sec.BLOCKS[0],sec.BLOCKS[1]);let cur=null;
+    ents.forEach((e,i)=>{if(e.t==='BLOCK'){cur={nombre:(gv(e,2,'')||'').trim(),ents:[]};bloques[cur.nombre]=cur}else if(e.t==='ENDBLK')cur=null;else if(cur)cur.ents.push(e)})}
+  const modelo=sec.ENTITIES?dxfEntidades(P,sec.ENTITIES[0],sec.ENTITIES[1]):[];
+  const usable=n=>n&&!/^\*/.test(n)&&!/^A\$C/i.test(n);
+  /* piezas rectangulares dentro de una lista de entidades; los textos dentro del rectángulo dan el nombre */
+  const rectsDe=ents=>{const rs=[],txs=[];
+    ents.forEach((e,i)=>{if(e.t==='LWPOLYLINE'||e.t==='POLYLINE'){const p=dxfPoly(e,ents,i);if(p&&p.cerrada){const r=rectDe(p.pts);if(r)rs.push(Object.assign(r,{capa:(gv(e,8,'0')||'0').trim()}))}}
+      if(e.t==='TEXT'||e.t==='MTEXT')txs.push({t:(gv(e,1,'')||'').replace(/\\P/g,' ').replace(/\{[^}]*;|[{}]/g,'').trim(),x:gn(e,10,0),y:gn(e,20,0)})});
+    rs.forEach(r=>{const t=txs.find(q=>q.x>=r.x0&&q.x<=r.x1&&q.y>=r.y0&&q.y<=r.y1);r.texto=t?t.t:null;r.w=(r.x1-r.x0)*k;r.h=(r.y1-r.y0)*k});return rs};
+  const agrupaRects=(rs)=>{const g={};rs.forEach(r=>{const dims=[Math.max(r.w,r.h),Math.min(r.w,r.h)].map(r1),kk=(r.texto||r.capa)+'|'+dims.join('x');(g[kk]=g[kk]||{r:r,dims:dims,n:0}).n++});return Object.values(g)};
+  /* inserts del modelo -> cantidades por bloque */
+  const ins={};modelo.forEach(e=>{if(e.t==='INSERT'){const n=(gv(e,2,'')||'').trim();if(usable(n))ins[n]=(ins[n]||0)+1}});
+  const conRects=Object.keys(bloques).filter(n=>usable(n)&&rectsDe(bloques[n].ents).length>=2);
+  if(conRects.length){
+    conRects.forEach(n=>{const rs=rectsDe(bloques[n].ents),cant=ins[n]||1;R.muebles.push(muebleDe(n,cant));
+      agrupaRects(rs).forEach(g=>R.piezas.push({bloque:n,hoja:'DXF',bfila:null,qtyMueble:cant,componente:g.r.texto||g.r.capa,material:null,espesor:null,ancho:g.dims[1],alto:g.dims[0],cant:g.n,total:g.n*cant,mueble:n}))});
+    R.avisos.push('Piezas leídas de los rectángulos cerrados dentro de cada bloque; el espesor y el material no vienen en el dibujo.')}
+  else{
+    const rs=rectsDe(modelo);
+    if(rs.length){const porCapa={};rs.forEach(r=>(porCapa[r.capa]=porCapa[r.capa]||[]).push(r));
+      Object.keys(porCapa).forEach(c=>{R.muebles.push(muebleDe(c,1));agrupaRects(porCapa[c]).forEach(g=>R.piezas.push({bloque:c,hoja:'DXF',bfila:null,qtyMueble:1,componente:g.r.texto||('Pieza '+g.dims[0]+'×'+g.dims[1]),material:null,espesor:null,ancho:g.dims[1],alto:g.dims[0],cant:g.n,total:g.n,mueble:c}))});
+      R.avisos.push('Piezas leídas de los rectángulos cerrados del dibujo; cada capa se tomó como un mueble.')}
+    else{
+      Object.keys(ins).forEach(n=>{const bb=bboxEnts(bloques[n]?bloques[n].ents:[]);R.muebles.push(muebleDe(n,ins[n],{ancho:bb?r1(bb.w*k):null,prof:bb?r1(bb.h*k):null}))});
+      if(R.muebles.length)R.avisos.push('Solo encontré bloques insertados: se dieron de alta como muebles con su cantidad y huella en planta ('+nombreU+'). Sin piezas de corte.')}}
+  if(!R.muebles.length)R.avisos.push('No encontré bloques ni rectángulos cerrados que leer. Cuéntame cómo se dibujan los muebles para ajustar el lector.');
+  return R}
+
+
 /* ================= Proyectos · Modul Woods ================= */
 const SB='https://xzwlbrirzfogbqhywtvj.supabase.co/rest/v1/',KEY='sb_publishable_tCmUG5g7RZbqPPFD3G4U7w_jLrsu01G';
 const HDR={apikey:KEY,Authorization:'Bearer '+KEY};
@@ -219,12 +346,42 @@ function resumenProy(p){const E=etapasDe(p),us=ST.unid.filter(u=>u.proyecto_id==
   us.forEach(u=>{if(!u.etapa||!(u.etapa in c))c.ini++;else c[u.etapa]++});
   const tot=us.length;let sc=0;us.forEach(u=>{sc+=idxE(p,u.etapa)+1});
   return{c,tot,pct:tot?Math.round(sc/(tot*E.length)*100):0,fin:tot?c[E[E.length-1]]:0,E}}
+function vistaTabs(){return '<div class="tabs" style="margin-top:6px"><button class="tab'+(ST.vista!=='ing'?' on':'')+'" data-act="vista" data-v="proy">Proyectos</button><button class="tab'+(ST.vista==='ing'?' on':'')+'" data-act="vista" data-v="ing">Ingeniería</button></div>'}
+let ING=null;
+function pintaIng(){
+  $('#app').innerHTML='<h1>Ingeniería</h1><div class="muted">Sube el dibujo del mueble o de la cocina y se leen las piezas y medidas directo, sin armar el Excel.</div>'+vistaTabs()+
+  '<div class="box"><div class="drop" id="ing-drop">📐 <b>Sube un dibujo o un Excel</b><br><span style="font-size:12px">STEP o STP (SolidWorks) · DXF (AutoCAD, en texto) · Excel de desglose</span><input type="file" id="ing-f" accept=".step,.stp,.dxf,.xlsx,.xls" hidden></div><div class="muted" style="font-size:12px;margin-top:6px">El archivo se lee en tu navegador; no se guarda hasta que crees el proyecto.</div></div><div id="ing-out"></div>';
+  $('#ing-drop').onclick=()=>$('#ing-f').click();$('#ing-f').onchange=e=>leeIng(e.target.files[0]);if(ING)muestraIng()}
+async function leeIng(file){
+  if(!file)return;const o=$('#ing-out');o.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'… (los archivos STEP grandes pueden tardar un poco)</p>';
+  try{const r=await leeCualquiera(file);ING={d:r.d,imgs:r.imgs,archivo:file.name};muestraIng()}catch(e){o.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
+function muestraIng(){
+  const {d,archivo,imgs}=ING,o=$('#ing-out');if(!o)return;
+  const grp=d.muebles.map(m=>{const ps=d.piezas.filter(z=>z.mueble===m.nombre);return '<div class="box"><h2>'+esc(m.nombre)+' <span class="muted" style="font-size:13px">× '+m.cantidad+(m.ancho?' · '+f1(m.ancho)+' × '+f1(m.alto)+' × '+f1(m.prof)+' mm':'')+'</span></h2>'+
+    (ps.length?'<table><tr><th>Pieza</th><th>Material</th><th class="n">Ancho</th><th class="n">Alto</th><th class="n">Espesor</th><th class="n">Cant. x mueble</th><th class="n">Total</th></tr>'+ps.map(z=>'<tr><td>'+esc(z.componente)+'</td><td>'+esc(z.material||'')+'</td><td class="n">'+f1(z.ancho)+'</td><td class="n">'+f1(z.alto)+'</td><td class="n">'+(z.espesor?f1(z.espesor):'')+'</td><td class="n">'+f1(z.cant)+'</td><td class="n"><b>'+f1(z.total)+'</b></td></tr>').join('')+'</table>':'<div class="muted">Sin piezas de corte leídas para este mueble.</div>')+'</div>'}).join('');
+  const hr=d.origen==='STEP'&&d.materiales.length?'<div class="box"><h2>Herrajes y otras partes del modelo</h2><table><tr><th>Parte</th><th class="n">Cantidad</th></tr>'+d.materiales.map(m=>'<tr><td>'+esc(m.descripcion)+'</td><td class="n">'+f1(m.cantidad)+'</td></tr>').join('')+'</table></div>':'';
+  const proys=ST.proys.map(p=>'<option value="'+p.id+'">'+esc(p.nombre)+' ('+esc(p.codigo)+')</option>').join('');
+  o.innerHTML='<div class="box"><h2>'+esc(archivo)+'</h2>'+previewHtml(d,imgs||[])+'<div class="bar"><button class="btn pri" data-act="ingcrea">Crear proyecto con esto</button><span class="muted">o comparar con</span><select id="ing-cmp">'+proys+'</select><button class="btn" data-act="ingcmp">Comparar</button><button class="btn" data-act="ingcsv">⬇ CSV de piezas</button></div><div id="ing-cmpout"></div></div>'+grp+hr}
+function creaDesdeIng(){
+  if(!ING)return;dlgNuevo();NP.parsed=ING.d;NP.archivo=ING.archivo;NP.imgs=ING.imgs||[];$('#npv').innerHTML=previewHtml(ING.d,NP.imgs);
+  $('#npn').value=ING.d.nombre||ING.archivo.replace(/\.(xlsx?|step|stp|dxf)$/i,'').replace(/^Desglose\s*-\s*/i,'');$('#npgo').disabled=false}
+async function comparaIng(){
+  const pid=$('#ing-cmp').value,out=$('#ing-cmpout');if(!pid)return;out.innerHTML='<p class="muted">Comparando…</p>';
+  try{const [mu,pz]=await Promise.all([getAll('proy_muebles?proyecto_id=eq.'+pid),getAll('proy_piezas?proyecto_id=eq.'+pid)]);
+    const A={},B={};ING.d.muebles.forEach(m=>{A[nrm(m.nombre)]={n:m.nombre,c:m.cantidad,p:ING.d.piezas.filter(z=>z.mueble===m.nombre).reduce((s,z)=>s+z.total,0)}});
+    mu.forEach(m=>{B[nrm(m.nombre)]={n:m.nombre,c:m.cantidad,p:pz.filter(z=>z.mueble_id===m.id).reduce((s,z)=>s+(z.total||0),0)}});
+    const ks=[...new Set([...Object.keys(A),...Object.keys(B)])];
+    out.innerHTML='<table style="margin-top:10px"><tr><th>Mueble</th><th class="n">Dibujo: muebles</th><th class="n">Proyecto: muebles</th><th class="n">Dibujo: piezas</th><th class="n">Proyecto: piezas</th><th></th></tr>'+ks.map(k=>{const a=A[k],b=B[k],ok=a&&b&&a.c===b.c&&a.p===b.p;return '<tr><td>'+esc((a||b).n)+'</td><td class="n">'+(a?a.c:'—')+'</td><td class="n">'+(b?b.c:'—')+'</td><td class="n">'+(a?f1(a.p):'—')+'</td><td class="n">'+(b?f1(b.p):'—')+'</td><td>'+(ok?'<span class="tag ok">igual</span>':!a?'<span class="tag warn">solo en proyecto</span>':!b?'<span class="tag warn">solo en dibujo</span>':'<span class="tag bad">distinto</span>')+'</td></tr>'}).join('')+'</table><div class="muted" style="font-size:12px;margin-top:6px">Los muebles se emparejan por nombre; si en el dibujo se llaman distinto que en el Excel, aparecen como «solo en dibujo» y «solo en proyecto».</div>'}
+  catch(e){out.innerHTML='<div class="errbox">'+esc(e.message)+'</div>'}}
+function csvIng(){const rows=[['Mueble','Cantidad','Pieza','Material','Ancho','Alto','Espesor','Cant x mueble','Total']];ING.d.piezas.forEach(z=>{const m=ING.d.muebles.find(x=>x.nombre===z.mueble);rows.push([z.mueble,m?m.cantidad:'',z.componente,z.material,z.ancho,z.alto,z.espesor,z.cant,z.total])});
+  const t='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='Piezas - '+ING.archivo+'.csv';a.click()}
 function pintaInicio(){
+  if(ST.vista==='ing')return pintaIng();
   const q=ST.q.toLowerCase(),F=ST.filtro;
   const lista=ST.proys.filter(p=>(F==='todos'||(F==='activo'?p.estatus!=='terminado':p.estatus===F))&&(!q||(p.nombre+' '+(p.cliente||'')+' '+p.codigo).toLowerCase().includes(q)));
   const act=ST.proys.filter(p=>p.estatus==='activo');let mu=0,fin=0;act.forEach(p=>{const r=resumenProy(p);mu+=r.tot;fin+=r.fin});
   const tardes=act.filter(p=>p.entrega&&p.entrega<hoy()&&resumenProy(p).pct<100).length;
-  let h='<h1>Proyectos</h1><div class="muted">Cualquier proyecto con su desglose: corte, armado, ensamble, empaque y entrega.</div>'+
+  let h='<h1>Proyectos</h1><div class="muted">Cualquier proyecto con su desglose: corte, armado, ensamble, empaque y entrega.</div>'+vistaTabs()+
   '<div class="kpis"><div class="kpi"><small>Proyectos activos</small><b>'+act.length+'</b></div><div class="kpi"><small>Muebles en proyectos activos</small><b>'+mu+'</b></div><div class="kpi"><small>Muebles terminados</small><b>'+fin+'</b></div><div class="kpi"><small>Con entrega vencida</small><b style="color:'+(tardes?'var(--bad)':'inherit')+'">'+tardes+'</b></div></div>'+
   '<div class="bar"><button class="btn pri" data-act="nuevo">+ Nuevo proyecto</button><input type="search" id="q" placeholder="Buscar proyecto, cliente o código" value="'+esc(ST.q)+'"><div class="chips">'+
   [['activo','Activos'],['terminado','Terminados'],['pausado','En pausa'],['todos','Todos']].map(x=>'<button class="chip'+(F===x[0]?' on':'')+'" data-act="filtro" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>';
@@ -243,21 +400,35 @@ function dlgNuevo(destino){
   NP={parsed:null,archivo:null,destino:destino||null};
   const p=destino?CUR.p:null;
   modal('<h2>'+(p?'Actualizar desglose de '+esc(p.nombre):'Nuevo proyecto')+'</h2>'+
-  '<div class="drop" id="drop">📄 <b>Sube el Excel de desglose</b><br><span style="font-size:12px">(Desglose - nombre del proyecto.xlsx)</span><input type="file" id="npf" accept=".xlsx,.xls" hidden></div><div id="npv"></div>'+
+  '<div class="drop" id="drop">📄 <b>Sube el Excel de desglose o un dibujo</b><br><span style="font-size:12px">Excel · STEP (SolidWorks) · DXF (AutoCAD)</span><input type="file" id="npf" accept=".xlsx,.xls,.step,.stp,.dxf" hidden></div><div id="npv"></div>'+
   (p?'':'<label>Nombre del proyecto</label><input type="text" id="npn"><label>Cliente</label><input type="text" id="npc"><label>Tipo</label><select id="npt">'+TIPOS.map(t=>'<option>'+t+'</option>').join('')+'</select><label>Fecha de entrega</label><input type="date" id="npe"><label>Etapas del proceso</label><div class="etp">'+ETAPAS_ALL.map(e=>'<label><input type="checkbox" class="npk" value="'+e+'"'+(ETAPAS_DEF.includes(e)?' checked':'')+'> '+ED[e].n+'</label>').join('')+'</div>')+
   '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" id="npgo" data-act="npgo" '+(p?'disabled':'')+'>'+(p?'Actualizar':'Crear proyecto')+'</button></div>');
   const d=$('#drop'),f=$('#npf');d.onclick=()=>f.click();f.onchange=()=>leeExcel(f.files[0])}
-async function leeExcel(file){
-  if(!file)return;const v=$('#npv');v.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'…</p>';
-  try{const ab=await file.arrayBuffer();const wb=XLSX.read(ab,{type:'array'});const d=parseDesglose(wb);NP.parsed=d;NP.archivo=file.name;NP.imgs=[];try{const bl=d.bloques||[];NP.imgs=(await extraeImagenes(ab)).filter(i=>!(i.fila!=null&&i.fila<=1&&!bl.some(b=>b.hoja===i.hoja)))}catch(e){NP.imgs=[]}
-    const unidades=d.muebles.reduce((s,m)=>s+(m.cantidad||1),0),pz=d.piezas.reduce((s,p)=>s+p.total,0);
-    const pend=d.muebles.filter(m=>!m.auto&&(m.lista_corte===false||/PTE/i.test(m.desglose||''))).map(m=>m.nombre);
-    v.innerHTML='<div class="pv"><div><b>'+d.muebles.length+'</b>tipos de mueble</div><div><b>'+unidades+'</b>muebles (unidades)</div><div><b>'+d.piezas.length+'</b>renglones de pieza</div><div><b>'+f1(pz)+'</b>piezas a cortar</div><div><b>'+d.materiales.length+'</b>materiales requeridos</div></div>'+
+async function cargaOcct(){
+  if(window.__occt)return window.__occt;
+  if(!window.occtimportjs)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/occt-import-js.js';s.onload=ok;s.onerror=()=>no(new Error('No cargó el lector de STEP (revisa tu conexión)'));document.head.appendChild(s)});
+  window.__occt=await window.occtimportjs({locateFile:n=>'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/'+n});return window.__occt}
+async function leeCualquiera(file){
+  const ext=(file.name.split('.').pop()||'').toLowerCase(),ab=await file.arrayBuffer();
+  if(ext==='step'||ext==='stp'){const d=await parseSTEP(ab,await cargaOcct());return{d,imgs:[]}}
+  if(ext==='dxf'){const d=parseDXF(new TextDecoder('utf-8').decode(ab));return{d,imgs:[]}}
+  const wb=XLSX.read(ab,{type:'array'});const d=parseDesglose(wb);let imgs=[];
+  try{const bl=d.bloques||[];imgs=(await extraeImagenes(ab)).filter(i=>!(i.fila!=null&&i.fila<=1&&!bl.some(b=>b.hoja===i.hoja)))}catch(e){imgs=[]}
+  return{d,imgs}}
+function previewHtml(d,imgs){
+  const unidades=d.muebles.reduce((s,m)=>s+(m.cantidad||1),0),pz=d.piezas.reduce((s,p)=>s+p.total,0);
+  const pend=d.muebles.filter(m=>!m.auto&&(m.lista_corte===false||/PTE/i.test(m.desglose||''))).map(m=>m.nombre);
+  return '<div class="pv"><div><b>'+d.muebles.length+'</b>tipos de mueble</div><div><b>'+unidades+'</b>muebles (unidades)</div><div><b>'+d.piezas.length+'</b>renglones de pieza</div><div><b>'+f1(pz)+'</b>piezas a cortar</div><div><b>'+d.materiales.length+'</b>'+(d.origen==='STEP'?'herrajes y otros':'materiales requeridos')+'</div></div>'+
+    (d.origen?'<div class="muted" style="font-size:12px">Leído de un dibujo '+esc(d.origen)+'.</div>':'')+
     (d.avisos.length?'<div class="warnbox">'+d.avisos.map(esc).join('<br>')+'</div>':'')+
     (pend.length?'<div class="warnbox">Sin desglose todavía (PTE): '+pend.map(esc).join(', ')+'. Se crean pero no entran a la lista de corte hasta que se actualice el Excel.</div>':'')+
     (d.altas&&d.altas.length?'<div class="warnbox" style="background:var(--surface2);color:var(--ink)">Muebles dados de alta automáticamente desde el despiece ('+d.altas.length+'): '+d.altas.map(esc).join(', ')+'.</div>':'')+
-    '<div class="muted" style="font-size:12px;margin:6px 0">'+(NP.imgs.length?NP.imgs.length+' dibujo(s) encontrados en el Excel; se ligan al mueble donde estaban y se pueden ajustar en la pestaña Dibujos.':'El Excel no trae dibujos.')+'</div>'+(!d.materiales.length?'<div class="muted" style="font-size:12px">Este Excel no trae requisición de materiales; la lista de corte se arma con las piezas.</div>':'');
-    if(!NP.destino){if(!$('#npn').value)$('#npn').value=d.nombre||file.name.replace(/\.xlsx?$/i,'').replace(/^Desglose\s*-\s*/i,'');}
+    (d.origen?'':'<div class="muted" style="font-size:12px;margin:6px 0">'+(imgs.length?imgs.length+' dibujo(s) encontrados en el Excel; se ligan al mueble donde estaban y se pueden ajustar en la pestaña Dibujos.':'El Excel no trae dibujos.')+'</div>')+
+    (!d.materiales.length&&!d.origen?'<div class="muted" style="font-size:12px">Este Excel no trae requisición de materiales; la lista de corte se arma con las piezas.</div>':'')}
+async function leeExcel(file){
+  if(!file)return;const v=$('#npv');v.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'…</p>';
+  try{const r=await leeCualquiera(file);NP.parsed=r.d;NP.archivo=file.name;NP.imgs=r.imgs;v.innerHTML=previewHtml(r.d,r.imgs);
+    if(!NP.destino){if(!$('#npn').value)$('#npn').value=r.d.nombre||file.name.replace(/\.(xlsx?|step|stp|dxf)$/i,'').replace(/^Desglose\s*-\s*/i,'');}
     $('#npgo').disabled=false;
   }catch(e){v.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
 function genCodigo(n){const ini=String(n||'P').normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/\s+/).filter(w=>w.length>2).map(w=>w[0]).join('').toUpperCase().slice(0,3)||'PR';return ini+Math.random().toString(36).slice(2,5).toUpperCase()}
@@ -553,6 +724,10 @@ document.addEventListener('click',async ev=>{
     if(a==='editar')return dlgEditar();if(a==='guardaed')return guardaEd();if(a==='borrar')return borrarProy();
     if(a==='csv')return csvCorte();if(a==='imp')return window.print();
     if(a==='kpi')return dlgKpi(v);
+    if(a==='vista'){ST.vista=v;return pintaInicio()}
+    if(a==='ingcrea')return creaDesdeIng();
+    if(a==='ingcmp')return comparaIng();
+    if(a==='ingcsv')return csvIng();
     if(a==='ficha')return dlgFicha(id);
     if(a==='gnom')return guardaNombre(id);
     if(a==='delimg'){if(!confirm('¿Quitar este dibujo?'))return;await del('proy_imagenes','id=eq.'+id);CUR.img=CUR.img.filter(x=>x.id!==id);return vDibujos()}
