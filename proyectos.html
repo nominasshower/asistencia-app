@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proyectos · Modul Woods</title>
+<style>
+:root{--bg:#f2f4f8;--surface:#fff;--surface2:#f6f8fc;--ink:#0f1a33;--muted:#5b6782;--line:#dde2ec;--navy:#0b2366;--yellow:#ffd500;--c1:#1d4fd8;--good:#16834f;--warn:#b86e00;--bad:#c43c2c;--good-bg:#e3f4ea;--warn-bg:#fdf0d9;--bad-bg:#fbe5e1;
+--f:'Segoe UI',system-ui,-apple-system,Roboto,sans-serif;--m:ui-monospace,Consolas,monospace}
+:root[data-theme=dark]{--bg:#0b1224;--surface:#121b33;--surface2:#16213d;--ink:#e8edf8;--muted:#9aa7c4;--line:#24304d;--c1:#6b93ff;--good:#4cc68a;--warn:#f0a83a;--bad:#f07563;--good-bg:#12321f;--warn-bg:#3a2a0f;--bad-bg:#3d1a16;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f)}
+button,input,select,textarea{font:inherit;color:inherit}
+.top{background:#0a1d55;color:#fff;position:sticky;top:0;z-index:20}
+.top .in{max-width:1280px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
+.brand{font-weight:800;letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.brand span{color:var(--yellow)}
+.top .sp{flex:1}
+.tb{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:13px}
+.tb:hover{background:rgba(255,255,255,.22)}
+main{max-width:1280px;margin:0 auto;padding:16px}
+h1{font-size:24px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 8px}
+.muted{color:var(--muted)}.mono{font-family:var(--m)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:28px;line-height:1.1}.kpi small{color:var(--muted)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.bar input[type=search],.bar select{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:200px}
+.chips{display:flex;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:20px;padding:6px 14px;cursor:pointer;font-size:13px}
+.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+:root[data-theme=dark] .chip.on{background:var(--c1);border-color:var(--c1);color:#0b1224}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--c1)}
+.btn.pri{background:var(--yellow);color:#0b1224;border-color:var(--yellow)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn.bad{color:var(--bad)}
+.btn:disabled{opacity:.45;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;cursor:pointer;transition:.12s}
+.card:hover{border-color:var(--c1);transform:translateY(-1px)}
+.card h3{margin:0 0 2px;font-size:17px}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:2px 7px;background:var(--surface2);border:1px solid var(--line);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.tag.ok{background:var(--good-bg);color:var(--good);border-color:transparent}.tag.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}.tag.bad{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+.seg{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--surface2);border:1px solid var(--line);margin:10px 0 6px}
+.seg i{display:block;height:100%}
+.row{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--muted)}
+.empty{border:2px dashed var(--line);border-radius:12px;padding:36px;text-align:center;color:var(--muted)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:14px 0;overflow-x:auto}
+.tab{padding:9px 14px;cursor:pointer;border:0;background:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+.tab.on{color:var(--ink);border-bottom-color:var(--yellow)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);position:sticky;top:0;background:var(--surface)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;overflow-x:auto}
+.kan{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(210px,1fr);gap:10px;overflow-x:auto;padding-bottom:8px}
+.col{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:8px;min-height:120px}
+.col h4{margin:0 0 8px;font-size:13px;display:flex;justify-content:space-between;align-items:center}
+.col h4 b{border-radius:10px;padding:1px 8px;color:#0b1224;font-size:12px}
+.u{background:var(--surface);border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:12.5px}
+.u .c{font:600 11px var(--m);color:var(--muted)}
+.u .a{display:flex;gap:4px;margin-top:4px}
+.scan{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:12px}
+.scan input{flex:1;min-width:200px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font:600 16px var(--m)}
+.scan select{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}
+.msg{font-weight:600;padding:4px 0}.msg.ok{color:var(--good)}.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:30px 12px}
+#modal.on{display:flex}
+.dlg{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;width:100%;max-width:720px}
+.dlg label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 3px;text-transform:uppercase;letter-spacing:.04em}
+.dlg input[type=text],.dlg input[type=date],.dlg select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}
+.etp{display:flex;flex-wrap:wrap;gap:6px}.etp label{display:flex;align-items:center;gap:5px;margin:0;text-transform:none;font-size:13px;color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:4px 10px}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;color:var(--muted)}
+.drop:hover{border-color:var(--c1)}
+.pv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0}
+.pv div{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}.pv b{display:block;font-size:22px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0a1d55;color:#fff;padding:9px 16px;border-radius:8px;z-index:60;display:none;max-width:90vw}
+.warnbox{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 12px;margin:8px 0;font-size:13px}
+.errbox{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:12px;margin:12px 0}
+.errbox code{background:rgba(0,0,0,.2);padding:1px 5px;border-radius:4px}
+#print-sheet{display:none}
+.etq{width:4in;height:2in;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.08in .12in;gap:2px;font-family:Arial,sans-serif;background:#fff;color:#000;border:1px dashed #bbb;page-break-after:always;text-align:center}
+.etq .r{font-size:10px;font-weight:600}.etq .i{font-size:20px;font-weight:900;letter-spacing:2px}.etq .nm{font-size:13px;font-weight:700}.etq svg{max-width:3.6in;height:.7in}
+@media print{.top,.tabs,.bar,.scan,.btn,#modal,#toast{display:none!important}}
+@media(max-width:700px){.kpi b{font-size:22px}.dlg{padding:12px}}
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <div class="brand" data-act="home">Modul <span>Woods</span> · Proyectos</div><div class="sp"></div>
+  <button class="tb" data-act="usuario" id="usr">👤</button><button class="tb" data-act="tema">◐ Tema</button>
+</div></div>
+<main id="app"><p class="muted">Cargando…</p></main>
+<div id="modal"></div><div id="toast"></div><div id="print-sheet"></div>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+/* ---- Lector del Excel "Desglose - <proyecto>.xlsx" ---- */
+const nrm=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
+const nnum=v=>{if(v==null||v==='')return null;const x=typeof v==='number'?v:parseFloat(String(v).replace(/[$,\s]/g,''));return isFinite(x)?x:null};
+const isStr=v=>typeof v==='string'&&v.trim()!=='';
+function hojaFilas(wb,n){return XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null})}
+function buscaHoja(wb,re){return wb.SheetNames.find(s=>re.test(nrm(s)))}
+function serialAFecha(v){if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);if(d&&d.y>2000)return d.y+'-'+String(d.m).padStart(2,'0')+'-'+String(d.d).padStart(2,'0')}return null}
+function colDe(fila,re){return fila.findIndex(c=>isStr(c)&&re.test(nrm(c)))}
+
+function parseDesglose(wb){
+  const out={nombre:null,fecha:null,solicitante:null,muebles:[],piezas:[],materiales:[],avisos:[]};
+  /* 1. Muebles: hoja "Desglose de Gabinetes" */
+  const hG=buscaHoja(wb,/^DESGLOSE DE GABINETES/)||buscaHoja(wb,/GABINETES/);
+  if(hG){
+    const R=hojaFilas(wb,hG);let hi=R.findIndex(r=>colDe(r,/^ITEM$/)>=0&&colDe(r,/^NOMBRE$/)>=0);
+    if(hi>=0){const H=R[hi],cT=colDe(H,/^TIPO$/),cN=colDe(H,/^NOMBRE$/),cQ=colDe(H,/CANTIDAD/),cC=colDe(H,/^COLOR$/),cD=colDe(H,/^DESGLOSE$/);
+      const cMat=[];H.forEach((h,i)=>{if(isStr(h)&&/MDP|MDF|TRIPLAY|CINTILLA|MELAM|LAMINAD|CUARZO|FOIL/.test(nrm(h)))cMat.push([i,String(h).trim()])});
+      for(let i=hi+1;i<R.length;i++){const r=R[i];if(isStr(r[cN])===false){if(r.some(c=>nrm(c)==='TOTAL'))break;continue}
+        const mat={};cMat.forEach(([c,h])=>{const v=nnum(r[c]);if(v)mat[h]=v});
+        const des=r[cD];
+        out.muebles.push({item:nnum(r[0>=0?colDe(H,/^ITEM$/):0]),tipo:isStr(r[cT])?String(r[cT]).trim():'Otro',nombre:String(r[cN]).trim(),cantidad:nnum(r[cQ]),material:isStr(r[cC])?String(r[cC]).trim():null,desglose:des==null?null:String(des).trim(),mat,ancho:null,alto:null,prof:null,lista_corte:null});
+      }}
+  }else out.avisos.push('No encontré la hoja «Desglose de Gabinetes».');
+  /* 2. Medidas y "lista de corte": hoja2 con Tipo/Nombre/Cantidad/Ancho/Alto */
+  for(const n of wb.SheetNames){const R=hojaFilas(wb,n);const hi=R.findIndex(r=>colDe(r,/^TIPO$/)>=0&&colDe(r,/^NOMBRE$/)>=0&&colDe(r,/^ANCHO$/)>=0&&colDe(r,/^ALTO$/)>=0&&colDe(r,/^CANTIDAD$/)>=0);
+    if(hi<0)continue;const H=R[hi],cN=colDe(H,/^NOMBRE$/),cT=colDe(H,/^TIPO$/),cA=colDe(H,/^ANCHO$/),cL=colDe(H,/^ALTO$/),cP=colDe(H,/^PROFUND/),cLC=colDe(H,/LISTA DE CORTE/);
+    for(let i=hi+1;i<R.length;i++){const r=R[i];if(!isStr(r[cN]))continue;const m=out.muebles.find(x=>nrm(x.nombre)===nrm(r[cN])&&(cT<0||!r[cT]||nrm(x.tipo)===nrm(r[cT])));if(!m)continue;
+      m.ancho=nnum(r[cA]);m.alto=nnum(r[cL]);m.prof=cP>=0?nnum(r[cP]):null;if(cLC>=0&&r[cLC]!=null)m.lista_corte=/^S/.test(nrm(r[cLC]))}
+    break}
+  /* 3. Piezas: hojas con bloques "QTY." + encabezado PARTIDA */
+  for(const n of wb.SheetNames){const R=hojaFilas(wb,n);let cur=null,cols=null;
+    for(let i=0;i<R.length;i++){const r=R[i];
+      const iq=r.findIndex(c=>nrm(c)==='QTY.'||nrm(c)==='QTY');
+      if(iq>=0){const t=r.find(c=>isStr(c)&&nrm(c)!=='QTY.'&&!/ASERRADO|CINTILLA|VISON|MM$/.test(nrm(c)));const q=nnum(r.slice(iq+1).find(c=>nnum(c)!=null));
+        cur={bloque:t?String(t).trim():n,qty:q||1,hoja:n};cols=null;continue}
+      if(cur&&colDe(r,/^PARTIDA$/)>=0){cols={c:colDe(r,/^COMPONENTE$/),m:colDe(r,/^MATERIAL$/),e:colDe(r,/^ESPESOR$/),a:colDe(r,/^ANCHO$/),l:colDe(r,/^ALTO$/),q:colDe(r,/^CANTIDAD$/)};
+        cols.t=r.findIndex(c=>isStr(c)&&/^\(X\d+\)$/.test(nrm(c)));continue}
+      if(cur&&cols){const p=nnum(r[colDe(R[i-1]||[],/^PARTIDA$/)>=0?0:0]);
+        const comp=r[cols.c];if(!isStr(comp)||/^TOTAL$/.test(nrm(r[1]))||/^TOTAL$/.test(nrm(comp)))continue;
+        const a=nnum(r[cols.a]),l=nnum(r[cols.l]),q=nnum(r[cols.q]);if(a==null||l==null||!q)continue;
+        out.piezas.push({bloque:cur.bloque,hoja:cur.hoja,qtyMueble:cur.qty,componente:String(comp).trim(),material:isStr(r[cols.m])?String(r[cols.m]).trim():null,espesor:nnum(r[cols.e]),ancho:a,alto:l,cant:q,total:cols.t>=0&&nnum(r[cols.t])!=null?nnum(r[cols.t]):q*cur.qty})}}}
+  /* enlazar bloque -> mueble */
+  const sg=s=>nrm(s).split(' ').map(w=>w.length>3&&w.endsWith('S')?w.slice(0,-1):w).join(' ');const MN=out.muebles.map(m=>[sg(m.nombre),m]);
+  out.piezas.forEach(p=>{const b=sg(p.bloque);let best=null,bl=0;MN.forEach(([n,m])=>{if(n.length>bl&&(b===n||b.startsWith(n+' ')||n.startsWith(b+' ')||b.startsWith(n)||n.startsWith(b))&&(m.tipo!=null)){best=m;bl=n.length}});p.mueble=best?best.nombre:null});
+  /* 4. Requisición */
+  const hR=buscaHoja(wb,/REQUISICION/);
+  if(hR){const R=hojaFilas(wb,hR);let seccion=null;
+    R.forEach((r,i)=>{r.forEach((c,j)=>{const t=nrm(c);
+      if(t==='NOMBRE DEL PROYECTO:'){const v=r.slice(j+1).find(isStr);if(v)out.nombre=String(v).trim()}
+      if(t==='FECHA:'){const v=r.slice(j+1).find(x=>x!=null);out.fecha=serialAFecha(v)||(v instanceof Date?v.toISOString().slice(0,10):null)}
+      if(t==='NOMBRE:'){const v=r.slice(j+1).find(isStr);if(v&&!out.solicitante)out.solicitante=String(v).trim()}})});
+    const hi=R.findIndex(r=>colDe(r,/^DESCRIPCION$/)>=0);
+    if(hi>=0){const H=R[hi],cD=colDe(H,/^DESCRIPCION$/),cU=colDe(H,/^UNIDAD$/),cQ=colDe(H,/CANTIDAD/),cNo=colDe(H,/^NO\.?$/);
+      for(let i=hi+1;i<R.length;i++){const r=R[i];const s0=r.find((c,j)=>j<cNo&&isStr(c));if(s0&&/^[A-ZÁÉÍÓÚ ]+$/.test(String(s0).trim())&&!isStr(r[cD]))seccion=String(s0).trim();
+        else if(s0&&isStr(r[cD]))seccion=String(s0).trim();
+        if(!isStr(r[cD])||nnum(r[cQ])==null)continue;
+        out.materiales.push({seccion,descripcion:String(r[cD]).trim(),unidad:isStr(r[cU])?String(r[cU]).trim():null,cantidad:nnum(r[cQ])})}}}
+  else out.avisos.push('No encontré la hoja «Requisición».');
+  if(!out.muebles.length)out.avisos.push('No se encontraron muebles.');
+  if(!out.piezas.length)out.avisos.push('No se encontraron piezas con medidas.');
+  return out}
+
+
+/* ================= Proyectos · Modul Woods ================= */
+const SB='https://xzwlbrirzfogbqhywtvj.supabase.co/rest/v1/',KEY='sb_publishable_tCmUG5g7RZbqPPFD3G4U7w_jLrsu01G';
+const HDR={apikey:KEY,Authorization:'Bearer '+KEY};
+const ED={corte:{n:'Corte',ok:'Cortado',c:'#e8c84a'},armado:{n:'Armado',ok:'Armado',c:'#4a8fe8'},pintura:{n:'Pintura',ok:'Pintado',c:'#a56ae8'},ensamble:{n:'Ensamble',ok:'Ensamblado',c:'#e84ab0'},empaque:{n:'Empaque',ok:'Empacado',c:'#4ae8a8'},embarque:{n:'Embarque',ok:'Embarcado',c:'#e8834a'},instalado:{n:'Instalación',ok:'Instalado',c:'#4ae84a'}};
+const ETAPAS_ALL=Object.keys(ED),ETAPAS_DEF=['corte','armado','ensamble','empaque','embarque','instalado'];
+const TIPOS=['Cocina','Closet','Baño','Departamento','Puertas','Otro'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f1=n=>n==null?'':(Math.round(n*100)/100).toLocaleString('es-MX');
+const hoy=()=>new Date().toISOString().slice(0,10);
+const fmtF=d=>d?String(d).slice(0,10).split('-').reverse().join('/'):'';
+const uuid=()=>crypto.randomUUID();
+
+const api=async(m,p,b,pref)=>{
+  const r=await fetch(SB+p,{method:m,headers:Object.assign({},HDR,{'Content-Type':'application/json; charset=utf-8'},pref?{Prefer:pref}:{}),body:b!==undefined?JSON.stringify(b):undefined});
+  if(!r.ok)throw new Error((await r.text()).slice(0,300));
+  if(r.status===204)return null;const t=await r.text();return t?JSON.parse(t):null};
+const get=p=>api('GET',p);
+const getAll=async p=>{let o=[],off=0;for(;;){const r=await get(p+(p.includes('?')?'&':'?')+'limit=1000&offset='+off);o=o.concat(r||[]);if(!r||r.length<1000)break;off+=1000}return o};
+const ins=async(t,rows)=>{for(let i=0;i<rows.length;i+=200)await api('POST',t,rows.slice(i,i+200),'return=minimal')};
+const patch=(t,q,b)=>api('PATCH',t+'?'+q,b,'return=minimal');
+const del=(t,q)=>api('DELETE',t+'?'+q);
+
+let USER=localStorage.getItem('proy_usuario')||'';
+let ST={proys:[],unid:[],filtro:'activo',q:'',cur:null,tab:'tablero',est:'',aviso:''};
+let CUR=null; /* proyecto abierto: {p,muebles,unidades,piezas,mats,eventos} */
+
+function toast(t,ms){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms||2500)}
+function modal(h){const m=$('#modal');if(h==null){m.classList.remove('on');m.innerHTML='';return}m.innerHTML='<div class="dlg">'+h+'</div>';m.classList.add('on')}
+function usuarioBtn(){$('#usr').textContent='👤 '+(USER||'¿Quién eres?')}
+function pideUsuario(){const n=prompt('Tu nombre (queda registrado en cada avance):',USER);if(n&&n.trim()){USER=n.trim();localStorage.setItem('proy_usuario',USER);usuarioBtn()}return USER}
+function etapasDe(p){return Array.isArray(p.etapas)&&p.etapas.length?p.etapas:ETAPAS_DEF}
+function idxE(p,e){return e?etapasDe(p).indexOf(e):-1}
+function errTablas(e){return /PGRST205|proy_proyectos|relation .* does not exist|Could not find the table/i.test(e.message)}
+function mostrarError(e){const m=errTablas(e)?'<b>Faltan las tablas en Supabase.</b> Corre el archivo <code>proyectos_setup.sql</code> en el SQL Editor de Supabase y recarga la página.':'<b>No se pudo conectar.</b> '+esc(e.message);$('#app').innerHTML='<div class="errbox">'+m+'</div>'}
+
+/* ---------- Pantalla inicial ---------- */
+async function cargaInicio(){
+  try{const [pr,un]=await Promise.all([getAll('proy_proyectos?select=*&order=creado.desc'),getAll('proy_unidades?select=proyecto_id,etapa')]);ST.proys=pr;ST.unid=un}
+  catch(e){return mostrarError(e)}
+  pintaInicio()}
+function resumenProy(p){const E=etapasDe(p),us=ST.unid.filter(u=>u.proyecto_id===p.id),c={ini:0};E.forEach(e=>c[e]=0);
+  us.forEach(u=>{if(!u.etapa||!(u.etapa in c))c.ini++;else c[u.etapa]++});
+  const tot=us.length;let sc=0;us.forEach(u=>{sc+=idxE(p,u.etapa)+1});
+  return{c,tot,pct:tot?Math.round(sc/(tot*E.length)*100):0,fin:tot?c[E[E.length-1]]:0,E}}
+function pintaInicio(){
+  const q=ST.q.toLowerCase(),F=ST.filtro;
+  const lista=ST.proys.filter(p=>(F==='todos'||(F==='activo'?p.estatus!=='terminado':p.estatus===F))&&(!q||(p.nombre+' '+(p.cliente||'')+' '+p.codigo).toLowerCase().includes(q)));
+  const act=ST.proys.filter(p=>p.estatus==='activo');let mu=0,fin=0;act.forEach(p=>{const r=resumenProy(p);mu+=r.tot;fin+=r.fin});
+  const tardes=act.filter(p=>p.entrega&&p.entrega<hoy()&&resumenProy(p).pct<100).length;
+  let h='<h1>Proyectos</h1><div class="muted">Cualquier proyecto con su desglose: corte, armado, ensamble, empaque y entrega.</div>'+
+  '<div class="kpis"><div class="kpi"><small>Proyectos activos</small><b>'+act.length+'</b></div><div class="kpi"><small>Muebles en proyectos activos</small><b>'+mu+'</b></div><div class="kpi"><small>Muebles terminados</small><b>'+fin+'</b></div><div class="kpi"><small>Con entrega vencida</small><b style="color:'+(tardes?'var(--bad)':'inherit')+'">'+tardes+'</b></div></div>'+
+  '<div class="bar"><button class="btn pri" data-act="nuevo">+ Nuevo proyecto</button><input type="search" id="q" placeholder="Buscar proyecto, cliente o código" value="'+esc(ST.q)+'"><div class="chips">'+
+  [['activo','Activos'],['terminado','Terminados'],['pausado','En pausa'],['todos','Todos']].map(x=>'<button class="chip'+(F===x[0]?' on':'')+'" data-act="filtro" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div></div>';
+  if(!lista.length)h+='<div class="empty">'+(ST.proys.length?'No hay proyectos con ese filtro.':'Aún no hay proyectos.<br>Pulsa <b>+ Nuevo proyecto</b> y sube el Excel de desglose.')+'</div>';
+  else h+='<div class="grid">'+lista.map(p=>{const r=resumenProy(p),tarde=p.entrega&&p.entrega<hoy()&&r.pct<100&&p.estatus==='activo';
+    const seg=r.E.map(e=>'<i title="'+ED[e].ok+': '+r.c[e]+'" style="width:'+(r.tot?r.c[e]/r.tot*100:0)+'%;background:'+ED[e].c+'"></i>').join('');
+    return '<div class="card" data-act="abrir" data-id="'+p.id+'"><div class="row"><span class="mono">'+esc(p.codigo)+'</span><span>'+(p.estatus!=='activo'?'<span class="tag '+(p.estatus==='terminado'?'ok':'warn')+'">'+esc(p.estatus)+'</span> ':'')+'<span class="tag">'+esc(p.tipo||'')+'</span></span></div>'+
+    '<h3>'+esc(p.nombre)+'</h3><div class="muted" style="font-size:13px">'+esc(p.cliente||'Sin cliente')+'</div><div class="seg">'+seg+'</div>'+
+    '<div class="row"><span><b style="color:var(--ink)">'+r.pct+'%</b> · '+r.fin+' de '+r.tot+' muebles terminados</span><span>'+(r.c.ini?r.c.ini+' sin iniciar':'')+'</span></div>'+
+    '<div class="row" style="margin-top:4px"><span>'+(p.entrega?'Entrega '+fmtF(p.entrega):'Sin fecha de entrega')+'</span>'+(tarde?'<span class="tag bad">vencido</span>':'')+'</div></div>'}).join('')+'</div>';
+  $('#app').innerHTML=h;const q2=$('#q');if(q2)q2.oninput=e=>{ST.q=e.target.value;const pos=e.target.selectionStart;pintaInicio();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}}
+
+/* ---------- Nuevo proyecto / actualizar desglose ---------- */
+let NP=null; /* {parsed, archivo, destino(id|null)} */
+function dlgNuevo(destino){
+  NP={parsed:null,archivo:null,destino:destino||null};
+  const p=destino?CUR.p:null;
+  modal('<h2>'+(p?'Actualizar desglose de '+esc(p.nombre):'Nuevo proyecto')+'</h2>'+
+  '<div class="drop" id="drop">📄 <b>Sube el Excel de desglose</b><br><span style="font-size:12px">(Desglose - nombre del proyecto.xlsx)</span><input type="file" id="npf" accept=".xlsx,.xls" hidden></div><div id="npv"></div>'+
+  (p?'':'<label>Nombre del proyecto</label><input type="text" id="npn"><label>Cliente</label><input type="text" id="npc"><label>Tipo</label><select id="npt">'+TIPOS.map(t=>'<option>'+t+'</option>').join('')+'</select><label>Fecha de entrega</label><input type="date" id="npe"><label>Etapas del proceso</label><div class="etp">'+ETAPAS_ALL.map(e=>'<label><input type="checkbox" class="npk" value="'+e+'"'+(ETAPAS_DEF.includes(e)?' checked':'')+'> '+ED[e].n+'</label>').join('')+'</div>')+
+  '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn" data-act="cerrar">Cancelar</button><button class="btn pri" id="npgo" data-act="npgo" '+(p?'disabled':'')+'>'+(p?'Actualizar':'Crear proyecto')+'</button></div>');
+  const d=$('#drop'),f=$('#npf');d.onclick=()=>f.click();f.onchange=()=>leeExcel(f.files[0])}
+async function leeExcel(file){
+  if(!file)return;const v=$('#npv');v.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'…</p>';
+  try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const d=parseDesglose(wb);NP.parsed=d;NP.archivo=file.name;
+    const unidades=d.muebles.reduce((s,m)=>s+(m.cantidad||1),0),pz=d.piezas.reduce((s,p)=>s+p.total,0);
+    const sinEn=[...new Set(d.piezas.filter(p=>!p.mueble).map(p=>p.bloque))],pend=d.muebles.filter(m=>m.lista_corte===false||/PTE/i.test(m.desglose||'')).map(m=>m.nombre);
+    v.innerHTML='<div class="pv"><div><b>'+d.muebles.length+'</b>tipos de mueble</div><div><b>'+unidades+'</b>muebles (unidades)</div><div><b>'+d.piezas.length+'</b>renglones de pieza</div><div><b>'+f1(pz)+'</b>piezas a cortar</div><div><b>'+d.materiales.length+'</b>materiales requeridos</div></div>'+
+    (d.avisos.length?'<div class="warnbox">'+d.avisos.map(esc).join('<br>')+'</div>':'')+
+    (pend.length?'<div class="warnbox">Sin desglose todavía (PTE): '+pend.map(esc).join(', ')+'. Se crean pero no entran a la lista de corte hasta que se actualice el Excel.</div>':'')+
+    (sinEn.length?'<div class="warnbox">Hay piezas cuyo nombre no coincide con ningún mueble de la lista (revisa el nombre en el Excel): '+sinEn.map(esc).join(', ')+'.</div>':'');
+    if(!NP.destino){if(!$('#npn').value)$('#npn').value=d.nombre||file.name.replace(/\.xlsx?$/i,'').replace(/^Desglose\s*-\s*/i,'');}
+    $('#npgo').disabled=false;
+  }catch(e){v.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
+function genCodigo(n){const ini=String(n||'P').normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/\s+/).filter(w=>w.length>2).map(w=>w[0]).join('').toUpperCase().slice(0,3)||'PR';return ini+Math.random().toString(36).slice(2,5).toUpperCase()}
+function filasDesde(d,pid,carry,codigoP,maxSeq){
+  const mu=d.muebles.map(m=>({id:uuid(),proyecto_id:pid,item:m.item,tipo:m.tipo,nombre:m.nombre,cantidad:m.cantidad||1,material:m.material,desglose:m.desglose,pendiente:m.lista_corte===false||/PTE/i.test(m.desglose||''),ancho:m.ancho,alto:m.alto,prof:m.prof,lista_corte:m.lista_corte,mat:m.mat}));
+  const un=[];let seq=maxSeq||0;mu.forEach(m=>{for(let n=1;n<=m.cantidad;n++){const o=carry&&carry[m.nombre+'|'+n];un.push({id:uuid(),proyecto_id:pid,mueble_id:m.id,codigo:o?o.codigo:codigoP+'-'+String(++seq).padStart(3,'0'),num:n,etapa:o?o.etapa:null,fechas:o?o.fechas:{}})}});
+  const idm={};mu.forEach(m=>idm[m.nombre]=m.id);
+  const pz=d.piezas.map(p=>({id:uuid(),proyecto_id:pid,mueble_id:p.mueble?idm[p.mueble]:null,bloque:p.bloque,componente:p.componente,material:p.material,espesor:p.espesor,ancho:p.ancho,alto:p.alto,cant:p.cant,qty_mueble:p.qtyMueble,total:p.total}));
+  const ma=d.materiales.map(m=>({id:uuid(),proyecto_id:pid,seccion:m.seccion,descripcion:m.descripcion,unidad:m.unidad,cantidad:m.cantidad}));
+  return{mu,un,pz,ma}}
+async function npgo(){
+  const b=$('#npgo');b.disabled=true;b.textContent='Guardando…';
+  try{
+    if(NP.destino){
+      const d=NP.parsed;if(!d)throw new Error('Sube primero el Excel');
+      if(!confirm('Se reemplazan muebles, lista de corte y materiales con los del nuevo Excel. Los avances de los muebles que se llamen igual se conservan. ¿Continuar?'))return cerrar();
+      const {p,muebles,unidades}=CUR,carry={};let mx=0;unidades.forEach(u=>{const m=muebles.find(x=>x.id===u.mueble_id);if(m)carry[m.nombre+'|'+u.num]={codigo:u.codigo,etapa:u.etapa,fechas:u.fechas};const n=parseInt(String(u.codigo).split('-').pop(),10);if(n>mx)mx=n});
+      await del('proy_piezas','proyecto_id=eq.'+p.id);await del('proy_materiales','proyecto_id=eq.'+p.id);await del('proy_muebles','proyecto_id=eq.'+p.id);
+      const R=filasDesde(d,p.id,carry,p.codigo,mx);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);
+      await patch('proy_proyectos','id=eq.'+p.id,{archivo:NP.archivo,actualizado:new Date().toISOString()});
+      cerrar();toast('Desglose actualizado');return abrir(p.id)}
+    const nom=$('#npn').value.trim();if(!nom)throw new Error('Pon el nombre del proyecto');
+    const et=[...document.querySelectorAll('.npk:checked')].map(x=>x.value);if(!et.length)throw new Error('Elige al menos una etapa');
+    const pid=uuid();let cod=genCodigo(nom);const row={id:pid,codigo:cod,nombre:nom,cliente:$('#npc').value.trim()||null,tipo:$('#npt').value,entrega:$('#npe').value||null,etapas:et,archivo:NP.archivo};
+    for(let t=0;;t++){try{await api('POST','proy_proyectos',row,'return=minimal');break}catch(e){if(t<4&&/duplicate|unique/i.test(e.message)){cod=genCodigo(nom);row.codigo=cod}else throw e}}
+    if(NP.parsed){const R=filasDesde(NP.parsed,pid,null,cod,0);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma)}
+    cerrar();toast('Proyecto creado');abrir(pid)
+  }catch(e){b.disabled=false;b.textContent=NP.destino?'Actualizar':'Crear proyecto';alert(e.message)}}
+function cerrar(){modal(null)}
+
+/* ---------- Proyecto ---------- */
+async function abrir(id,tab){
+  $('#app').innerHTML='<p class="muted">Cargando proyecto…</p>';
+  try{const [p,mu,un,pz,ma]=await Promise.all([get('proy_proyectos?id=eq.'+id),getAll('proy_muebles?proyecto_id=eq.'+id+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+id+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+id),getAll('proy_materiales?proyecto_id=eq.'+id)]);
+    if(!p||!p[0]){toast('No existe ese proyecto');return home()}
+    CUR={p:p[0],muebles:mu,unidades:un,piezas:pz,mats:ma,eventos:null};ST.tab=tab||ST.tab||'tablero';location.hash='#/p/'+id;pintaProy()}
+  catch(e){mostrarError(e)}}
+function home(){CUR=null;location.hash='#/';cargaInicio()}
+function progreso(){const {p,unidades}=CUR,E=etapasDe(p);let s=0;unidades.forEach(u=>s+=idxE(p,u.etapa)+1);return unidades.length?Math.round(s/(unidades.length*E.length)*100):0}
+function pintaProy(){
+  const {p,unidades}=CUR,E=etapasDe(p),pct=progreso(),fin=unidades.filter(u=>u.etapa===E[E.length-1]).length;
+  const T=[['tablero','Tablero'],['muebles','Muebles'],['corte','Lista de corte'],['materiales','Materiales'],['etiquetas','Etiquetas'],['historial','Historial']];
+  let h='<div class="muted" style="cursor:pointer" data-act="home">← Todos los proyectos</div><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1>'+esc(p.nombre)+'</h1><div class="muted">'+esc(p.cliente||'Sin cliente')+' · '+esc(p.tipo||'')+' · <span class="mono">'+esc(p.codigo)+'</span>'+(p.entrega?' · Entrega '+fmtF(p.entrega):'')+'</div></div>'+
+  '<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="est" data-chg="estatus" class="btn">'+['activo','pausado','terminado'].map(s=>'<option'+(p.estatus===s?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="btn" data-act="editar">Editar datos</button><button class="btn" data-act="actdes">⬆ Actualizar desglose</button></div></div>'+
+  '<div class="kpis"><div class="kpi"><small>Avance general</small><b>'+pct+'%</b></div><div class="kpi"><small>Muebles terminados</small><b>'+fin+' <span class="muted" style="font-size:16px">de '+unidades.length+'</span></b></div>'+
+  E.map(e=>'<div class="kpi" style="border-top:3px solid '+ED[e].c+'"><small>'+ED[e].ok+'</small><b>'+unidades.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length+'</b></div>').join('')+'</div>'+
+  '<div class="tabs">'+T.map(t=>'<button class="tab'+(ST.tab===t[0]?' on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>').join('')+'</div><div id="tabbody"></div>';
+  $('#app').innerHTML=h;pintaTab()}
+function pintaTab(){const f={tablero:vTablero,muebles:vMuebles,corte:vCorte,materiales:vMateriales,etiquetas:vEtiquetas,historial:vHistorial}[ST.tab];$('#tabbody').innerHTML='';f()}
+
+/* avances */
+async function setEtapa(uid,nueva,accion){
+  const {p,unidades}=CUR,u=unidades.find(x=>x.id===uid);if(!u)return;
+  if(!USER&&!pideUsuario())return;
+  const fe=Object.assign({},u.fechas||{});const E=etapasDe(p);
+  if(nueva){fe[nueva]=new Date().toISOString()}
+  E.forEach((e,i)=>{if(i>E.indexOf(nueva))delete fe[e]});
+  await patch('proy_unidades','id=eq.'+uid,{etapa:nueva,fechas:fe});
+  api('POST','proy_eventos',{proyecto_id:p.id,unidad_id:uid,codigo:u.codigo,etapa:nueva||'inicio',accion:accion||'avance',usuario:USER},'return=minimal').catch(()=>{});
+  u.etapa=nueva;u.fechas=fe;if(CUR.eventos)CUR.eventos=null}
+function sigEtapa(p,u){const E=etapasDe(p),i=idxE(p,u.etapa);return i+1<E.length?E[i+1]:null}
+function antEtapa(p,u){const E=etapasDe(p),i=idxE(p,u.etapa);return i>0?E[i-1]:null}
+function mueble(id){return CUR.muebles.find(m=>m.id===id)}
+
+/* Tablero */
+function vTablero(){
+  const {p,unidades}=CUR,E=etapasDe(p);
+  const cols=[{k:null,n:'Por iniciar',c:'#9aa7c4'}].concat(E.map(e=>({k:e,n:ED[e].ok,c:ED[e].c})));
+  let h='<div class="scan"><b>Escanear:</b><select id="est-sel">'+E.map(e=>'<option value="'+e+'"'+(ST.est===e?' selected':'')+'>'+ED[e].n+'</option>').join('')+'</select><input id="scan" placeholder="Escanea la etiqueta o escribe el código y Enter" autocomplete="off"><span class="msg" id="scan-m"></span></div>';
+  if(!unidades.length)h+='<div class="empty">Este proyecto no tiene muebles todavía. Usa <b>⬆ Actualizar desglose</b> para subir el Excel.</div>';
+  else h+='<div class="kan">'+cols.map(c=>{const us=unidades.filter(u=>(u.etapa||null)===c.k);
+    return '<div class="col"><h4><span>'+esc(c.n)+'</span><b style="background:'+c.c+'">'+us.length+'</b></h4>'+us.map(u=>{const m=mueble(u.mueble_id);const sg=sigEtapa(p,u),an=antEtapa(p,u);
+      return '<div class="u" style="border-left-color:'+c.c+'"><div class="c">'+esc(u.codigo)+'</div><b>'+esc(m?m.nombre:'?')+'</b>'+(m&&m.cantidad>1?' <span class="muted">'+u.num+'/'+m.cantidad+'</span>':'')+(m&&m.pendiente?' <span class="tag warn">sin desglose</span>':'')+
+      '<div class="a">'+(u.etapa?'<button class="btn sm" data-act="ant" data-id="'+u.id+'" title="Regresar">◀</button>':'')+(sg?'<button class="btn sm pri" data-act="sig" data-id="'+u.id+'">'+ED[sg].n+' ▶</button>':'<span class="tag ok">listo</span>')+'</div></div>'}).join('')+'</div>'}).join('')+'</div>';
+  $('#tabbody').innerHTML=h;const s=$('#scan');if(s){s.focus();s.onkeydown=e=>{if(e.key==='Enter'){escanea(s.value.trim());s.value=''}};$('#est-sel').onchange=e=>ST.est=e.target.value}}
+async function escanea(code){
+  if(!code)return;const {p,unidades}=CUR,est=$('#est-sel').value;ST.est=est;const m=$('#scan-m');
+  const u=unidades.find(x=>x.codigo.toUpperCase()===code.toUpperCase());
+  const say=(t,c)=>{m.className='msg '+c;m.textContent=t};
+  if(!u)return say('✗ '+code+': no es de este proyecto','bad');
+  const E=etapasDe(p),ie=E.indexOf(est),iu=idxE(p,u.etapa),mm=mueble(u.mueble_id);
+  if(iu>=ie)return say('• '+code+' ya estaba en '+ED[est].ok.toLowerCase(),'warn');
+  if(iu<ie-1&&!confirm(code+' ('+(mm?mm.nombre:'')+') va en «'+(u.etapa?ED[u.etapa].ok:'por iniciar')+'» y se va a pasar directo a «'+ED[est].ok+'». ¿Seguro?'))return;
+  try{await setEtapa(u.id,est,'escaneo');say('✓ '+code+' · '+(mm?mm.nombre:'')+' → '+ED[est].ok,'ok');const keep=m.textContent,kc=m.className;pintaProy();const mm2=$('#scan-m');if(mm2){mm2.className=kc;mm2.textContent=keep}}catch(e){say('✗ '+e.message,'bad')}}
+
+/* Muebles */
+function vMuebles(){
+  const {p,muebles,unidades}=CUR,E=etapasDe(p);
+  if(!muebles.length)return $('#tabbody').innerHTML='<div class="empty">Sin muebles. Sube el desglose.</div>';
+  const tipos=[...new Set(muebles.map(m=>m.tipo||'Otro'))];
+  $('#tabbody').innerHTML=tipos.map(t=>{const ms=muebles.filter(m=>(m.tipo||'Otro')===t);
+    return '<div class="box"><h2>'+esc(t)+' <span class="muted" style="font-size:13px">'+ms.reduce((s,m)=>s+m.cantidad,0)+' muebles</span></h2><table><tr><th>Mueble</th><th class="n">Cant.</th><th>Material</th><th class="n">Medidas (mm)</th><th>Desglose</th><th>Avance</th></tr>'+
+    ms.map(m=>{const us=unidades.filter(u=>u.mueble_id===m.id);const fin=us.filter(u=>u.etapa===E[E.length-1]).length;const med=m.ancho?f1(m.ancho)+' × '+f1(m.alto)+(m.prof?' × '+f1(m.prof):''):'';
+      return '<tr><td><b>'+esc(m.nombre)+'</b></td><td class="n">'+m.cantidad+'</td><td>'+esc(m.material||'')+'</td><td class="n">'+med+'</td><td>'+(m.pendiente?'<span class="tag warn">pendiente</span>':'<span class="tag ok">listo</span>')+'</td><td>'+E.map(e=>{const n=us.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length;return '<span class="tag" style="border-color:'+ED[e].c+'" title="'+ED[e].ok+'">'+ED[e].n.slice(0,3)+' '+n+'/'+us.length+'</span>'}).join(' ')+'</td></tr>'}).join('')+'</table></div>'}).join('')}
+
+/* Lista de corte */
+function hojaDe(mat,esp){ /* tamaño de hoja desde la requisición */
+  const k=nrm(mat);const r=CUR.mats.find(x=>{const d=nrm(x.descripcion);return d.includes('TABLERO')&&d.includes(k)&&(!esp||d.includes(Math.round(esp)+' MM'))});
+  if(!r)return null;const m=r.descripcion.match(/(\d+\.\d+)\s*M\s*X\s*(\d+\.\d+)\s*M/i);return{req:r.cantidad,area:m?parseFloat(m[1])*parseFloat(m[2]):null,desc:r.descripcion}}
+function gruposCorte(){const G={};CUR.piezas.forEach(z=>{const k=(z.material||'Sin material')+'|'+(z.espesor||'');(G[k]=G[k]||{mat:z.material||'Sin material',esp:z.espesor,pz:[]}).pz.push(z)});return Object.values(G)}
+function vCorte(){
+  if(!CUR.piezas.length)return $('#tabbody').innerHTML='<div class="empty">No hay piezas. El Excel debe traer hojas con el despiece de cada mueble.</div>';
+  const mf=ST.mf||'';const mn=[...new Set(CUR.muebles.map(m=>m.nombre))];
+  let h='<div class="bar"><select id="mf"><option value="">Todos los muebles</option>'+mn.map(n=>'<option'+(mf===n?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select><button class="btn" data-act="csv">⬇ Descargar CSV</button><button class="btn" data-act="imp">🖨 Imprimir</button></div>';
+  gruposCorte().forEach(g=>{const pz=g.pz.filter(z=>!mf||(mueble(z.mueble_id)||{}).nombre===mf).sort((a,b)=>(a.bloque||'').localeCompare(b.bloque||''));if(!pz.length)return;
+    const tot=pz.reduce((s,z)=>s+z.total,0),m2=pz.reduce((s,z)=>s+z.ancho*z.alto*z.total/1e6,0),hj=hojaDe(g.mat,g.esp);
+    h+='<div class="box"><h2>'+esc(g.mat)+(g.esp?' · '+g.esp+' mm':'')+'</h2><div class="muted" style="margin-bottom:8px">'+f1(tot)+' piezas · '+f1(m2)+' m² netos'+(hj&&hj.area&&!mf?' · mínimo '+Math.ceil(m2*1.2/hj.area)+' hojas con 20% de desperdicio ('+f1(hj.area)+' m² c/u) · requisitadas '+hj.req:'')+'</div>'+
+    '<table><tr><th>Mueble</th><th>Componente</th><th class="n">Ancho</th><th class="n">Alto</th><th class="n">Cant. x mueble</th><th class="n">Total</th></tr>'+
+    pz.map(z=>'<tr><td>'+esc((mueble(z.mueble_id)||{}).nombre||z.bloque)+'</td><td>'+esc(z.componente)+'</td><td class="n">'+f1(z.ancho)+'</td><td class="n">'+f1(z.alto)+'</td><td class="n">'+f1(z.cant)+'</td><td class="n"><b>'+f1(z.total)+'</b></td></tr>').join('')+'</table></div>'});
+  $('#tabbody').innerHTML=h;const s=$('#mf');if(s)s.onchange=e=>{ST.mf=e.target.value;vCorte()}}
+function csvCorte(){const rows=[['Material','Espesor','Mueble','Componente','Ancho','Alto','Cant x mueble','Total']];gruposCorte().forEach(g=>g.pz.forEach(z=>rows.push([g.mat,g.esp,(mueble(z.mueble_id)||{}).nombre||z.bloque,z.componente,z.ancho,z.alto,z.cant,z.total])));
+  const t='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='Lista de corte - '+CUR.p.nombre+'.csv';a.click()}
+
+/* Materiales */
+function vMateriales(){
+  if(!CUR.mats.length)return $('#tabbody').innerHTML='<div class="empty">Sin requisición de materiales en el Excel.</div>';
+  const S={};CUR.mats.forEach(m=>(S[m.seccion||'Otros']=S[m.seccion||'Otros']||[]).push(m));
+  $('#tabbody').innerHTML=Object.keys(S).map(s=>'<div class="box"><h2>'+esc(s)+'</h2><table><tr><th>Descripción</th><th>Unidad</th><th class="n">Cantidad</th></tr>'+S[s].map(m=>'<tr><td>'+esc(m.descripcion)+'</td><td>'+esc(m.unidad||'')+'</td><td class="n"><b>'+f1(m.cantidad)+'</b></td></tr>').join('')+'</table></div>').join('')}
+
+/* Etiquetas */
+function vEtiquetas(){
+  const {unidades}=CUR;
+  if(!unidades.length)return $('#tabbody').innerHTML='<div class="empty">Sin muebles.</div>';
+  $('#tabbody').innerHTML='<div class="bar"><button class="btn pri" data-act="etq" data-v="todas">🖨 Imprimir todas ('+unidades.length+')</button><button class="btn" data-act="etq" data-v="sin">Solo las que no han iniciado</button><span class="muted">Etiqueta Zebra 4×2 pulgadas con código de barras. Al escanearla en la pestaña Tablero avanza de etapa.</span></div>'+
+  '<div class="box"><table><tr><th>Código</th><th>Mueble</th><th>Estado</th></tr>'+unidades.map(u=>{const m=mueble(u.mueble_id);return '<tr><td class="mono">'+esc(u.codigo)+'</td><td>'+esc(m?m.nombre:'')+(m&&m.cantidad>1?' '+u.num+'/'+m.cantidad:'')+'</td><td>'+(u.etapa?esc(ED[u.etapa]?ED[u.etapa].ok:u.etapa):'Por iniciar')+'</td></tr>'}).join('')+'</table></div>'}
+async function imprimeEtq(modo){
+  if(!window.JsBarcode)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';s.onload=ok;s.onerror=()=>no(new Error('No cargó el generador de códigos de barras'));document.head.appendChild(s)}).catch(e=>alert(e.message));
+  const us=CUR.unidades.filter(u=>modo==='todas'||!u.etapa);if(!us.length)return toast('No hay etiquetas por imprimir');
+  $('#print-sheet').innerHTML=us.map((u,i)=>{const m=mueble(u.mueble_id);return '<div class="etq"><div class="r">'+esc(CUR.p.nombre.toUpperCase())+' · '+esc((m&&m.tipo)||'')+'</div><div class="i">'+esc(u.codigo)+'</div><svg id="bc'+i+'"></svg><div class="nm">'+esc(m?m.nombre:'')+(m&&m.cantidad>1?' ('+u.num+' de '+m.cantidad+')':'')+'</div></div>'}).join('');
+  us.forEach((u,i)=>{try{JsBarcode('#bc'+i,u.codigo,{format:'CODE128',displayValue:false,height:40,margin:0,width:1.6})}catch(e){}});
+  const ps=document.createElement('style');ps.id='pstyle';ps.textContent='@page{size:4in 2in;margin:0}@media print{body>*:not(#print-sheet){display:none!important}#print-sheet{display:block}.etq{border:none}}';document.head.appendChild(ps);window.addEventListener('afterprint',()=>{ps.remove();$('#print-sheet').innerHTML=''},{once:true});setTimeout(()=>window.print(),200)}
+
+/* Historial */
+async function vHistorial(){
+  $('#tabbody').innerHTML='<p class="muted">Cargando…</p>';
+  try{if(!CUR.eventos)CUR.eventos=await get('proy_eventos?proyecto_id=eq.'+CUR.p.id+'&order=fecha.desc&limit=200')}catch(e){return $('#tabbody').innerHTML='<div class="errbox">'+esc(e.message)+'</div>'}
+  const ev=CUR.eventos;
+  $('#tabbody').innerHTML=ev.length?'<div class="box"><table><tr><th>Fecha</th><th>Código</th><th>Mueble</th><th>Etapa</th><th>Quién</th></tr>'+ev.map(e=>{const u=CUR.unidades.find(x=>x.id===e.unidad_id),m=u&&mueble(u.mueble_id);return '<tr><td>'+new Date(e.fecha).toLocaleString('es-MX')+'</td><td class="mono">'+esc(e.codigo||'')+'</td><td>'+esc(m?m.nombre:'')+'</td><td>'+esc(ED[e.etapa]?ED[e.etapa].ok:e.etapa)+(e.accion==='retroceso'?' <span class="tag warn">regreso</span>':'')+'</td><td>'+esc(e.usuario||'')+'</td></tr>'}).join('')+'</table></div>':'<div class="empty">Todavía no hay movimientos.</div>'}
+
+/* Editar datos */
+function dlgEditar(){const p=CUR.p;modal('<h2>Editar proyecto</h2><label>Nombre</label><input type="text" id="en" value="'+esc(p.nombre)+'"><label>Cliente</label><input type="text" id="ec" value="'+esc(p.cliente||'')+'"><label>Tipo</label><select id="et">'+TIPOS.map(t=>'<option'+(p.tipo===t?' selected':'')+'>'+t+'</option>').join('')+'</select><label>Fecha de entrega</label><input type="date" id="ee" value="'+(p.entrega||'')+'"><label>Etapas del proceso</label><div class="etp">'+ETAPAS_ALL.map(e=>'<label><input type="checkbox" class="ek" value="'+e+'"'+(etapasDe(p).includes(e)?' checked':'')+'> '+ED[e].n+'</label>').join('')+'</div><div class="muted" style="font-size:12px;margin-top:6px">Si quitas una etapa en la que ya hay avances, esos muebles quedan en la etapa anterior.</div><div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px"><button class="btn bad" data-act="borrar">Borrar proyecto</button><span><button class="btn" data-act="cerrar">Cancelar</button> <button class="btn pri" data-act="guardaed">Guardar</button></span></div>')}
+async function guardaEd(){
+  const p=CUR.p,nom=$('#en').value.trim();if(!nom)return alert('Pon el nombre');
+  const et=ETAPAS_ALL.filter(e=>document.querySelector('.ek[value="'+e+'"]').checked);if(!et.length)return alert('Elige al menos una etapa');
+  try{await patch('proy_proyectos','id=eq.'+p.id,{nombre:nom,cliente:$('#ec').value.trim()||null,tipo:$('#et').value,entrega:$('#ee').value||null,etapas:et,actualizado:new Date().toISOString()});
+    const old=etapasDe(p);for(const u of CUR.unidades){if(u.etapa&&!et.includes(u.etapa)){let i=old.indexOf(u.etapa),n=null;while(--i>=0){if(et.includes(old[i])){n=old[i];break}}await patch('proy_unidades','id=eq.'+u.id,{etapa:n})}}
+    cerrar();toast('Guardado');abrir(p.id)}catch(e){alert(e.message)}}
+async function borrarProy(){const p=CUR.p;if(prompt('Esto borra el proyecto, sus muebles, piezas y avances. Escribe BORRAR para confirmar:')!=='BORRAR')return;
+  try{await del('proy_proyectos','id=eq.'+p.id);cerrar();toast('Proyecto borrado');home()}catch(e){alert(e.message)}}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',async ev=>{
+  const t=ev.target.closest('[data-act]');if(!t){if(ev.target.id==='modal')cerrar();return}
+  const a=t.dataset.act,v=t.dataset.v,id=t.dataset.id;
+  try{
+    if(a==='home')return home();if(a==='nuevo')return dlgNuevo();if(a==='cerrar')return cerrar();if(a==='npgo')return npgo();
+    if(a==='filtro'){ST.filtro=v;return pintaInicio()}
+    if(a==='abrir')return abrir(id);
+    if(a==='tab'){ST.tab=v;return pintaProy()}
+    if(a==='sig'){const u=CUR.unidades.find(x=>x.id===id);await setEtapa(id,sigEtapa(CUR.p,u));return pintaProy()}
+    if(a==='ant'){const u=CUR.unidades.find(x=>x.id===id);await setEtapa(id,antEtapa(CUR.p,u),'retroceso');return pintaProy()}
+    if(a==='actdes')return dlgNuevo(CUR.p.id);
+    if(a==='editar')return dlgEditar();if(a==='guardaed')return guardaEd();if(a==='borrar')return borrarProy();
+    if(a==='csv')return csvCorte();if(a==='imp')return window.print();
+    if(a==='etq')return imprimeEtq(v);
+    if(a==='usuario')return pideUsuario();
+    if(a==='tema'){const r=document.documentElement,n=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=n;localStorage.setItem('proy_tema',n)}
+  }catch(e){alert(e.message)}});
+document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset.chg==='estatus'){try{await patch('proy_proyectos','id=eq.'+CUR.p.id,{estatus:t.value});CUR.p.estatus=t.value;toast('Estatus: '+t.value)}catch(e){alert(e.message)}}});
+function boot(){const th=localStorage.getItem('proy_tema');if(th)document.documentElement.dataset.theme=th;usuarioBtn();const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);m?abrir(m[1]):cargaInicio()}
+window.addEventListener('hashchange',()=>{const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);if(!m&&CUR)home()});
+setInterval(()=>{if(document.hidden||$('#modal').classList.contains('on')||document.activeElement&&document.activeElement.tagName==='INPUT')return;if(CUR&&ST.tab==='tablero')abrir(CUR.p.id)},60000);
+boot();
+
+</script>
+</body>
+</html>
