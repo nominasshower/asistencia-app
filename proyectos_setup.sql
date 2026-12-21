@@ -120,3 +120,20 @@ insert into proy_nombres (codigo, nombre) values
   ('DB15-4', 'Vanity Drawer Base 4 cajones baño master 15x34.5'),
   ('BL08', 'Base Large (HB08) 8x34.5x22.5')
 on conflict (codigo) do nothing;
+
+-- Catálogo de melaminas y cantos (copiado de Odoo con sync_catalogo_woods.py) y canto por pieza
+create table if not exists proy_catalogo (
+  codigo text primary key,
+  nombre text not null,
+  tipo text not null,
+  espesor numeric, hoja_ancho numeric, hoja_alto numeric,
+  ancho numeric, calibre numeric,
+  empresa text, unidad text,
+  actualizado timestamptz default now()
+);
+alter table proy_catalogo enable row level security;
+drop policy if exists "rw publico proy_catalogo" on proy_catalogo;
+create policy "rw publico proy_catalogo" on proy_catalogo for all using (true) with check (true);
+alter table proy_piezas add column if not exists material_codigo text;
+alter table proy_piezas add column if not exists canto_codigo text;
+alter table proy_piezas add column if not exists canto_lados text;

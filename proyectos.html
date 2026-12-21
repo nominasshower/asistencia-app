@@ -49,6 +49,7 @@ h1{font-size:24px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 8px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:14px 0;overflow-x:auto}
 .tab{padding:9px 14px;cursor:pointer;border:0;background:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
 .tab.on{color:var(--ink);border-bottom-color:var(--yellow)}
+.isel{max-width:230px;font-size:12px;padding:3px 4px}.lado{display:inline-flex;align-items:center;gap:2px;font-size:11.5px;margin-right:6px;cursor:pointer}.lado.man{color:var(--warn)}.ingt td,.ingt th{padding:5px 6px}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
 th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);position:sticky;top:0;background:var(--surface)}
@@ -193,11 +194,28 @@ function dimsMesh(m){ /* medidas de la pieza: caja alineada a los ejes u orienta
   try{const V=jacobi3(C),mi=[1e99,1e99,1e99],ma=[-1e99,-1e99,-1e99];
     for(let i=0;i<a.length;i+=3)for(let k=0;k<3;k++){const pr=a[i]*V[0][k]+a[i+1]*V[1][k]+a[i+2]*V[2][k];if(pr<mi[k])mi[k]=pr;if(pr>ma[k])ma[k]=pr}
     const ob=ma.map((v,k)=>v-mi[k]);if(vol(ob)<vol(aabb)*0.98)best=ob}catch(e){}
-  return{dims:best.slice().sort((x,y)=>y-x).map(r1),aabb:aabb.map(r1)}}
+  return{dims:best.slice().sort((x,y)=>y-x).map(r1),aabb:aabb.map(r1),mn:mn.map(r1),mx:mx.map(r1),rot:best!==aabb&&vol(best)<vol(aabb)*0.98}}
 const baseNombre=s=>String(s||'').replace(/\s*<\d+>\s*$/,'').replace(/\s*:\d+\s*$/,'').replace(/\s*\(\d+\)\s*$/,'').replace(/[-_ ]\d+\s*$/,'').trim()||String(s||'Sin nombre');
 const esHerraje=n=>/HERRAJ|BISAGRA|HINGE|TORNILLO|SCREW|BOLT|NUT|TUERCA|CORREDERA|SLIDE|JALADERA|HANDLE|PIJA|TAQUETE|CAMLOCK|MENSULA|PIN|CLIP|PATA|LEVELER|MINIFIX|DOWEL|ESPIGA/i.test(n||'');
 function materialDe(n){const s=String(n||'').toUpperCase();const m=s.match(/MDP|MDF|TRIPLAY|MELAMINA|AGLOMERADO|LAMINADO|FOIL|CUARZO|ASERRADO|VIS[OÓ]N/);return m?m[0]:null}
-async function parseSTEP(ab,occt){
+/* Lados con canto: L1/L2 = cantos largos (extremos del eje ancho), A1/A2 = cantos cortos (extremos del eje largo).
+   Lleva canto el lado que queda en el plano del frente del mueble; si la cara de la pieza está en el frente (puerta, frente de cajón), los 4. */
+const ejesPz=g=>{const e=[0,1,2].map(k=>g.mx[k]-g.mn[k]),o=[0,1,2].sort((a,b)=>e[a]-e[b]);return{t:o[0],w:o[1],l:o[2]}};
+/* frente del mueble para una dirección: 'puerta' = plano más al frente; 'casco' = plano más al frente sin contar puertas/frentes */
+function frenteDe(geos,fr){const f=fr.eje,s=fr.sig,v=g=>s>0?g.mx[f]:g.mn[f];let p=null,c=null;
+  geos.forEach(g=>{if(g.rot)return;const x=v(g);if(p==null||(s>0?x>p:x<p))p=x;if(ejesPz(g).t!==f&&(c==null||(s>0?x>c:x<c)))c=x});return{puerta:p,casco:c==null?p:c}}
+function cantoLados(g,fx,fr){
+  if(!g||!fx||!fr||g.rot)return[0,0,0,0];
+  const {t,w,l}=ejesPz(g),f=fr.eje,s=fr.sig,tol=3,pc=s>0?g.mx[f]:g.mn[f];
+  if(f===t)return Math.abs(pc-fx.puerta)<=tol?[1,1,1,1]:[0,0,0,0];
+  if(Math.abs(pc-fx.casco)>tol)return[0,0,0,0];
+  if(f===w)return s>0?[0,1,0,0]:[1,0,0,0];
+  return s>0?[0,0,0,1]:[0,0,1,0]}
+/* dirección de frente más probable: donde hay más piezas con la cara al frente (puertas, frentes de cajón) */
+function adivinaFrente(geos){let best={eje:2,sig:1},bn=-1;
+  [[2,1],[2,-1],[0,1],[0,-1],[1,-1],[1,1]].forEach(([e,s])=>{const fr={eje:e,sig:s},fx=frenteDe(geos,fr);const n=geos.filter(g=>cantoLados(g,fx,fr)[0]&&ejesPz(g).t===e).length;if(n>bn){bn=n;best=fr}});return best}
+const raro=s=>/[^\x20-\x7E\u00A0-\u017F]/.test(String(s||''));
+async function parseSTEP(ab,occt,archivo){
   const R=resultadoBase('STEP'),res=occt.ReadStepFile(new Uint8Array(ab),null);
   if(!res||!res.success){R.avisos.push('No pude leer el archivo STEP.');return R}
   const meshes=res.meshes;
@@ -211,23 +229,28 @@ async function parseSTEP(ab,occt){
       sub.forEach(c=>visita(c,false))}
     else{const p=hojas(n,[]);if(p.length)muebles.push({nombre:baseNombre(n.name)||'Mueble',partes:p,nodo:n})}};
   visita(res.root,true);
+  const nomArch=String(archivo||'').replace(/\.(step|stp)$/i,'');
+  if(nomArch)muebles.forEach(m=>{if(raro(m.nombre))m.nombre=nomArch});
   if(!muebles.length)muebles.push({nombre:'Modelo',partes:meshes.map((m,i)=>({idx:i,nodo:res.root})),nodo:res.root});
   /* agrupar muebles repetidos (misma base y misma firma de piezas) */
   const grupos={};
   muebles.forEach(m=>{
-    const filas=m.partes.map(p=>{const mm=meshes[p.idx],d=dimsMesh(mm);return d?{nombre:baseNombre(mm.name||p.nodo.name),dims:d.dims,aabb:d.aabb}:null}).filter(Boolean);
+    const filas=m.partes.map(p=>{const mm=meshes[p.idx],d=dimsMesh(mm);let nb=baseNombre(mm.name||p.nodo.name);if(raro(nb)&&nomArch)nb=nomArch;return d?{nombre:nb,dims:d.dims,aabb:d.aabb,mn:d.mn,mx:d.mx,rot:d.rot}:null}).filter(Boolean);
     m.filas=filas;m.firma=m.nombre+'|'+filas.map(f=>f.nombre+f.dims.join('x')).sort().join(';');
     const g=grupos[m.firma]=grupos[m.firma]||{m:m,cant:0};g.cant++});
   const herr={};
   Object.values(grupos).forEach(g=>{const m=g.m;
     const tipoCaja=m.filas.reduce((a,f)=>{for(let k=0;k<3;k++)a[k]=Math.max(a[k],f.aabb[k]);return a},[0,0,0]);
-    const mu=muebleDe(m.nombre,g.cant,{ancho:tipoCaja[0]||null,alto:tipoCaja[1]||null,prof:tipoCaja[2]||null});
+    const ext={mn:[0,1,2].map(k=>Math.min(...m.filas.map(f=>f.mn[k]))),mx:[0,1,2].map(k=>Math.max(...m.filas.map(f=>f.mx[k])))};
+    const mu=muebleDe(m.nombre,g.cant,{ancho:r1(ext.mx[0]-ext.mn[0])||null,alto:r1(ext.mx[1]-ext.mn[1])||null,prof:r1(ext.mx[2]-ext.mn[2])||null});
+    const sinNombre=m.filas.every(f=>f.nombre===m.nombre||f.nombre===nomArch);let np=0;
     const cnt={};
     m.filas.forEach(f=>{
       if(!(f.dims[0]>=100&&f.dims[2]<=40)||esHerraje(f.nombre)){const k=f.nombre;herr[k]=(herr[k]||0)+g.cant;return}
-      const k=f.nombre+'|'+f.dims.join('x');(cnt[k]=cnt[k]||{f:f,n:0}).n++});
+      const k=f.nombre+'|'+f.dims.join('x');(cnt[k]=cnt[k]||{f:f,n:0,geo:[]}).n++;cnt[k].geo.push({mn:f.mn,mx:f.mx,rot:f.rot})});
     Object.values(cnt).forEach(c=>{const f=c.f,mat=materialDe(f.nombre);
-      R.piezas.push({bloque:mu.nombre,hoja:'STEP',bfila:null,qtyMueble:g.cant,componente:f.nombre,material:mat,espesor:f.dims[2],ancho:f.dims[1],alto:f.dims[0],cant:c.n,total:c.n*g.cant,mueble:mu.nombre});
+      const comp=sinNombre?'Pieza '+String.fromCharCode(65+(np++%26))+(np>26?Math.ceil(np/26):''):f.nombre;
+      R.piezas.push({geo:c.geo,mext:ext,bloque:mu.nombre,hoja:'STEP',bfila:null,qtyMueble:g.cant,componente:comp,material:mat,espesor:f.dims[2],ancho:f.dims[1],alto:f.dims[0],cant:c.n,total:c.n*g.cant,mueble:mu.nombre});
       if(mat&&!mu.material)mu.material=mat});
     R.muebles.push(mu)});
   Object.keys(herr).forEach(k=>R.materiales.push({seccion:'HERRAJES Y OTROS (del modelo)',descripcion:k,unidad:'PIEZA',cantidad:herr[k]}));
@@ -295,7 +318,6 @@ function parseDXF(txt){
   if(!R.muebles.length)R.avisos.push('No encontré bloques ni rectángulos cerrados que leer. Cuéntame cómo se dibujan los muebles para ajustar el lector.');
   return R}
 
-
 /* ================= Proyectos · Modul Woods ================= */
 const SB='https://xzwlbrirzfogbqhywtvj.supabase.co/rest/v1/',KEY='sb_publishable_tCmUG5g7RZbqPPFD3G4U7w_jLrsu01G';
 const HDR={apikey:KEY,Authorization:'Bearer '+KEY};
@@ -348,23 +370,78 @@ function resumenProy(p){const E=etapasDe(p),us=ST.unid.filter(u=>u.proyecto_id==
   return{c,tot,pct:tot?Math.round(sc/(tot*E.length)*100):0,fin:tot?c[E[E.length-1]]:0,E}}
 function vistaTabs(){return '<div class="tabs" style="margin-top:6px"><button class="tab'+(ST.vista!=='ing'?' on':'')+'" data-act="vista" data-v="proy">Proyectos</button><button class="tab'+(ST.vista==='ing'?' on':'')+'" data-act="vista" data-v="ing">Ingeniería</button></div>'}
 let ING=null;
+async function cargaCat(){if(ST.cat!==undefined)return ST.cat;try{ST.cat=await getAll('proy_catalogo?select=*&order=nombre')}catch(e){ST.cat=null}return ST.cat}
+const catDe=c=>(ST.cat||[]).find(x=>x.codigo===c);
+const tokCat=s=>String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>1&&!/^\d/.test(w)&&!/^(CANTO|PVC|PARA|MELAMINA|MEL|MDF|MDP|MM|MMM|TEXT|TEXTIL|TEX|TEXTURIZADA|2C|1C|CARAS|CARA|CA|DE|FORESTA|ARAUCO|ATLAS|BOREAL|LISO|KR|CODIGO|FOIL|PRECOMPUESTO)$/.test(w));
+function sugCanto(mcod){const m=catDe(mcod);if(!m)return null;const tm=tokCat(m.nombre),esp=m.espesor||16;let best=null,bs=0;
+  (ST.cat||[]).filter(x=>x.tipo==='canto').forEach(c=>{const tc=tokCat(c.nombre),sh=tc.filter(w=>tm.includes(w)).length;if(!sh)return;
+    const an=c.ancho||0,sc=sh*10+(an>=esp+2&&an<=esp+10?5:0)+(c.calibre&&c.calibre<1?1:0);if(sc>bs){bs=sc;best=c.codigo}});return best}
+const FRS=[[2,1,'+Z (frente normal de SolidWorks)'],[2,-1,'−Z'],[0,1,'+X'],[0,-1,'−X'],[1,1,'+Y'],[1,-1,'−Y']];
+function ladosAuto(p){if(!p.geo||!ING.fr[p.mueble])return[0,0,0,0];const fr=ING.fr[p.mueble],fx=ING.fx[p.mueble],c={};
+  p.geo.forEach(g=>{const k=cantoLados(g,fx,fr).join('');c[k]=(c[k]||0)+1});const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return k.split('').map(Number)}
+const ladosDe=p=>p.lados||ladosAuto(p);
+const permSig=(a,b,c)=>[[0,1,2],[1,2,0],[2,0,1]].some(x=>x[0]===a&&x[1]===b&&x[2]===c)?1:-1;
+function dirsPz(p){ /* nombre físico de cada lado de la pieza, visto de frente al mueble */
+  const fb=['largo 1','largo 2','corto 1','corto 2'];if(!p.geo||!p.geo.length||!ING.fr[p.mueble])return{n:fb,u:''};
+  const fr=ING.fr[p.mueble],f=fr.eje,s=fr.sig,u=f===1?2:1,r=3-f-u,rs=permSig(u,f,r)*s,g=p.geo[0],{w,l}=ejesPz(g);
+  const nm=(ax,sg)=>ax===f?(sg===s?'frente':'atrás'):ax===u?(sg>0?'arriba':'abajo'):(sg===rs?'derecha':'izquierda');
+  const ub=gg=>{const fo=a=>{const c=(gg.mn[a]+gg.mx[a])/2,e=(p.mext.mx[a]-p.mext.mn[a])||1;return(c-p.mext.mn[a])/e},fu=fo(u),fh=rs>0?fo(r):1-fo(r),ff=s>0?fo(f):1-fo(f);
+    return[fh<.34?'izquierda':fh>.66?'derecha':'centro',fu<.34?'abajo':fu>.66?'arriba':'medio',ff>.85?'al frente':ff<.15?'al fondo':''].filter(Boolean).join(' · ')};
+  const us=[...new Set(p.geo.map(ub))];
+  return{n:[nm(w,-1),nm(w,1),nm(l,-1),nm(l,1)],u:us.slice(0,3).join(' | ')+(us.length>3?' …':'')}}
+const ladTxt=(l,p)=>{const n=p?dirsPz(p).n:['L1','L2','A1','A2'];return n.filter((x,i)=>l[i]).join(', ')};
+function calcFrentes(){ING.fr={};ING.fx={};ING.d.muebles.forEach(m=>{const geos=ING.d.piezas.filter(p=>p.mueble===m.nombre&&p.geo).flatMap(p=>p.geo);if(!geos.length)return;
+  const fr=ING.frMan&&ING.frMan[m.nombre]||adivinaFrente(geos);ING.fr[m.nombre]=fr;ING.fx[m.nombre]=frenteDe(geos,fr)})}
+function reqIng(){const mat={},can={};let sin=0,sinC=0;
+  ING.d.piezas.forEach(p=>{const tot=p.total||0;if(!p.mcod){sin+=tot}else{const c=catDe(p.mcod),x=mat[p.mcod]=mat[p.mcod]||{cod:p.mcod,nombre:c?c.nombre:p.mcod,m2:0,hw:c&&c.hoja_ancho||1.22,hh:c&&c.hoja_alto||2.44,def:!(c&&c.hoja_ancho)};x.m2+=(p.ancho||0)*(p.alto||0)*tot/1e6}
+    const l=ladosDe(p),mm=((l[0]+l[1])*(p.alto||0)+(l[2]+l[3])*(p.ancho||0))*tot;if(!mm)return;if(!p.ccod){sinC+=mm/1000;return}
+    const c=catDe(p.ccod),y=can[p.ccod]=can[p.ccod]||{cod:p.ccod,nombre:c?c.nombre:p.ccod,m:0};y.m+=mm/1000});
+  Object.values(mat).forEach(x=>x.hojas=Math.ceil(x.m2*1.2/(x.hw*x.hh)));return{mat:Object.values(mat),can:Object.values(can),sin,sinC}}
+function pintaReq(){const el=$('#ing-req');if(!el)return;const r=reqIng();
+  el.innerHTML='<h2>Requisición estimada</h2>'+
+  (r.mat.length?'<table><tr><th>Melamina</th><th class="n">m² de piezas</th><th class="n">Hoja</th><th class="n">Hojas (+20% desperdicio)</th></tr>'+r.mat.map(x=>'<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td class="n">'+f1(Math.round(x.m2*100)/100)+'</td><td class="n">'+x.hw+' × '+x.hh+(x.def?' *':'')+'</td><td class="n"><b>'+x.hojas+'</b></td></tr>').join('')+'</table>':'<div class="muted">Elige la melamina para ver las hojas.</div>')+
+  (r.can.length?'<table style="margin-top:10px"><tr><th>Canto</th><th class="n">Metros</th><th class="n">Con 10% merma</th></tr>'+r.can.map(x=>'<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td class="n">'+f1(Math.round(x.m*10)/10)+'</td><td class="n"><b>'+f1(Math.ceil(x.m*1.1))+'</b></td></tr>').join('')+'</table>':'')+
+  (r.sin?'<div class="warnbox">'+f1(r.sin)+' pieza(s) sin melamina elegida.</div>':'')+(r.sinC?'<div class="warnbox">'+f1(Math.round(r.sinC*10)/10)+' m de canto sin tipo de canto elegido.</div>':'')+
+  (r.mat.some(x=>x.def)?'<div class="muted" style="font-size:12px">* Medida de hoja supuesta (1.22 × 2.44 m): el producto de Odoo no la dice.</div>':'')}
 function pintaIng(){
   $('#app').innerHTML='<h1>Ingeniería</h1><div class="muted">Sube el dibujo del mueble o de la cocina y se leen las piezas y medidas directo, sin armar el Excel.</div>'+vistaTabs()+
   '<div class="box"><div class="drop" id="ing-drop">📐 <b>Sube un dibujo o un Excel</b><br><span style="font-size:12px">STEP o STP (SolidWorks) · DXF (AutoCAD, en texto) · Excel de desglose</span><input type="file" id="ing-f" accept=".step,.stp,.dxf,.xlsx,.xls" hidden></div><div class="muted" style="font-size:12px;margin-top:6px">El archivo se lee en tu navegador; no se guarda hasta que crees el proyecto.</div></div><div id="ing-out"></div>';
   $('#ing-drop').onclick=()=>$('#ing-f').click();$('#ing-f').onchange=e=>leeIng(e.target.files[0]);if(ING)muestraIng()}
 async function leeIng(file){
   if(!file)return;const o=$('#ing-out');o.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'… (los archivos STEP grandes pueden tardar un poco)</p>';
-  try{const r=await leeCualquiera(file);ING={d:r.d,imgs:r.imgs,archivo:file.name};muestraIng()}catch(e){o.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
+  try{const [r]=await Promise.all([leeCualquiera(file),cargaCat()]);ING={d:r.d,imgs:r.imgs,archivo:file.name,frMan:{}};calcFrentes();muestraIng()}catch(e){o.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
+function opts(tipo,sel){return '<option value="">— elegir —</option>'+(ST.cat||[]).filter(x=>x.tipo===tipo).map(x=>'<option value="'+esc(x.codigo)+'"'+(x.codigo===sel?' selected':'')+'>'+esc(x.nombre)+'</option>').join('')}
 function muestraIng(){
-  const {d,archivo,imgs}=ING,o=$('#ing-out');if(!o)return;
-  const grp=d.muebles.map(m=>{const ps=d.piezas.filter(z=>z.mueble===m.nombre);return '<div class="box"><h2>'+esc(m.nombre)+' <span class="muted" style="font-size:13px">× '+m.cantidad+(m.ancho?' · '+f1(m.ancho)+' × '+f1(m.alto)+' × '+f1(m.prof)+' mm':'')+'</span></h2>'+
-    (ps.length?'<table><tr><th>Pieza</th><th>Material</th><th class="n">Ancho</th><th class="n">Alto</th><th class="n">Espesor</th><th class="n">Cant. x mueble</th><th class="n">Total</th></tr>'+ps.map(z=>'<tr><td>'+esc(z.componente)+'</td><td>'+esc(z.material||'')+'</td><td class="n">'+f1(z.ancho)+'</td><td class="n">'+f1(z.alto)+'</td><td class="n">'+(z.espesor?f1(z.espesor):'')+'</td><td class="n">'+f1(z.cant)+'</td><td class="n"><b>'+f1(z.total)+'</b></td></tr>').join('')+'</table>':'<div class="muted">Sin piezas de corte leídas para este mueble.</div>')+'</div>'}).join('');
+  const {d,archivo,imgs}=ING,o=$('#ing-out');if(!o)return;const hayCat=ST.cat&&ST.cat.length;
+  const grp=d.muebles.map(m=>{const ps=d.piezas.map((z,i)=>[z,i]).filter(([z])=>z.mueble===m.nombre);const fr=ING.fr[m.nombre];
+    return '<div class="box"><h2>'+esc(m.nombre)+' <span class="muted" style="font-size:13px">× '+m.cantidad+(m.ancho?' · '+f1(m.ancho)+' × '+f1(m.alto)+' × '+f1(m.prof)+' mm':'')+'</span></h2>'+
+    (fr?'<div class="bar" style="margin:4px 0 8px"><span class="muted">Frente del mueble (para proponer el canto):</span><select data-ifr="'+esc(m.nombre)+'">'+FRS.map(([e,s,t])=>'<option value="'+e+','+s+'"'+(fr.eje===e&&fr.sig===s?' selected':'')+'>'+t+'</option>').join('')+'</select></div>':'')+
+    (ps.length?'<div style="overflow-x:auto"><table class="ingt"><tr><th>Pieza</th><th>Dónde va</th><th class="n">Largo</th><th class="n">Ancho</th><th class="n">Esp.</th><th class="n">Total</th><th>Melamina</th><th>Canto</th><th title="Cada casilla es un lado de la pieza, con su posición en el mueble visto de frente">Lados con canto</th></tr>'+ps.map(([z,i])=>{const l=ladosDe(z),dr=dirsPz(z);
+      return '<tr><td>'+esc(z.componente)+'</td><td class="muted" style="font-size:12px">'+esc(dr.u)+'</td><td class="n">'+f1(z.alto)+'</td><td class="n">'+f1(z.ancho)+'</td><td class="n">'+(z.espesor?f1(z.espesor):'')+'</td><td class="n"><b>'+f1(z.total)+'</b></td>'+
+      '<td>'+(hayCat?'<select data-imat="'+i+'" class="isel">'+opts('melamina',z.mcod)+'</select>':esc(z.material||''))+'</td><td>'+(hayCat?'<select data-ican="'+i+'" class="isel">'+opts('canto',z.ccod)+'</select>':'')+'</td>'+
+      '<td style="white-space:nowrap">'+[0,1,2,3].map(k=>'<label class="lado'+(z.lados?' man':'')+'" title="'+(k<2?'Canto largo ('+f1(z.alto)+' mm)':'Canto corto ('+f1(z.ancho)+' mm)')+'"><input type="checkbox" data-ilad="'+i+'" data-k="'+k+'"'+(l[k]?' checked':'')+'>'+(k<2?'▬ ':'▮ ')+dr.n[k]+'</label>').join('')+'</td></tr>'}).join('')+'</table></div>':'<div class="muted">Sin piezas de corte leídas para este mueble.</div>')+'</div>'}).join('');
   const hr=d.origen==='STEP'&&d.materiales.length?'<div class="box"><h2>Herrajes y otras partes del modelo</h2><table><tr><th>Parte</th><th class="n">Cantidad</th></tr>'+d.materiales.map(m=>'<tr><td>'+esc(m.descripcion)+'</td><td class="n">'+f1(m.cantidad)+'</td></tr>').join('')+'</table></div>':'';
-  const proys=ST.proys.map(p=>'<option value="'+p.id+'">'+esc(p.nombre)+' ('+esc(p.codigo)+')</option>').join('');
-  o.innerHTML='<div class="box"><h2>'+esc(archivo)+'</h2>'+previewHtml(d,imgs||[])+'<div class="bar"><button class="btn pri" data-act="ingcrea">Crear proyecto con esto</button><span class="muted">o comparar con</span><select id="ing-cmp">'+proys+'</select><button class="btn" data-act="ingcmp">Comparar</button><button class="btn" data-act="ingcsv">⬇ CSV de piezas</button></div><div id="ing-cmpout"></div></div>'+grp+hr}
+  const proys=(ST.proys||[]).map(p=>'<option value="'+p.id+'">'+esc(p.nombre)+' ('+esc(p.codigo)+')</option>').join('');
+  const todo=hayCat?'<div class="bar" style="margin-top:8px"><b>Para todas las piezas:</b><select id="ing-mall" class="isel">'+opts('melamina','')+'</select><select id="ing-call" class="isel">'+opts('canto','')+'</select><span class="muted" style="font-size:12px">Al elegir la melamina se sugiere el canto del mismo color; luego puedes cambiar pieza por pieza.</span></div>':
+    '<div class="warnbox">'+(ST.cat===null?'Todavía no existe el catálogo de melaminas y cantos en Supabase (falta correr el SQL nuevo).':'El catálogo de melaminas y cantos está vacío: falta copiarlo desde Odoo.')+' Mientras tanto puedes marcar los lados con canto.</div>';
+  o.innerHTML='<div class="box"><h2>'+esc(archivo)+'</h2>'+previewHtml(d,imgs||[])+todo+'<div class="bar"><button class="btn pri" data-act="ingcrea">Crear proyecto con esto</button><span class="muted">o comparar con</span><select id="ing-cmp">'+proys+'</select><button class="btn" data-act="ingcmp">Comparar</button><button class="btn" data-act="ingcsv">⬇ CSV de piezas</button></div><div id="ing-cmpout"></div>'+
+    (d.origen==='STEP'?'<div class="muted" style="font-size:12px;margin-top:6px">Los lados con canto son una propuesta por la posición de cada pieza (el lado que da al frente; los frentes y puertas, los 4). Cada casilla dice qué lado es, visto el mueble de frente (▬ canto largo, ▮ canto corto); «Dónde va» indica si la pieza está a la izquierda, a la derecha, arriba o abajo. Si el frente salió al revés, cámbialo arriba. Lo que corrijas a mano queda marcado.</div>':'')+'</div>'+
+    '<div class="box" id="ing-req"></div>'+grp+hr;
+  pintaReq();
+  o.onchange=ev=>{const t=ev.target,ds=t.dataset;
+    if(t.id==='ing-mall'){if(!t.value)return;d.piezas.forEach(p=>{p.mcod=t.value;p.ccod=sugCanto(t.value)||p.ccod});return muestraIng()}
+    if(t.id==='ing-call'){if(!t.value)return;d.piezas.forEach(p=>p.ccod=t.value);return muestraIng()}
+    if(ds.ifr!=null){const [e,s]=t.value.split(',').map(Number);ING.frMan[ds.ifr]={eje:e,sig:s};calcFrentes();return muestraIng()}
+    if(ds.imat!=null){const p=d.piezas[+ds.imat];p.mcod=t.value||null;const s=sugCanto(p.mcod);if(s){p.ccod=s;const cs=o.querySelector('[data-ican="'+ds.imat+'"]');if(cs)cs.value=s}return pintaReq()}
+    if(ds.ican!=null){d.piezas[+ds.ican].ccod=t.value||null;return pintaReq()}
+    if(ds.ilad!=null){const p=d.piezas[+ds.ilad],l=ladosDe(p).slice();l[+ds.k]=t.checked?1:0;p.lados=l;t.parentNode.parentNode.querySelectorAll('.lado').forEach(x=>x.classList.add('man'));return pintaReq()}}}
+function datosIng(){const d=ING.d,r=reqIng();
+  const piezas=d.piezas.map(p=>{const c=catDe(p.mcod),l=ladosDe(p);return Object.assign({},p,{geo:undefined,mext:undefined,material:c?c.nombre:p.material,material_codigo:p.mcod||null,canto_codigo:p.ccod||null,canto_lados:ladTxt(l,p)||null})});
+  const mats=d.materiales.concat(r.mat.map(x=>({seccion:'MELAMINA (hojas, estimado)',descripcion:x.cod+' '+x.nombre,unidad:'HOJA',cantidad:x.hojas})),r.can.map(x=>({seccion:'CANTO (metros, con 10% merma)',descripcion:x.cod+' '+x.nombre,unidad:'M',cantidad:Math.ceil(x.m*1.1)})));
+  return Object.assign({},d,{piezas,materiales:mats})}
 function creaDesdeIng(){
-  if(!ING)return;dlgNuevo();NP.parsed=ING.d;NP.archivo=ING.archivo;NP.imgs=ING.imgs||[];$('#npv').innerHTML=previewHtml(ING.d,NP.imgs);
-  $('#npn').value=ING.d.nombre||ING.archivo.replace(/\.(xlsx?|step|stp|dxf)$/i,'').replace(/^Desglose\s*-\s*/i,'');$('#npgo').disabled=false}
+  if(!ING)return;const d=datosIng();dlgNuevo();NP.parsed=d;NP.archivo=ING.archivo;NP.imgs=ING.imgs||[];$('#npv').innerHTML=previewHtml(d,NP.imgs);
+  $('#npn').value=d.nombre||ING.archivo.replace(/\.(xlsx?|step|stp|dxf)$/i,'').replace(/^Desglose\s*-\s*/i,'');$('#npgo').disabled=false}
 async function comparaIng(){
   const pid=$('#ing-cmp').value,out=$('#ing-cmpout');if(!pid)return;out.innerHTML='<p class="muted">Comparando…</p>';
   try{const [mu,pz]=await Promise.all([getAll('proy_muebles?proyecto_id=eq.'+pid),getAll('proy_piezas?proyecto_id=eq.'+pid)]);
@@ -373,7 +450,8 @@ async function comparaIng(){
     const ks=[...new Set([...Object.keys(A),...Object.keys(B)])];
     out.innerHTML='<table style="margin-top:10px"><tr><th>Mueble</th><th class="n">Dibujo: muebles</th><th class="n">Proyecto: muebles</th><th class="n">Dibujo: piezas</th><th class="n">Proyecto: piezas</th><th></th></tr>'+ks.map(k=>{const a=A[k],b=B[k],ok=a&&b&&a.c===b.c&&a.p===b.p;return '<tr><td>'+esc((a||b).n)+'</td><td class="n">'+(a?a.c:'—')+'</td><td class="n">'+(b?b.c:'—')+'</td><td class="n">'+(a?f1(a.p):'—')+'</td><td class="n">'+(b?f1(b.p):'—')+'</td><td>'+(ok?'<span class="tag ok">igual</span>':!a?'<span class="tag warn">solo en proyecto</span>':!b?'<span class="tag warn">solo en dibujo</span>':'<span class="tag bad">distinto</span>')+'</td></tr>'}).join('')+'</table><div class="muted" style="font-size:12px;margin-top:6px">Los muebles se emparejan por nombre; si en el dibujo se llaman distinto que en el Excel, aparecen como «solo en dibujo» y «solo en proyecto».</div>'}
   catch(e){out.innerHTML='<div class="errbox">'+esc(e.message)+'</div>'}}
-function csvIng(){const rows=[['Mueble','Cantidad','Pieza','Material','Ancho','Alto','Espesor','Cant x mueble','Total']];ING.d.piezas.forEach(z=>{const m=ING.d.muebles.find(x=>x.nombre===z.mueble);rows.push([z.mueble,m?m.cantidad:'',z.componente,z.material,z.ancho,z.alto,z.espesor,z.cant,z.total])});
+function csvIng(){const d=datosIng(),rows=[['Mueble','Cantidad','Pieza','Largo','Ancho','Espesor','Cant x mueble','Total','Melamina código','Melamina','Canto código','Canto','Lados con canto','Metros de canto']];
+  d.piezas.forEach(z=>{const m=d.muebles.find(x=>x.nombre===z.mueble),c=catDe(z.canto_codigo),l=ladosDe(ING.d.piezas[d.piezas.indexOf(z)]);rows.push([z.mueble,m?m.cantidad:'',z.componente,z.alto,z.ancho,z.espesor,z.cant,z.total,z.material_codigo,z.material,z.canto_codigo,c?c.nombre:'',z.canto_lados,Math.round(((l[0]+l[1])*(z.alto||0)+(l[2]+l[3])*(z.ancho||0))*z.total)/1000])});
   const t='\ufeff'+rows.map(r=>r.map(c=>'"'+String(c==null?'':c).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='Piezas - '+ING.archivo+'.csv';a.click()}
 function pintaInicio(){
   if(ST.vista==='ing')return pintaIng();
@@ -410,7 +488,7 @@ async function cargaOcct(){
   window.__occt=await window.occtimportjs({locateFile:n=>'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/'+n});return window.__occt}
 async function leeCualquiera(file){
   const ext=(file.name.split('.').pop()||'').toLowerCase(),ab=await file.arrayBuffer();
-  if(ext==='step'||ext==='stp'){const d=await parseSTEP(ab,await cargaOcct());return{d,imgs:[]}}
+  if(ext==='step'||ext==='stp'){const d=await parseSTEP(ab,await cargaOcct(),file.name);return{d,imgs:[]}}
   if(ext==='dxf'){const d=parseDXF(new TextDecoder('utf-8').decode(ab));return{d,imgs:[]}}
   const wb=XLSX.read(ab,{type:'array'});const d=parseDesglose(wb);let imgs=[];
   try{const bl=d.bloques||[];imgs=(await extraeImagenes(ab)).filter(i=>!(i.fila!=null&&i.fila<=1&&!bl.some(b=>b.hoja===i.hoja)))}catch(e){imgs=[]}
@@ -437,6 +515,7 @@ function filasDesde(d,pid,carry,codigoP,maxSeq){
   const un=[];let seq=maxSeq||0;mu.forEach(m=>{for(let n=1;n<=m.cantidad;n++){const o=carry&&carry[m.nombre+'|'+n];un.push({id:uuid(),proyecto_id:pid,mueble_id:m.id,codigo:o?o.codigo:codigoP+'-'+String(++seq).padStart(3,'0'),num:n,etapa:o?o.etapa:null,fechas:o?o.fechas:{}})}});
   const idm={};mu.forEach(m=>idm[m.nombre]=m.id);
   const pz=d.piezas.map(p=>({id:uuid(),proyecto_id:pid,mueble_id:p.mueble?idm[p.mueble]:null,bloque:p.bloque,componente:p.componente,material:p.material,espesor:p.espesor,ancho:p.ancho,alto:p.alto,cant:p.cant,qty_mueble:p.qtyMueble,total:p.total}));
+  d.piezas.forEach((p,i)=>{if(ST.cat&&(p.material_codigo||p.canto_codigo||p.canto_lados)){pz[i].material_codigo=p.material_codigo||null;pz[i].canto_codigo=p.canto_codigo||null;pz[i].canto_lados=p.canto_lados||null}});
   const ma=d.materiales.map(m=>({id:uuid(),proyecto_id:pid,seccion:m.seccion,descripcion:m.descripcion,unidad:m.unidad,cantidad:m.cantidad}));
   return{mu,un,pz,ma}}
 function filasPzFis(pid,un,pz,carry){
