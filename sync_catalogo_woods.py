@@ -89,10 +89,16 @@ def main():
     k = open("supabase_key.txt", encoding="utf-8").read().strip()
     H = {"apikey": k, "Authorization": f"Bearer {k}", "Content-Type": "application/json; charset=utf-8",
          "Prefer": "resolution=merge-duplicates,return=minimal"}
-    r = requests.post(f"{SUP}/rest/v1/proy_catalogo?on_conflict=codigo", headers=H,
-                      data=json.dumps(filas, ensure_ascii=False).encode("utf-8"), timeout=60)
-    if r.status_code not in (200, 201, 204):
-        sys.exit(f"ERROR {r.status_code}: {r.text[:300]}")
+    # El tamaño de hoja solo se manda si el nombre de Odoo lo dice; así no se borra el que se eligió en la página.
+    con = [f for f in filas if f["hoja_ancho"]]
+    sin = [{k: v for k, v in f.items() if k not in ("hoja_ancho", "hoja_alto")} for f in filas if not f["hoja_ancho"]]
+    for lote in (con, sin):
+        if not lote:
+            continue
+        r = requests.post(f"{SUP}/rest/v1/proy_catalogo?on_conflict=codigo", headers=H,
+                          data=json.dumps(lote, ensure_ascii=False).encode("utf-8"), timeout=60)
+        if r.status_code not in (200, 201, 204):
+            sys.exit(f"ERROR {r.status_code}: {r.text[:300]}")
     print("Subidos", len(filas), "productos a proy_catalogo")
 
 
