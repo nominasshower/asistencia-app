@@ -260,6 +260,14 @@ function filasDesde(d,pid,carry,codigoP,maxSeq){
   const pz=d.piezas.map(p=>({id:uuid(),proyecto_id:pid,mueble_id:p.mueble?idm[p.mueble]:null,bloque:p.bloque,componente:p.componente,material:p.material,espesor:p.espesor,ancho:p.ancho,alto:p.alto,cant:p.cant,qty_mueble:p.qtyMueble,total:p.total}));
   const ma=d.materiales.map(m=>({id:uuid(),proyecto_id:pid,seccion:m.seccion,descripcion:m.descripcion,unidad:m.unidad,cantidad:m.cantidad}));
   return{mu,un,pz,ma}}
+function filasPzFis(pid,un,pz,carry){
+  const rows=[];un.forEach(u=>{const sp=pz.filter(z=>z.mueble_id===u.mueble_id);const de=sp.reduce((s,z)=>s+Math.round(z.cant||0),0);let n=0;
+    sp.forEach(z=>{for(let i=0;i<Math.round(z.cant||0);i++){n++;const cod=u.codigo+'-P'+String(n).padStart(2,'0'),o=carry&&carry[cod];
+      rows.push({id:uuid(),proyecto_id:pid,unidad_id:u.id,pieza_id:z.id,codigo:cod,num:n,de:de,componente:z.componente,material:z.material,espesor:z.espesor,ancho:z.ancho,alto:z.alto,cortada:o?o.cortada:null,usuario:o?o.usuario:null})}})});
+  return rows}
+async function generaPzFis(){
+  const {p,unidades,piezas}=CUR;const rows=filasPzFis(p.id,unidades,piezas,null);if(!rows.length)return toast('No hay piezas con mueble asignado');
+  await ins('proy_pzfis',rows);CUR.pf=await getAll('proy_pzfis?proyecto_id=eq.'+p.id+'&order=codigo');toast(rows.length+' piezas generadas');pintaTab()}
 async function npgo(){
   const b=$('#npgo');b.disabled=true;b.textContent='Guardando…';
   try{
@@ -268,14 +276,15 @@ async function npgo(){
       if(!confirm('Se reemplazan muebles, lista de corte y materiales con los del nuevo Excel. Los avances de los muebles que se llamen igual se conservan. ¿Continuar?'))return cerrar();
       const {p,muebles,unidades}=CUR,carry={};let mx=0;unidades.forEach(u=>{const m=muebles.find(x=>x.id===u.mueble_id);if(m)carry[m.nombre+'|'+u.num]={codigo:u.codigo,etapa:u.etapa,fechas:u.fechas};const n=parseInt(String(u.codigo).split('-').pop(),10);if(n>mx)mx=n});
       await del('proy_piezas','proyecto_id=eq.'+p.id);await del('proy_materiales','proyecto_id=eq.'+p.id);await del('proy_muebles','proyecto_id=eq.'+p.id);
-      const R=filasDesde(d,p.id,carry,p.codigo,mx);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);
+      const cpz={};(CUR.pf||[]).forEach(x=>{if(x.cortada)cpz[x.codigo]={cortada:x.cortada,usuario:x.usuario}});
+      const R=filasDesde(d,p.id,carry,p.codigo,mx);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);if(CUR.pf!==null)try{await ins('proy_pzfis',filasPzFis(p.id,R.un,R.pz,cpz))}catch(e){}
       await patch('proy_proyectos','id=eq.'+p.id,{archivo:NP.archivo,actualizado:new Date().toISOString()});
       cerrar();toast('Desglose actualizado');return abrir(p.id)}
     const nom=$('#npn').value.trim();if(!nom)throw new Error('Pon el nombre del proyecto');
     const et=[...document.querySelectorAll('.npk:checked')].map(x=>x.value);if(!et.length)throw new Error('Elige al menos una etapa');
     const pid=uuid();let cod=genCodigo(nom);const row={id:pid,codigo:cod,nombre:nom,cliente:$('#npc').value.trim()||null,tipo:$('#npt').value,entrega:$('#npe').value||null,etapas:et,archivo:NP.archivo};
     for(let t=0;;t++){try{await api('POST','proy_proyectos',row,'return=minimal');break}catch(e){if(t<4&&/duplicate|unique/i.test(e.message)){cod=genCodigo(nom);row.codigo=cod}else throw e}}
-    if(NP.parsed){const R=filasDesde(NP.parsed,pid,null,cod,0);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma)}
+    if(NP.parsed){const R=filasDesde(NP.parsed,pid,null,cod,0);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);try{await ins('proy_pzfis',filasPzFis(pid,R.un,R.pz,null))}catch(e){}}
     cerrar();toast('Proyecto creado');abrir(pid)
   }catch(e){b.disabled=false;b.textContent=NP.destino?'Actualizar':'Crear proyecto';alert(e.message)}}
 function cerrar(){modal(null)}
@@ -285,7 +294,8 @@ async function abrir(id,tab){
   $('#app').innerHTML='<p class="muted">Cargando proyecto…</p>';
   try{const [p,mu,un,pz,ma]=await Promise.all([get('proy_proyectos?id=eq.'+id),getAll('proy_muebles?proyecto_id=eq.'+id+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+id+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+id),getAll('proy_materiales?proyecto_id=eq.'+id)]);
     if(!p||!p[0]){toast('No existe ese proyecto');return home()}
-    CUR={p:p[0],muebles:mu,unidades:un,piezas:pz,mats:ma,eventos:null};ST.tab=tab||ST.tab||'tablero';location.hash='#/p/'+id;pintaProy()}
+    let pf=null;try{pf=await getAll('proy_pzfis?proyecto_id=eq.'+id+'&order=codigo')}catch(e){pf=null}
+    CUR={p:p[0],muebles:mu,unidades:un,piezas:pz,mats:ma,pf:pf,eventos:null};ST.tab=tab||ST.tab||'tablero';location.hash='#/p/'+id;pintaProy()}
   catch(e){mostrarError(e)}}
 function home(){CUR=null;location.hash='#/';cargaInicio()}
 function progreso(){const {p,unidades}=CUR,E=etapasDe(p);let s=0;unidades.forEach(u=>s+=idxE(p,u.etapa)+1);return unidades.length?Math.round(s/(unidades.length*E.length)*100):0}
@@ -312,6 +322,7 @@ async function setEtapa(uid,nueva,accion){
   u.etapa=nueva;u.fechas=fe;if(CUR.eventos)CUR.eventos=null}
 function sigEtapa(p,u){const E=etapasDe(p),i=idxE(p,u.etapa);return i+1<E.length?E[i+1]:null}
 function antEtapa(p,u){const E=etapasDe(p),i=idxE(p,u.etapa);return i>0?E[i-1]:null}
+function pzTag(u){if(!CUR.pf||!CUR.pf.length)return '';const a=CUR.pf.filter(x=>x.unidad_id===u.id);if(!a.length)return '';const c=a.filter(x=>x.cortada).length;return ' <span class="tag'+(c===a.length?' ok':'')+'" title="Piezas cortadas">piezas '+c+'/'+a.length+'</span>'}
 function mueble(id){return CUR.muebles.find(m=>m.id===id)}
 
 /* Tablero */
@@ -322,18 +333,32 @@ function vTablero(){
   if(!unidades.length)h+='<div class="empty">Este proyecto no tiene muebles todavía. Usa <b>⬆ Actualizar desglose</b> para subir el Excel.</div>';
   else h+='<div class="kan">'+cols.map(c=>{const us=unidades.filter(u=>(u.etapa||null)===c.k);
     return '<div class="col"><h4><span>'+esc(c.n)+'</span><b style="background:'+c.c+'">'+us.length+'</b></h4>'+us.map(u=>{const m=mueble(u.mueble_id);const sg=sigEtapa(p,u),an=antEtapa(p,u);
-      return '<div class="u" style="border-left-color:'+c.c+'"><div class="c">'+esc(u.codigo)+'</div><b>'+esc(m?m.nombre:'?')+'</b>'+(m&&m.cantidad>1?' <span class="muted">'+u.num+'/'+m.cantidad+'</span>':'')+(m&&m.pendiente?' <span class="tag warn">sin desglose</span>':'')+
+      return '<div class="u" style="border-left-color:'+c.c+'"><div class="c">'+esc(u.codigo)+'</div><b>'+esc(m?m.nombre:'?')+'</b>'+(m&&m.cantidad>1?' <span class="muted">'+u.num+'/'+m.cantidad+'</span>':'')+(m&&m.pendiente?' <span class="tag warn">sin desglose</span>':'')+pzTag(u)+
       '<div class="a">'+(u.etapa?'<button class="btn sm" data-act="ant" data-id="'+u.id+'" title="Regresar">◀</button>':'')+(sg?'<button class="btn sm pri" data-act="sig" data-id="'+u.id+'">'+ED[sg].n+' ▶</button>':'<span class="tag ok">listo</span>')+'</div></div>'}).join('')+'</div>'}).join('')+'</div>';
   $('#tabbody').innerHTML=h;const s=$('#scan');if(s){s.focus();s.onkeydown=e=>{if(e.key==='Enter'){escanea(s.value.trim());s.value=''}};$('#est-sel').onchange=e=>ST.est=e.target.value}}
 async function escanea(code){
   if(!code)return;const {p,unidades}=CUR,est=$('#est-sel').value;ST.est=est;const m=$('#scan-m');
-  const u=unidades.find(x=>x.codigo.toUpperCase()===code.toUpperCase());
   const say=(t,c)=>{m.className='msg '+c;m.textContent=t};
+  const pf=(CUR.pf||[]).find(x=>x.codigo.toUpperCase()===code.toUpperCase());
+  if(pf)return escaneaPieza(pf,say);
+  const u=unidades.find(x=>x.codigo.toUpperCase()===code.toUpperCase());
   if(!u)return say('✗ '+code+': no es de este proyecto','bad');
   const E=etapasDe(p),ie=E.indexOf(est),iu=idxE(p,u.etapa),mm=mueble(u.mueble_id);
   if(iu>=ie)return say('• '+code+' ya estaba en '+ED[est].ok.toLowerCase(),'warn');
+  if(est!==E[0]&&CUR.pf&&CUR.pf.some(x=>x.unidad_id===u.id)&&CUR.pf.some(x=>x.unidad_id===u.id&&!x.cortada)&&!confirm(code+' tiene piezas sin escanear en corte ('+CUR.pf.filter(x=>x.unidad_id===u.id&&!x.cortada).length+'). ¿Seguir de todos modos?'))return;
   if(iu<ie-1&&!confirm(code+' ('+(mm?mm.nombre:'')+') va en «'+(u.etapa?ED[u.etapa].ok:'por iniciar')+'» y se va a pasar directo a «'+ED[est].ok+'». ¿Seguro?'))return;
   try{await setEtapa(u.id,est,'escaneo');say('✓ '+code+' · '+(mm?mm.nombre:'')+' → '+ED[est].ok,'ok');const keep=m.textContent,kc=m.className;pintaProy();const mm2=$('#scan-m');if(mm2){mm2.className=kc;mm2.textContent=keep}}catch(e){say('✗ '+e.message,'bad')}}
+
+async function escaneaPieza(pf,say){
+  const {p}=CUR;if(!USER&&!pideUsuario())return;const u=CUR.unidades.find(x=>x.id===pf.unidad_id),mm=u&&mueble(u.mueble_id);
+  const rot=pf.componente+' · '+(mm?mm.nombre:'')+' '+pf.num+'/'+pf.de;
+  if(pf.cortada)return say('• '+pf.codigo+' ya estaba cortada ('+rot+')','warn');
+  try{const ts=new Date().toISOString();await patch('proy_pzfis','id=eq.'+pf.id,{cortada:ts,usuario:USER});pf.cortada=ts;pf.usuario=USER;
+    api('POST','proy_eventos',{proyecto_id:p.id,unidad_id:pf.unidad_id,codigo:pf.codigo,etapa:'corte',accion:'pieza',usuario:USER},'return=minimal').catch(()=>{});
+    const of=CUR.pf.filter(x=>x.unidad_id===pf.unidad_id),c=of.filter(x=>x.cortada).length;let extra='';
+    if(c===of.length&&u&&!u.etapa&&etapasDe(p).includes('corte')){await setEtapa(u.id,'corte','piezas completas');extra=' · mueble completo, pasa a Cortado'}
+    say('✓ '+rot+' · '+c+' de '+of.length+extra,'ok');const keep=$('#scan-m');const kt=keep.textContent,kc=keep.className;pintaProy();const m2=$('#scan-m');if(m2){m2.className=kc;m2.textContent=kt}}
+  catch(e){say('✗ '+e.message,'bad')}}
 
 /* Muebles */
 function vMuebles(){
@@ -380,16 +405,34 @@ function vMatCalc(){
 
 /* Etiquetas */
 function vEtiquetas(){
-  const {unidades}=CUR;
+  const {unidades,pf,piezas}=CUR;
   if(!unidades.length)return $('#tabbody').innerHTML='<div class="empty">Sin muebles.</div>';
-  $('#tabbody').innerHTML='<div class="bar"><button class="btn pri" data-act="etq" data-v="todas">🖨 Imprimir todas ('+unidades.length+')</button><button class="btn" data-act="etq" data-v="sin">Solo las que no han iniciado</button><span class="muted">Etiqueta Zebra 4×2 pulgadas con código de barras. Al escanearla en la pestaña Tablero avanza de etapa.</span></div>'+
-  '<div class="box"><table><tr><th>Código</th><th>Mueble</th><th>Estado</th></tr>'+unidades.map(u=>{const m=mueble(u.mueble_id);return '<tr><td class="mono">'+esc(u.codigo)+'</td><td>'+esc(m?m.nombre:'')+(m&&m.cantidad>1?' '+u.num+'/'+m.cantidad:'')+'</td><td>'+(u.etapa?esc(ED[u.etapa]?ED[u.etapa].ok:u.etapa):'Por iniciar')+'</td></tr>'}).join('')+'</table></div>'}
+  let h='<div class="box"><h2>Etiquetas de pieza (corte)</h2>';
+  if(pf===null)h+='<div class="errbox">Falta crear la tabla de piezas en Supabase. Corre el SQL nuevo (<code>proy_pzfis</code>) y recarga.</div>';
+  else if(!pf.length)h+='<p class="muted">Cada pieza física lleva su propio código (serie del mueble + número de pieza), para saber de qué mueble es y escanearla al cortar.</p>'+(piezas.length?'<button class="btn pri" data-act="genpz">Generar piezas ('+filasPzFis(CUR.p.id,unidades,piezas,null).length+')</button>':'<div class="muted">Este proyecto no tiene despiece.</div>');
+  else{const c=pf.filter(x=>x.cortada).length,mn=[...new Set(unidades.map(u=>(mueble(u.mueble_id)||{}).nombre))].filter(Boolean);
+    h+='<p class="muted">'+pf.length+' piezas · '+c+' cortadas. Cada etiqueta trae mueble, serie, pieza, medidas y material; al escanearla en el Tablero se marca como cortada.</p><div class="bar"><select id="pzm"><option value="">Todos los muebles</option>'+mn.map(n=>'<option'+(ST.pzm===n?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select><select id="pzs"><option value="4x2"'+(ST.pzs!=='2x1'?' selected':'')+'>Etiqueta 4×2 in</option><option value="2x1"'+(ST.pzs==='2x1'?' selected':'')+'>Etiqueta 2×1 in</option></select><button class="btn pri" data-act="etqp" data-v="todas">🖨 Imprimir piezas</button><button class="btn" data-act="etqp" data-v="sin">Solo las no cortadas</button></div>'}
+  h+='</div><div class="box"><h2>Etiquetas de mueble (armado)</h2><div class="bar"><button class="btn pri" data-act="etq" data-v="todas">🖨 Imprimir todas ('+unidades.length+')</button><button class="btn" data-act="etq" data-v="sin">Solo las que no han iniciado</button></div><div class="muted" style="margin-bottom:8px">Cada mueble tiene su propia serie; sus piezas llevan esa misma serie más el número de pieza, así queda la trazabilidad. Al escanearla en Armado, Pintura, etc. avanza de etapa.</div>'+
+  '<table><tr><th>Serie</th><th>Mueble</th><th>Piezas</th><th>Estado</th></tr>'+unidades.map(u=>{const m=mueble(u.mueble_id),a=(pf||[]).filter(x=>x.unidad_id===u.id);return '<tr><td class="mono">'+esc(u.codigo)+'</td><td>'+esc(m?m.nombre:'')+(m&&m.cantidad>1?' '+u.num+'/'+m.cantidad:'')+'</td><td>'+(a.length?a.filter(x=>x.cortada).length+'/'+a.length:'')+'</td><td>'+(u.etapa?esc(ED[u.etapa]?ED[u.etapa].ok:u.etapa):'Por iniciar')+'</td></tr>'}).join('')+'</table></div>';
+  $('#tabbody').innerHTML=h;const s=$('#pzm');if(s)s.onchange=e=>ST.pzm=e.target.value;const z=$('#pzs');if(z)z.onchange=e=>ST.pzs=e.target.value}
+async function cargaBarcode(){if(!window.JsBarcode)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';s.onload=ok;s.onerror=()=>no(new Error('No cargó el generador de códigos de barras'));document.head.appendChild(s)}).catch(e=>alert(e.message))}
+function lanzaImpresion(sz){const ps=document.createElement('style');ps.id='pstyle';const sm=sz==='2x1';
+  ps.textContent='@page{size:'+(sm?'2in 1in':'4in 2in')+';margin:0}@media print{body>*:not(#print-sheet){display:none!important}#print-sheet{display:block}.etq{border:none}'+(sm?'.etq{width:2in;height:1in;padding:.03in .05in;gap:0}.etq .r{font-size:6.5px}.etq .i{font-size:11px;letter-spacing:1px}.etq .nm{font-size:8px}.etq svg{height:.3in;max-width:1.85in}':'')+'}';
+  document.head.appendChild(ps);window.addEventListener('afterprint',()=>{ps.remove();$('#print-sheet').innerHTML=''},{once:true});setTimeout(()=>window.print(),200)}
 async function imprimeEtq(modo){
-  if(!window.JsBarcode)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';s.onload=ok;s.onerror=()=>no(new Error('No cargó el generador de códigos de barras'));document.head.appendChild(s)}).catch(e=>alert(e.message));
+  await cargaBarcode();
   const us=CUR.unidades.filter(u=>modo==='todas'||!u.etapa);if(!us.length)return toast('No hay etiquetas por imprimir');
   $('#print-sheet').innerHTML=us.map((u,i)=>{const m=mueble(u.mueble_id);return '<div class="etq"><div class="r">'+esc(CUR.p.nombre.toUpperCase())+' · '+esc((m&&m.tipo)||'')+'</div><div class="i">'+esc(u.codigo)+'</div><svg id="bc'+i+'"></svg><div class="nm">'+esc(m?m.nombre:'')+(m&&m.cantidad>1?' ('+u.num+' de '+m.cantidad+')':'')+'</div></div>'}).join('');
   us.forEach((u,i)=>{try{JsBarcode('#bc'+i,u.codigo,{format:'CODE128',displayValue:false,height:40,margin:0,width:1.6})}catch(e){}});
-  const ps=document.createElement('style');ps.id='pstyle';ps.textContent='@page{size:4in 2in;margin:0}@media print{body>*:not(#print-sheet){display:none!important}#print-sheet{display:block}.etq{border:none}}';document.head.appendChild(ps);window.addEventListener('afterprint',()=>{ps.remove();$('#print-sheet').innerHTML=''},{once:true});setTimeout(()=>window.print(),200)}
+  lanzaImpresion('4x2')}
+async function imprimePz(modo){
+  await cargaBarcode();const sz=ST.pzs==='2x1'?'2x1':'4x2',sm=sz==='2x1';
+  const L=(CUR.pf||[]).filter(x=>(modo==='todas'||!x.cortada)&&(!ST.pzm||(mueble((CUR.unidades.find(u=>u.id===x.unidad_id)||{}).mueble_id)||{}).nombre===ST.pzm));
+  if(!L.length)return toast('No hay piezas por imprimir');
+  $('#print-sheet').innerHTML=L.map((x,i)=>{const u=CUR.unidades.find(y=>y.id===x.unidad_id),m=u&&mueble(u.mueble_id);
+    return '<div class="etq"><div class="r">'+esc((m?m.nombre:'')+' · '+(u?u.codigo:''))+'</div><div class="nm">'+esc(x.componente)+' · '+x.num+' de '+x.de+'</div><svg id="pb'+i+'"></svg><div class="r">'+f1(x.ancho)+' × '+f1(x.alto)+' mm'+(x.espesor?' · '+x.espesor+' mm':'')+'</div><div class="r">'+esc(x.material||'')+'</div><div class="i" style="font-size:'+(sm?'9':'15')+'px">'+esc(x.codigo)+'</div></div>'}).join('');
+  L.forEach((x,i)=>{try{JsBarcode('#pb'+i,x.codigo,{format:'CODE128',displayValue:false,height:sm?24:34,margin:0,width:sm?1:1.4})}catch(e){}});
+  lanzaImpresion(sz)}
 
 /* Historial */
 async function vHistorial(){
@@ -424,6 +467,8 @@ document.addEventListener('click',async ev=>{
     if(a==='editar')return dlgEditar();if(a==='guardaed')return guardaEd();if(a==='borrar')return borrarProy();
     if(a==='csv')return csvCorte();if(a==='imp')return window.print();
     if(a==='etq')return imprimeEtq(v);
+    if(a==='etqp')return imprimePz(v);
+    if(a==='genpz')return generaPzFis();
     if(a==='usuario')return pideUsuario();
     if(a==='tema'){const r=document.documentElement,n=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=n;localStorage.setItem('proy_tema',n)}
   }catch(e){alert(e.message)}});

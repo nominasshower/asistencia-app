@@ -58,3 +58,20 @@ do $$ declare t text; begin
     execute format('drop policy if exists "rw publico %s" on %I', t, t);
     execute format('create policy "rw publico %s" on %I for all using (true) with check (true)', t, t);
   end loop; end $$;
+
+-- Piezas fisicas (una por pieza de corte de cada mueble) para etiquetas y trazabilidad
+create table if not exists proy_pzfis (
+  id uuid primary key default gen_random_uuid(),
+  proyecto_id uuid not null references proy_proyectos(id) on delete cascade,
+  unidad_id uuid not null references proy_unidades(id) on delete cascade,
+  pieza_id uuid,
+  codigo text unique not null,
+  num int, de int,
+  componente text, material text, espesor numeric, ancho numeric, alto numeric,
+  cortada timestamptz, usuario text
+);
+create index if not exists proy_pzfis_p on proy_pzfis(proyecto_id);
+create index if not exists proy_pzfis_u on proy_pzfis(unidad_id);
+alter table proy_pzfis enable row level security;
+drop policy if exists "rw publico proy_pzfis" on proy_pzfis;
+create policy "rw publico proy_pzfis" on proy_pzfis for all using (true) with check (true);
