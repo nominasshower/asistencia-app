@@ -379,7 +379,7 @@ function resumenProy(p){const E=etapasDe(p),us=ST.unid.filter(u=>u.proyecto_id==
   us.forEach(u=>{if(!u.etapa||!(u.etapa in c))c.ini++;else c[u.etapa]++});
   const tot=us.length;let sc=0;us.forEach(u=>{sc+=idxE(p,u.etapa)+1});
   return{c,tot,pct:tot?Math.round(sc/(tot*E.length)*100):0,fin:tot?c[E[E.length-1]]:0,E}}
-function vistaTabs(){return '<div class="tabs" style="margin-top:6px"><button class="tab'+(ST.vista!=='ing'?' on':'')+'" data-act="vista" data-v="proy">Proyectos</button><button class="tab'+(ST.vista==='ing'?' on':'')+'" data-act="vista" data-v="ing">Ingeniería</button></div>'}
+function vistaTabs(){return '<div class="tabs" style="margin-top:6px"><button class="tab'+(ST.vista!=='ing'&&ST.vista!=='mat'?' on':'')+'" data-act="vista" data-v="proy">Proyectos</button><button class="tab'+(ST.vista==='ing'?' on':'')+'" data-act="vista" data-v="ing">Ingeniería</button><button class="tab'+(ST.vista==='mat'?' on':'')+'" data-act="vista" data-v="mat">Lista de materiales</button></div>'}
 let ING=null;
 async function cargaCat(){if(ST.cat!==undefined)return ST.cat;try{await get('proy_piezas?select=veta&limit=1');ST.hasVeta=true}catch(e){ST.hasVeta=false}try{ST.cat=await getAll('proy_catalogo?select=*&order=nombre')}catch(e){ST.cat=null}return ST.cat}
 const catDe=c=>(ST.cat||[]).find(x=>x.codigo===c);
@@ -629,7 +629,7 @@ function excelProy(){const con=CUR.piezas.some(z=>z.material_codigo);
     piezas:CUR.piezas.map(z=>Object.assign({},z,{mueble:(mueble(z.mueble_id)||{}).nombre||z.bloque})),extra:CUR.mats.filter(m=>!con||!/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')),conCodigos:con}).catch(e=>alert(e.message))}
 
 function pintaInicio(){
-  if(ST.vista==='ing')return pintaIng();
+  if(ST.vista==='ing')return pintaIng();if(ST.vista==='mat')return pintaLM();
   const q=ST.q.toLowerCase(),F=ST.filtro;
   const lista=ST.proys.filter(p=>(F==='todos'||(F==='activo'?p.estatus!=='terminado':p.estatus===F))&&(!q||(p.nombre+' '+(p.cliente||'')+' '+p.codigo).toLowerCase().includes(q)));
   const act=ST.proys.filter(p=>p.estatus==='activo');let mu=0,fin=0;act.forEach(p=>{const r=resumenProy(p);mu+=r.tot;fin+=r.fin});
@@ -990,6 +990,7 @@ document.addEventListener('click',async ev=>{
     if(a==='editar')return dlgEditar();if(a==='guardaed')return guardaEd();if(a==='borrar')return borrarProy();
     if(a==='csv')return csvCorte();if(a==='imp')return window.print();
     if(a==='kpi')return dlgKpi(v);
+    if(a==='lmxl')return excelLM();if(a==='lmre')return pintaLM();if(a==='lmdes'){ev.preventDefault();return desligaMP(t.dataset.id,t.dataset.c)}
     if(a==='vista'){ST.vista=v;return pintaInicio()}
     if(a==='ingcrea')return creaDesdeIng();
     if(a==='ingcmp')return comparaIng();
@@ -1008,6 +1009,87 @@ document.addEventListener('click',async ev=>{
   }catch(e){alert(e.message)}});
 document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset.chg==='estatus'){try{await patch('proy_proyectos','id=eq.'+CUR.p.id,{estatus:t.value});CUR.p.estatus=t.value;toast('Estatus: '+t.value)}catch(e){alert(e.message)}}});
 async function cargaNombres(){try{(await getAll('proy_nombres?select=codigo,nombre')).forEach(x=>NOMBRES[x.codigo]=x.nombre)}catch(e){}}
+
+/* ---------- Lista de materiales: lo que piden los proyectos contra inventario y compras de Odoo ---------- */
+let LM=null; /* {mats,pzs,unid,inv} */
+const RX_MP=/MP-\d{2}-[0-9A-Z]+/;
+async function pintaLM(){
+  const cab='<h1>Lista de materiales</h1><div class="muted">Lo que necesita cada proyecto activo, lo que hay en el almacén, lo que ya está pedido en Odoo y lo que falta comprar.</div>'+vistaTabs();
+  $('#app').innerHTML=cab+'<p class="muted">Cargando…</p>';
+  try{const [mats,pzs,unid,proys,iv]=await Promise.all([getAll('proy_materiales?select=*&order=id'),getAll('proy_piezas?select=id,proyecto_id,material,espesor,ancho,alto,total,material_codigo&order=id'),getAll('proy_unidades?select=proyecto_id,etapa&order=id'),getAll('proy_proyectos?select=*&order=creado.desc'),get('woods_reporte?id=eq.inventario_mp&select=datos,actualizado'),cargaCat()]);
+    ST.proys=proys;ST.unid=unid;LM={cab,mats,pzs,unid,inv:iv&&iv[0]?iv[0].datos:null,act:iv&&iv[0]?iv[0].actualizado:null};
+    LM.prod={};LM.oc={};if(LM.inv){LM.inv.prod.forEach(x=>LM.prod[x.c]=x);const lim=new Date(Date.now()-30*864e5).toISOString().slice(0,10);LM.inv.oc.forEach(x=>{if(x.e==='ok'&&x.f&&x.f<lim)x.e='vieja'});LM.inv.oc.forEach(x=>(LM.oc[x.c]=LM.oc[x.c]||[]).push(x));Object.values(LM.oc).forEach(l=>l.sort((a,b)=>String(a.f||'9').localeCompare(String(b.f||'9'))))}
+    if(ST.vista==='mat')dibujaLM()}
+  catch(e){if(ST.vista==='mat')$('#app').innerHTML=cab+'<div class="errbox">No se pudo cargar: '+esc(e.message)+'</div>'}}
+const nomMP=c=>(LM.prod[c]&&LM.prod[c].n)||(catDe(c)||{}).nombre||c;
+const uniMP=(c,u)=>/^MP-1[0-4]-/.test(c)?'hoja':/^MP-16-/.test(c)?'m':/^MP-19-/.test(c)?'par':/^MP-(18|20)-/.test(c)?'pza':String(u||(LM.prod[c]||{}).u||'').toLowerCase();
+/* parte del proyecto que todavía no pasa por la etapa donde se gasta el material */
+function porGastar(p,cod){const us=LM.unid.filter(u=>u.proyecto_id===p.id);if(!us.length)return 1;const E=etapasDe(p),et=/^MP-(18|19|20)-/.test(cod||'')?(E.includes('ensamble')?'ensamble':'armado'):'corte',k=E.indexOf(et);if(k<0)return 1;return us.filter(u=>idxE(p,u.etapa)<k).length/us.length}
+/* necesidades de un proyecto: con código de Odoo, por ligar, y cosas del modelo que no se controlan aquí */
+function necesita(p){const con={},sin=[],otros=[],ms=LM.mats.filter(m=>m.proyecto_id===p.id),ps=LM.pzs.filter(z=>z.proyecto_id===p.id);
+  const suma=(c,q)=>con[c]=(con[c]||0)+q;let tablero=false;
+  ms.forEach(m=>{const s=String(m.seccion||''),c=(String(m.descripcion||'').match(RX_MP)||[])[0],q=+m.cantidad||0;if(/^(MELAMINA|MADERA)/i.test(s))tablero=true;
+    if(c)suma(c,q);else if(/del modelo/i.test(s))otros.push(m);else if(q>0)sin.push({k:'m:'+m.id,n:m.descripcion,u:m.unidad||'',q})});
+  if(!tablero){const G={};ps.forEach(z=>{const cod=z.material_codigo||'',k=cod||(z.material||'Sin material')+'|'+(z.espesor==null?'':z.espesor),g=G[k]=G[k]||{cod,mat:z.material||'Sin material',mn:z.material,esp:z.espesor,m2:0};g.m2+=(z.ancho||0)*(z.alto||0)*(z.total||0)/1e6});
+    Object.keys(G).forEach(k=>{const g=G[k];if(!g.m2)return;const c=catDe(g.cod),a=c&&c.hoja_ancho&&c.hoja_alto?c.hoja_ancho*c.hoja_alto:2.9768,q=Math.ceil(g.m2*1.2/a);if(g.cod)suma(g.cod,q);else sin.push({k:'p:'+k,n:g.mat+(g.esp?' '+f1(g.esp)+' mm':''),u:'hoja',q,mat:g.mn,esp:g.esp})})}
+  const lista=Object.keys(con).map(c=>{const r=porGastar(p,c);return{c,q:Math.ceil(con[c]*r-1e-9),tot:con[c]}});
+  return{lista,sin,otros,calc:!tablero&&ps.length>0,vacio:!ms.length&&!ps.length}}
+/* reparte inventario y compras: primero el proyecto que empieza antes */
+function calculaLM(){const ps=ST.proys.filter(p=>p.estatus==='activo').sort((a,b)=>String(a.inicio||a.entrega||'9').localeCompare(String(b.inicio||b.entrega||'9'))||String(a.entrega||'9').localeCompare(String(b.entrega||'9'))||String(a.creado).localeCompare(String(b.creado)));
+  const inv={},oc={},T={};
+  const R=ps.map(p=>{const n=necesita(p);n.lista.forEach(x=>{const c=x.c;if(!(c in inv)){inv[c]=Math.max(0,(LM.prod[c]||{}).i||0);oc[c]=(LM.oc[c]||[]).filter(o=>o.e==='ok').map(o=>Object.assign({},o))}
+      let q=x.q;x.inv=Math.min(q,inv[c]);inv[c]-=x.inv;q-=x.inv;x.ocs=[];x.oc=0;oc[c].forEach(o=>{if(q<=0||o.p<=0)return;const t=Math.min(q,o.p);o.p-=t;q-=t;x.oc+=t;x.ocs.push({o:o.o,f:o.f,t})});x.falta=Math.round(q*100)/100;
+      const t=T[c]=T[c]||{c,q:0,falta:0,ps:[]};t.q+=x.q;t.falta+=x.falta;t.ps.push({p,q:x.q,falta:x.falta})});
+    n.lista.sort((a,b)=>(b.falta>0)-(a.falta>0)||a.c.localeCompare(b.c));return{p,n}});
+  Object.values(T).forEach(t=>{t.inv=(LM.prod[t.c]||{}).i||0;t.ocs=(LM.oc[t.c]||[]).filter(o=>o.e==='ok');t.cot=(LM.oc[t.c]||[]).filter(o=>o.e!=='ok');t.oc=t.ocs.reduce((s,o)=>s+o.p,0)});
+  return{R,T:Object.values(T).sort((a,b)=>(b.falta>0)-(a.falta>0)||a.c.localeCompare(b.c))}}
+const txOC=(o,ini)=>'<div style="white-space:nowrap">'+esc(o.o)+' · '+f1(o.t!=null?o.t:o.p)+(o.f?' · llega '+fmtF(o.f):'')+(o.f&&o.f<hoy()?' <span class="tag bad">atrasada</span>':ini&&o.f&&o.f>ini?' <span class="tag warn">después del inicio</span>':'')+'</div>';
+function optsMP(){const L=LM.inv?LM.inv.prod.filter(x=>/^MP-1[0-9]-|^MP-2[0-2]-/.test(x.c)):(ST.cat||[]).map(x=>({c:x.codigo,n:x.nombre,i:0}));return '<option value="">— elegir producto de Odoo —</option>'+L.slice().sort((a,b)=>a.n.localeCompare(b.n)).map(x=>'<option value="'+esc(x.c)+'">'+esc(x.n)+' ('+esc(x.c)+') · hay '+f1(x.i)+'</option>').join('')}
+function dibujaLM(){const C=LM.calc=calculaLM(),sel=ST.lmP||'',soloF=!!ST.lmF,sinN=C.R.reduce((s,r)=>s+r.n.sin.length,0),hayIni=ST.proys.length&&'inicio' in ST.proys[0];
+  const op=optsMP(),falt=C.T.filter(t=>t.falta>0),num=v=>'<td class="n">'+v+'</td>',cf=v=>'<td class="n"><b style="color:var('+(v>0?'--bad':'--good')+')">'+(v>0?f1(v):'✓')+'</b></td>';
+  let h=LM.cab;
+  if(!LM.inv)h+='<div class="errbox">Todavía no está copiado el inventario de Odoo; se muestra solo lo que se necesita.</div>';
+  h+='<div class="kpis"><div class="kpi"><small>Proyectos activos</small><b>'+C.R.length+'</b></div><div class="kpi"><small>Materiales distintos</small><b>'+C.T.length+'</b></div><div class="kpi"><small>Materiales que faltan</small><b style="color:'+(falt.length?'var(--bad)':'inherit')+'">'+falt.length+'</b></div><div class="kpi"><small>Materiales sin ligar a Odoo</small><b style="color:'+(sinN?'var(--warn)':'inherit')+'">'+sinN+'</b></div></div>'+
+  '<div class="bar"><select id="lm-p"><option value="">Todos los proyectos</option>'+C.R.map(({p})=>'<option value="'+p.id+'"'+(sel===p.id?' selected':'')+'>'+esc(p.nombre)+' ('+esc(p.codigo)+')</option>').join('')+'</select><label class="muted"><input type="checkbox" id="lm-f"'+(soloF?' checked':'')+'> Solo lo que falta</label><button class="btn" data-act="lmxl">⬇ Excel</button><button class="btn" data-act="lmre">↻ Recargar</button>'+(LM.act?'<span class="muted" style="font-size:12px">Inventario y compras de Odoo al '+new Date(LM.act).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'})+'</span>':'')+'</div>';
+  if(sinN)h+='<div class="warnbox">Hay '+sinN+' material(es) sin producto de Odoo elegido. No entran en «Falta» hasta que se liguen, abajo en cada proyecto.</div>';
+  if(!sel){const L=soloF?falt:C.T;
+    h+='<div class="box"><h2>Total de materiales (todos los proyectos)</h2>'+(L.length?'<table><tr><th>Material</th><th>Unidad</th><th class="n">Se necesita</th><th class="n">Hay en almacén</th><th class="n">Pedido por llegar</th><th>Órdenes de compra</th><th class="n">Falta comprar</th><th>Proyectos</th></tr>'+L.map(t=>'<tr><td><span class="muted mono" style="font-size:11px">'+esc(t.c)+'</span><br>'+esc(nomMP(t.c))+'</td><td>'+esc(uniMP(t.c))+'</td>'+num(f1(t.q))+num(f1(t.inv))+num(f1(t.oc))+'<td style="font-size:12px">'+(t.ocs.map(o=>txOC(o)).join('')||'<span class="muted">—</span>')+t.cot.map(o=>'<div class="muted" style="white-space:nowrap">'+esc(o.o)+' · '+f1(o.p)+(o.e==='vieja'?' · era para '+fmtF(o.f)+', no se cuenta':' · sin confirmar')+'</div>').join('')+'</td>'+cf(t.falta)+'<td style="font-size:12px">'+t.ps.map(x=>'<div>'+esc(x.p.nombre)+': '+f1(x.q)+'</div>').join('')+'</td></tr>').join('')+'</table>':'<div class="muted">'+(soloF?'No falta nada de lo que está ligado a Odoo.':'Los proyectos activos no traen materiales con código de Odoo.')+'</div>')+'</div>'}
+  C.R.filter(({p})=>!sel||p.id===sel).forEach(({p,n})=>{const nf=n.lista.filter(x=>x.falta>0).length,no=n.lista.filter(x=>x.oc>0).length,L=soloF?n.lista.filter(x=>x.falta>0):n.lista;
+    const est=n.vacio?'<span class="tag">sin materiales</span>':nf?'<span class="tag bad">faltan '+nf+'</span>':n.sin.length?'<span class="tag warn">falta ligar '+n.sin.length+'</span>':no?'<span class="tag warn">espera compra</span>':'<span class="tag ok">completo</span>';
+    h+='<div class="box"><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><div style="flex:1;min-width:220px"><h2 style="margin:0">'+esc(p.nombre)+' '+est+'</h2><div class="muted" style="font-size:13px">'+esc(p.cliente||'Sin cliente')+' · <span class="mono">'+esc(p.codigo)+'</span> · <a href="#/p/'+p.id+'" data-act="abrir" data-id="'+p.id+'">abrir proyecto</a></div></div>'+
+      '<label class="muted" style="font-size:12px">Inicio<br><input type="date" class="isel" data-lmd="inicio" data-id="'+p.id+'" value="'+(p.inicio||'')+'"'+(hayIni?'':' disabled title="Falta agregar la columna en Supabase"')+'></label><label class="muted" style="font-size:12px">Terminación (entrega)<br><input type="date" class="isel" data-lmd="entrega" data-id="'+p.id+'" value="'+(p.entrega||'')+'"></label></div>';
+    if(p.entrega&&p.entrega<hoy())h+='<div class="msg bad" style="font-size:12px">La fecha de terminación ya pasó.</div>';
+    if(L.length)h+='<table><tr><th>Material</th><th>Unidad</th><th class="n">Se necesita</th><th class="n">Del almacén</th><th class="n">De compras</th><th>Orden de compra</th><th class="n">Falta comprar</th></tr>'+L.map(x=>'<tr><td><span class="muted mono" style="font-size:11px">'+esc(x.c)+'</span> '+esc(nomMP(x.c))+' <a href="#" class="muted" style="font-size:11px" data-act="lmdes" data-id="'+p.id+'" data-c="'+esc(x.c)+'" title="Quita este producto para elegir otro">cambiar</a>'+(x.q<x.tot?'<div class="muted" style="font-size:11px">de '+f1(x.tot)+' en total; el resto ya se usó</div>':'')+'</td><td>'+esc(uniMP(x.c))+'</td>'+num(f1(x.q))+num(f1(x.inv))+num(f1(x.oc))+'<td style="font-size:12px">'+(x.ocs.map(o=>txOC(o,p.inicio)).join('')||'<span class="muted">—</span>')+'</td>'+cf(x.falta)+'</tr>').join('')+'</table>';
+    else if(n.vacio)h+='<div class="muted">Este proyecto no tiene piezas ni materiales.</div>';else if(soloF)h+='<div class="muted">Nada pendiente de lo que está ligado a Odoo.</div>';
+    if(n.sin.length)h+='<h3 style="margin:12px 0 4px;font-size:14px">Por ligar a un producto de Odoo</h3><table><tr><th>Material del proyecto</th><th>Unidad</th><th class="n">Se necesita</th><th>Producto de Odoo</th></tr>'+n.sin.map((s,i)=>'<tr><td>'+esc(s.n)+'</td><td>'+esc(s.u)+'</td>'+num(f1(s.q))+'<td><select class="isel" style="max-width:360px" data-lml="'+i+'" data-id="'+p.id+'">'+op+'</select></td></tr>').join('')+'</table>';
+    if(n.calc)h+='<div class="muted" style="font-size:12px;margin-top:6px">Este desglose no trae requisición: las hojas se calculan con las piezas (+20% de desperdicio). No incluye cintilla ni herrajes.</div>';
+    if(n.otros.length)h+='<div class="muted" style="font-size:12px;margin-top:6px">Del dibujo, sin control de inventario: '+n.otros.map(m=>esc(m.descripcion)+' ×'+f1(m.cantidad)).join(', ')+'</div>';
+    h+='</div>'});
+  if(!C.R.length)h+='<div class="empty">No hay proyectos activos.</div>';
+  h+='<div class="muted" style="font-size:12px">Inventario = solo «Almacén MW» de Odoo (lo que ya se pasó a Fabricación no cuenta). El inventario y las compras se apartan primero para el proyecto que empieza antes; si no tiene inicio, se usa su terminación. Las compras con más de 30 días de atraso se muestran pero no se cuentan: o ya no van a llegar o falta cerrarlas en Odoo. Lo de muebles ya cortados (o ensamblados, en herrajes) ya no se pide.</div>';
+  $('#app').innerHTML=h;
+  $('#lm-p').onchange=e=>{ST.lmP=e.target.value;dibujaLM()};$('#lm-f').onchange=e=>{ST.lmF=e.target.checked;dibujaLM()};
+  document.querySelectorAll('[data-lmd]').forEach(i=>i.onchange=async()=>{const p=ST.proys.find(x=>x.id===i.dataset.id),k=i.dataset.lmd,v=i.value||null,ini=k==='inicio'?v:p.inicio,fin=k==='entrega'?v:p.entrega;
+    if(ini&&fin&&ini>fin){alert('El inicio no puede ser después de la terminación.');i.value=p[k]||'';return}
+    try{await patch('proy_proyectos','id=eq.'+p.id,{[k]:v});p[k]=v;toast('Fecha guardada');dibujaLM()}catch(e){i.value=p[k]||'';alert('No se guardó: '+e.message)}});
+  document.querySelectorAll('[data-lml]').forEach(s=>s.onchange=()=>ligaMP(s))}
+async function ligaMP(s){const cod=s.value;if(!cod)return;const r=LM.calc.R.find(x=>x.p.id===s.dataset.id),x=r.n.sin[+s.dataset.lml];
+  if(!confirm('¿Ligar «'+x.n+'» de '+r.p.nombre+' con '+nomMP(cod)+' ('+cod+')?')){s.value='';return}
+  try{if(x.k.startsWith('m:')){const m=LM.mats.find(y=>y.id===x.k.slice(2)),d=m.descripcion+' ('+cod+')';await patch('proy_materiales','id=eq.'+m.id,{descripcion:d});m.descripcion=d}
+    else{const mio=z=>z.proyecto_id===r.p.id&&!z.material_codigo&&(z.material||null)===(x.mat||null)&&(z.espesor==null?null:z.espesor)===(x.esp==null?null:x.esp);
+      await patch('proy_piezas','proyecto_id=eq.'+r.p.id+'&material_codigo=is.null&material='+(x.mat?'eq.'+encodeURIComponent(x.mat):'is.null')+'&espesor='+(x.esp==null?'is.null':'eq.'+x.esp),{material_codigo:cod});LM.pzs.filter(mio).forEach(z=>z.material_codigo=cod)}
+    toast('Material ligado');dibujaLM()}catch(e){s.value='';alert('No se guardó: '+e.message)}}
+async function desligaMP(pid,cod){const p=ST.proys.find(x=>x.id===pid);if(!confirm('¿Quitar '+nomMP(cod)+' ('+cod+') de '+p.nombre+' para elegir otro producto?'))return;
+  try{for(const m of LM.mats.filter(m=>m.proyecto_id===pid&&(String(m.descripcion||'').match(RX_MP)||[])[0]===cod)){const d=m.descripcion.replace('('+cod+')','').replace(cod,'').trim()||nomMP(cod);await patch('proy_materiales','id=eq.'+m.id,{descripcion:d});m.descripcion=d}
+    const zs=LM.pzs.filter(z=>z.proyecto_id===pid&&z.material_codigo===cod);if(zs.length){await patch('proy_piezas','proyecto_id=eq.'+pid+'&material_codigo=eq.'+cod,{material_codigo:null});zs.forEach(z=>z.material_codigo=null)}
+    dibujaLM()}catch(e){alert('No se guardó: '+e.message)}}
+function excelLM(){const C=LM.calc,wb=XLSX.utils.book_new(),oc=l=>l.map(o=>o.o+' ('+f1(o.t!=null?o.t:o.p)+(o.f?', '+fmtF(o.f):'')+')').join('; ');
+  const a=[['Código','Material','Unidad','Se necesita','Hay en almacén','Pedido por llegar','Órdenes de compra','Falta comprar','Proyectos']].concat(C.T.map(t=>[t.c,nomMP(t.c),uniMP(t.c),t.q,t.inv,t.oc,oc(t.ocs),t.falta,t.ps.map(x=>x.p.nombre+': '+x.q).join('; ')]));
+  const b=[['Proyecto','Código','Cliente','Inicio','Terminación','Código material','Material','Unidad','Se necesita','Del almacén','De compras','Orden de compra','Falta comprar']];
+  C.R.forEach(({p,n})=>{const k=[p.nombre,p.codigo,p.cliente||'',fmtF(p.inicio),fmtF(p.entrega)];n.lista.forEach(x=>b.push(k.concat([x.c,nomMP(x.c),uniMP(x.c),x.q,x.inv,x.oc,oc(x.ocs),x.falta])));n.sin.forEach(s=>b.push(k.concat(['SIN LIGAR',s.n,s.u,s.q,'','','',''])))});
+  const s1=XLSX.utils.aoa_to_sheet(a),s2=XLSX.utils.aoa_to_sheet(b);s1['!cols']=[13,46,8,12,14,16,40,14,50].map(w=>({wch:w}));s2['!cols']=[34,10,18,12,12,15,46,8,12,12,12,36,14].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb,s1,'Total');XLSX.utils.book_append_sheet(wb,s2,'Por proyecto');if(window.__noDescarga)return wb;XLSX.writeFile(wb,'Lista de materiales '+hoy()+'.xlsx')}
+
 function boot(){const th=localStorage.getItem('proy_tema');if(th)document.documentElement.dataset.theme=th;usuarioBtn();const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);cargaNombres().then(()=>{m?abrir(m[1]):cargaInicio()})}
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);if(!m&&CUR)home()});
 setInterval(()=>{if(document.hidden||$('#modal').classList.contains('on')||document.activeElement&&document.activeElement.tagName==='INPUT')return;if(CUR&&ST.tab==='tablero')abrir(CUR.p.id)},60000);

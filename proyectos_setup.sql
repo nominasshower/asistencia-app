@@ -138,3 +138,6 @@ alter table proy_piezas add column if not exists material_codigo text;
 alter table proy_piezas add column if not exists canto_codigo text;
 alter table proy_piezas add column if not exists canto_lados text;
 alter table proy_piezas add column if not exists veta text;
+
+-- Fecha de inicio del proyecto (pestaña Lista de materiales)
+alter table proy_proyectos add column if not exists inicio date;

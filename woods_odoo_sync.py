@@ -32,6 +32,42 @@ def sb(method, path, body=None, extra=None):
         return json.loads(t) if t else None
 
 
+def inventario(x):
+    """Inventario de materia prima (MP-*) y compras por recibir -> woods_reporte id=inventario_mp
+    (pestaña Lista de materiales de proyectos.html). Sin precios ni proveedores.
+    Solo cuenta lo que no esta en 'Fabricacion': esa ubicacion acumula lo ya entregado a planta."""
+    prods = x("product.product", "search_read",
+              [[("default_code", "=like", "MP-%"), ("company_id", "in", [COMPANY_WOODS, False])]],
+              {"fields": ["default_code", "name", "uom_id"]})
+    if not prods:
+        raise RuntimeError("Odoo no devolvio productos MP-*")
+    cod = {p["id"]: p["default_code"].strip() for p in prods}
+    hay = {}
+    for q in x("stock.quant", "search_read",
+               [[("product_id", "in", list(cod)), ("company_id", "=", COMPANY_WOODS), ("location_id.usage", "=", "internal"),
+                 ("location_id.complete_name", "not ilike", "Fabricaci")]],
+               {"fields": ["product_id", "quantity", "reserved_quantity"]}):
+        c = cod[q["product_id"][0]]
+        hay[c] = hay.get(c, 0) + q["quantity"] - q["reserved_quantity"]
+    oc = []
+    for l in x("purchase.order.line", "search_read",
+               [[("product_id", "in", list(cod)), ("company_id", "=", COMPANY_WOODS), ("state", "!=", "cancel")]],
+               {"fields": ["order_id", "product_id", "product_qty", "product_uom_qty", "qty_received", "state", "date_planned"]}):
+        pend = l["product_qty"] - l["qty_received"]
+        if pend <= 0:
+            continue
+        factor = l["product_uom_qty"] / l["product_qty"] if l["product_qty"] else 1   # a la unidad del producto
+        oc.append({"c": cod[l["product_id"][0]], "o": l["order_id"][1].split(" ")[0], "p": round(pend * factor, 2),
+                   "f": (l["date_planned"] or "")[:10] or None, "e": "ok" if l["state"] in ("purchase", "done") else "cot"})
+    datos = {"prod": [{"c": p["default_code"].strip(), "n": " ".join((p["name"] or "").split()),
+                       "u": (p["uom_id"] or [0, ""])[1], "i": round(hay.get(p["default_code"].strip(), 0), 2)} for p in prods],
+             "oc": oc}
+    sb("POST", "woods_reporte?on_conflict=id",
+       {"id": "inventario_mp", "datos": datos, "archivo": "Odoo", "actualizado": datetime.now(timezone.utc).isoformat()},
+       {"Prefer": "resolution=merge-duplicates,return=minimal"})
+    print(f"inventario_mp: {len(prods)} productos, {len(oc)} renglones de compra por recibir")
+
+
 def main():
     uid = xmlrpc.client.ServerProxy(URL + "/xmlrpc/2/common").authenticate(DB, USER, PWD, {})
     o = xmlrpc.client.ServerProxy(URL + "/xmlrpc/2/object", allow_none=True)
@@ -72,6 +108,7 @@ def main():
         sb("POST", "woods_odoo?on_conflict=orden", lista[i:i + 300],
            {"Prefer": "resolution=merge-duplicates,return=minimal"})
     print(f"woods_odoo: {len(lista)} ordenes sincronizadas")
+    inventario(x)
 
 
 if __name__ == "__main__":
