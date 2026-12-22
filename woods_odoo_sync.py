@@ -32,6 +32,28 @@ def sb(method, path, body=None, extra=None):
         return json.loads(t) if t else None
 
 
+def tiempos_entrega(x, cod):
+    """Dias que tardan en llegar las compras ya recibidas (confirmacion -> primera llegada), por producto con 3+ compras
+    y por familia (MP-11...). Es el tiempo en que llegaron 3 de cada 4. Las de 0 dias no cuentan: se capturaron al recibir."""
+    lin = x("purchase.order.line", "search_read",
+            [[("product_id", "in", list(cod)), ("company_id", "=", COMPANY_WOODS), ("qty_received", ">", 0),
+              ("state", "in", ["purchase", "done"])]], {"fields": ["order_id", "product_id"]})
+    ocs = {o["id"]: o for o in x("purchase.order", "read", [list({l["order_id"][0] for l in lin})],
+                                 {"fields": ["date_approve", "date_order", "effective_date"]})}
+    d, vistos = {}, set()
+    for l in lin:
+        o, c = ocs[l["order_id"][0]], cod[l["product_id"][0]]
+        ini, fin = o["date_approve"] or o["date_order"], o["effective_date"]
+        if not (ini and fin):
+            continue
+        n = (datetime.fromisoformat(fin[:10]) - datetime.fromisoformat(ini[:10])).days
+        for k in (c, c[:5]):
+            if n > 0 and (k, o["id"]) not in vistos:
+                vistos.add((k, o["id"]))
+                d.setdefault(k, []).append(n)
+    return {k: sorted(v)[int((len(v) - 1) * .75 + .5)] for k, v in d.items() if len(v) >= 3}
+
+
 def inventario(x):
     """Inventario de materia prima (MP-*) y compras por recibir -> woods_reporte id=inventario_mp
     (pestaña Lista de materiales de proyectos.html). Sin precios ni proveedores.
@@ -61,7 +83,7 @@ def inventario(x):
                    "f": (l["date_planned"] or "")[:10] or None, "e": "ok" if l["state"] in ("purchase", "done") else "cot"})
     datos = {"prod": [{"c": p["default_code"].strip(), "n": " ".join((p["name"] or "").split()),
                        "u": (p["uom_id"] or [0, ""])[1], "i": round(hay.get(p["default_code"].strip(), 0), 2)} for p in prods],
-             "oc": oc}
+             "oc": oc, "te": tiempos_entrega(x, cod)}
     sb("POST", "woods_reporte?on_conflict=id",
        {"id": "inventario_mp", "datos": datos, "archivo": "Odoo", "actualizado": datetime.now(timezone.utc).isoformat()},
        {"Prefer": "resolution=merge-duplicates,return=minimal"})
