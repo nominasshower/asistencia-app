@@ -69,9 +69,10 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .msg{font-weight:600;padding:4px 0}.msg.ok{color:var(--good)}.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-start;justify-content:center;z-index:50;overflow:auto;padding:30px 12px}
 #modal.on{display:flex}
+#auto{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-start;justify-content:center;z-index:70;overflow:auto;padding:60px 12px}
 .dlg{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;width:100%;max-width:720px}
 .dlg label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 3px;text-transform:uppercase;letter-spacing:.04em}
-.dlg input[type=text],.dlg input[type=date],.dlg select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}
+.dlg input[type=text],.dlg input[type=password],.dlg input[type=date],.dlg select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}
 .etp{display:flex;flex-wrap:wrap;gap:6px}.etp label{display:flex;align-items:center;gap:5px;margin:0;text-transform:none;font-size:13px;color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:4px 10px}
 .drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;cursor:pointer;color:var(--muted)}
 .drop:hover{border-color:var(--c1)}
@@ -454,16 +455,16 @@ function nombraPz(g,ext,fr,fx){ /* nombre por función y posición, visto el mue
   if(Math.min(hu,hr)<150)return fF>.5?(fU<.15?'ZOCLO':'PEINE FRONTAL'):'PEINE POSTERIOR';
   return'FONDO'}
 function armaFilas(){ /* reparte las piezas por nombre y posición; conserva lo que ya se eligió */
-  const d=ING.d,viejo={},man={};(d.piezas||[]).forEach(p=>{const k=p.mueble+'|'+p.alto+'|'+p.ancho+'|'+p.espesor;if(!viejo[k])viejo[k]={mcod:p.mcod,ccod:p.ccod,veta:p.veta,lados:p.lados};if(p.nomAuto&&p.componente!==p.nomAuto)man[p.mueble+'|'+k+'|'+p.nomAuto]=p.componente});
+  const d=ING.d,viejo={},man={},fijas=(d.piezas||[]).filter(p=>blqIng(p.mueble));(d.piezas||[]).forEach(p=>{const k=p.mueble+'|'+p.alto+'|'+p.ancho+'|'+p.espesor;if(!viejo[k])viejo[k]={mcod:p.mcod,ccod:p.ccod,veta:p.veta,lados:p.lados};if(p.nomAuto&&p.componente!==p.nomAuto)man[p.mueble+'|'+k+'|'+p.nomAuto]=p.componente});
   const out=[];let letra=0;const G=[],niv={};
-  ING.base.forEach(b=>{if(!b.geo){G.push([b]);return}const fr=ING.fr[b.mueble],grp={};
+  ING.base.forEach(b=>{if(blqIng(b.mueble))return;if(!b.geo){G.push([b]);return}const fr=ING.fr[b.mueble],grp={};
     b.geo.forEach(g=>{const n=nombraPz(g,b.mext,fr,ING.fx[b.mueble])||('PIEZA '+String.fromCharCode(65+(letra%26)));(grp[n]=grp[n]||[]).push(g);if(n.startsWith('PUERTA@'))(niv[b.mueble]=niv[b.mueble]||new Set).add(n)});letra++;G.push([b,grp])});
   /* puertas: superior/inferior solo si el mueble tiene puertas a dos alturas; laterales en plural si son 2 */
   const fin=(m,n,c)=>n.startsWith('PUERTA@')?(niv[m]&&niv[m].size>1?(n.endsWith('S')?'PUERTA SUPERIOR':'PUERTA INFERIOR'):c>1?'PUERTAS':'PUERTA'):n==='LATERAL'&&c>1?'LATERALES':n;
   G.forEach(([b,g0])=>{if(!g0){out.push(b);return}const grp={};Object.keys(g0).forEach(n=>{const f=fin(b.mueble,n,g0[n].length);grp[f]=(grp[f]||[]).concat(g0[n])});
     Object.keys(grp).forEach(n=>{const k=b.mueble+'|'+b.alto+'|'+b.ancho+'|'+b.espesor,o=viejo[k]||{};
       out.push(Object.assign({},b,{componente:man[b.mueble+'|'+k+'|'+n]||n,nomAuto:n,geo:grp[n],cant:grp[n].length,total:grp[n].length*(b.qtyMueble||1),mcod:o.mcod,ccod:o.ccod,veta:o.veta,lados:o.lados}))})});
-  out.sort((a,b)=>(a.mueble===b.mueble?0:a.mueble<b.mueble?-1:1)||((ORD_NOM.indexOf(a.nomAuto||'')+1||99)-(ORD_NOM.indexOf(b.nomAuto||'')+1||99))||(b.alto-a.alto));d.piezas=out}
+  out.push(...fijas);out.sort((a,b)=>(a.mueble===b.mueble?0:a.mueble<b.mueble?-1:1)||((ORD_NOM.indexOf(a.nomAuto||'')+1||99)-(ORD_NOM.indexOf(b.nomAuto||'')+1||99))||(b.alto-a.alto));d.piezas=out}
 /* veta: en piezas paradas va vertical; en acostadas, de izquierda a derecha. Se expresa respecto a la pieza: a lo largo o a lo ancho */
 function vetaAuto(p){if(!p.geo||!p.geo.length||!ING.fr[p.mueble])return'largo';const fr=ING.fr[p.mueble],f=fr.eje,u=f===1?2:1,r=3-f-u,{w,l}=ejesPz(p.geo[0]);
   const tg=(w===u||l===u)?u:(w===r||l===r)?r:f;return tg===w?'ancho':'largo'}
@@ -486,10 +487,10 @@ function calcFrentes(){ING.fr={};ING.fx={};ING.d.muebles.forEach(m=>{const geos=
 /* cinta: grosor (mm), sobrante por lado (mm) y merma (×); se pueden escribir. Grosor por defecto = el del catálogo (si lo trae) */
 const cantoCfg=cod=>{const c=catDe(cod)||{},u=(ING&&ING.cfgC&&ING.cfgC[cod])||{};return{gr:u.gr!=null?u.gr:(+c.calibre||0),sob:u.sob!=null?u.sob:25.4,mer:u.mer!=null?u.mer:1.075}};
 /* medida de corte: se le resta el grosor de la cinta a cada lado con canto (lados largos bajan el ancho; lados cortos bajan el largo) */
-const corteDe=p=>{const l=ladosDe(p),g=p.ccod?cantoCfg(p.ccod).gr:0,a=p.alto||0,b=p.ancho||0;return{alto:Math.round((a-g*(l[2]+l[3]))*100)/100,ancho:Math.round((b-g*(l[0]+l[1]))*100)/100}};
+const corteDe=p=>{if(p.fz)return p.fz;const l=ladosDe(p),g=p.ccod?cantoCfg(p.ccod).gr:0,a=p.alto||0,b=p.ancho||0;return{alto:Math.round((a-g*(l[2]+l[3]))*100)/100,ancho:Math.round((b-g*(l[0]+l[1]))*100)/100}};
 /* ---------- Acomodo de piezas en la hoja: cortes de lado a lado, respeta veta, sierra y despunte ---------- */
-const DESP=20,ACO={};
-const cfgMel=c=>{const u=(ING&&ING.cfgC&&ING.cfgC[c])||{};return{des:u.des!=null?u.des:DESP}};
+const ACO={};
+const cfgMel=c=>{const u=(ING&&ING.cfgC&&ING.cfgC[c])||{};return{des:u.des!=null?u.des:null}}; /* null = automático, según el acomodo */
 const cfgSie=()=>{const u=(ING&&ING.cfgC&&ING.cfgC._sierra)||{};return{sie:u.sie!=null?u.sie:4,ori:u.ori!=null?u.ori:10}};
 function acomoda(items,W,H,k){ /* W = ancho de hoja, H = largo (la veta corre a lo largo); la sierra se suma a cada pieza y a la hoja */
   W+=k;H+=k;const A=items.reduce((s,p)=>s+(p.w+k)*(p.h+k),0),min=Math.ceil(A/(W*H)-1e-9);
@@ -503,16 +504,19 @@ function acomoda(items,W,H,k){ /* W = ancho de hoja, H = largo (la veta corre a 
   const ult=h=>h.length?h[h.length-1].pz.reduce((s,p)=>s+p.w*p.h,0):0,mejor=(a,b)=>!b||a.length<b.length||a.length===b.length&&ult(a)<ult(b);
   const O=[(a,b)=>b.w*b.h-a.w*a.h,(a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h,(a,b)=>b.h-a.h||b.w-a.w,(a,b)=>b.w-a.w||b.h-a.h,(a,b)=>b.w+b.h-a.w-a.h];let M=null,G=null;
   O.forEach(o=>{const l=items.slice().sort(o);for(let s=0;s<3;s++)for(let c=0;c<3;c++){const r=corre(l,s,c);if(mejor(r,M)){M=r;G=[l,s,c]}}});
-  let z=7;const az=()=>(z=(z*16807)%2147483647)/2147483647,t0=Date.now();for(let i=0;i<60&&M&&M.length>min&&Date.now()-t0<400;i++){const l=G[0].slice();for(let j=0;j<Math.max(2,l.length*.08);j++){const a=Math.floor(az()*l.length),b=Math.floor(az()*l.length);[l[a],l[b]]=[l[b],l[a]]}const r=corre(l,G[1],G[2]);if(mejor(r,M)){M=r;G=[l,G[1],G[2]]}}
+  let z=7;const az=()=>(z=(z*16807)%2147483647)/2147483647,vueltas=Math.min(3000,Math.round(3e7/(items.length*items.length||1)));for(let i=0;i<vueltas&&M&&M.length>min;i++){const l=G[0].slice();for(let j=0;j<Math.max(2,l.length*.08);j++){const a=Math.floor(az()*l.length),b=Math.floor(az()*l.length);[l[a],l[b]]=[l[b],l[a]]}const r=corre(l,G[1],G[2]);if(mejor(r,M)){M=r;G=[l,G[1],G[2]]}}
   return M||[]}
-/* acomodo de una melamina del proyecto abierto: {n, des, hojas, no} */
-function acomodoDe(x){const {sie,ori}=cfgSie(),W=x.hw*1000-2*ori,H=x.hh*1000-2*ori,it=[],no=[];
-  ING.d.piezas.forEach(p=>{if(p.mcod!==x.cod)return;const c=corteDe(p),v=vetaDe(p),w=v==='ancho'?c.alto:c.ancho,h=v==='ancho'?c.ancho:c.alto,rot=v==='no';if(!w||!h)return;
-    const cabe=(w<=W&&h<=H)||(rot&&h<=W&&w<=H);for(let i=0;i<Math.round(p.total||0);i++)(cabe?it:no).push({w,h,rot,n:p.componente,m:p.mueble})});
-  const k=[W,H,sie].concat(it.map(p=>p.w+'x'+p.h+(p.rot?'r':''))).join();if(!ACO[x.cod]||ACO[x.cod].k!==k){const hs=acomoda(it,W,H,sie);ACO[x.cod]={k,hs}}
-  const hs=ACO[x.cod].hs,m2=it.reduce((s,p)=>s+p.w*p.h/1e6,0),a=x.hw*x.hh;let j=0;/* nombres al día aunque el acomodo venga de memoria */
-  return{n:hs.length,no,hs,m2,W,H,ori,des:x.m2?Math.max(0,Math.floor((hs.length*a/x.m2-1)*1000)/10):0,uso:hs.length?Math.round(m2/(hs.length*a)*100):0}}
-function celAcomodo(x){const a=acomodoDe(x);if(!a.n&&!a.no.length)return'—';return (a.n?'<b>'+a.n+' hojas</b> <span class="muted">('+f1(a.des)+'%)</span><br><button class="btn sm" data-act="acover" data-v="'+esc(x.cod)+'">Ver acomodo</button>'+(x.hojas!==a.n&&!a.no.length?' <button class="btn sm" data-act="acousa" data-v="'+esc(x.cod)+'" title="Pone ese desperdicio para pedir '+a.n+' hojas">Usar</button>':''):'')+(a.no.length?'<div class="bad" style="font-size:12px;color:var(--bad)">'+(a.no.length===1?'1 pieza no cabe':a.no.length+' piezas no caben')+' en esta hoja y no están contadas:<br>'+[...new Set(a.no.map(p=>p.m+' · '+p.n+' '+f1(p.h)+' × '+f1(p.w)))].slice(0,4).map(esc).join('<br>')+'</div>':'')}
+/* hojas que salen acomodando: pz=[{alto,ancho,total,veta,n,m}]; sin veta indicada se toma a lo largo. tot incluye lo que no cabe, contado por área */
+function optHojas(pz,hw,hh,s){const {sie,ori}=s||{sie:4,ori:10},W=hw*1000-2*ori,H=hh*1000-2*ori,a=hw*hh,it=[],no=[];
+  pz.forEach(p=>{const v=p.veta||'largo',w=v==='ancho'?p.alto:p.ancho,h=v==='ancho'?p.ancho:p.alto,rot=v==='no';if(!w||!h)return;const cabe=(w<=W&&h<=H)||(rot&&h<=W&&w<=H);for(let i=0;i<Math.round(p.total||0);i++)(cabe?it:no).push({w,h,rot,n:p.n,m:p.m})});
+  const k=JSON.stringify([W,H,sie,it.map(p=>[p.w,p.h,p.rot?1:0,p.n,p.m])]);if(!ACO[k])ACO[k]=it.length?acomoda(it,W,H,sie):[];
+  const hs=ACO[k],ar=L=>L.reduce((s,p)=>s+p.w*p.h/1e6,0),m2=ar(it),mn=ar(no),ex=no.length?Math.ceil(mn/a-1e-9):0,n=hs.length,tot=n+ex;
+  return{n,no,ex,tot,hs,m2,W,H,ori,des:desDe(tot,a,m2+mn),desN:desDe(n,a,m2),uso:n?Math.round(m2/(n*a)*100):0}}
+const desDe=(n,a,m2)=>m2?Math.max(0,Math.floor((n*a/m2-1)*1000+1e-6)/10):0;
+/* acomodo de una melamina del proyecto abierto */
+const acomodoDe=x=>optHojas(ING.d.piezas.filter(p=>p.mcod===x.cod).map(p=>Object.assign({total:p.total,veta:vetaDe(p),n:p.componente,m:p.mueble},corteDe(p))),x.hw,x.hh,cfgSie());
+function ponHojas(x){const d=cfgMel(x.cod).des;x.auto=d==null;x.aco=acomodoDe(x);if(x.auto){x.hojas=x.aco.tot;x.des=x.aco.des}else{x.des=d;x.hojas=Math.ceil(x.m2*(1+d/100)/(x.hw*x.hh)-1e-9)}}
+function celAcomodo(x){const a=x.aco;if(!a.n&&!a.no.length)return'—';return (a.n?'<b>'+a.n+' hojas</b> <span class="muted">('+f1(a.desN)+'%)</span><br><button class="btn sm" data-act="acover" data-v="'+esc(x.cod)+'">Ver acomodo</button>':'')+(a.no.length?'<div class="bad" style="font-size:12px;color:var(--bad)">'+(a.no.length===1?'1 pieza no cabe':a.no.length+' piezas no caben')+' en esta hoja; se suman '+a.ex+' hoja(s) por su área:<br>'+[...new Set(a.no.map(p=>p.m+' · '+p.n+' '+f1(p.h)+' × '+f1(p.w)))].slice(0,4).map(esc).join('<br>')+'</div>':'')}
 function svgHoja(q,x,a,i){const W=x.hw*1000,H=x.hh*1000,o=a.ori;return '<svg viewBox="0 0 '+H+' '+W+'" style="width:100%;display:block;background:#efe6d6;border:1px solid #8a7355" role="img" aria-label="Hoja '+(i+1)+'"><rect x="'+o+'" y="'+o+'" width="'+(H-2*o)+'" height="'+(W-2*o)+'" fill="none" stroke="#b9a37f" stroke-width="3" stroke-dasharray="14 10"/>'+
   q.pz.map(p=>{const X=p.y+o,Y=p.x+o,w=p.h,h=p.w,v=h>w*1.4,L=v?h:w,S=v?w:h,t=Math.min(44,S*.42,L/9),med=f1(Math.round(w*10)/10)+' × '+f1(Math.round(h*10)/10),cx=X+w/2,cy=Y+h/2,dos=S>t*2.7;return '<g><title>'+esc(p.p.m+' · '+p.p.n+' · '+med+' mm')+'</title><rect x="'+X+'" y="'+Y+'" width="'+w+'" height="'+h+'" fill="#d9a873" stroke="#5a3d22" stroke-width="3"/>'+(t>=12?'<text transform="translate('+cx+' '+cy+')'+(v?' rotate(-90)':'')+'" text-anchor="middle" font-family="Arial" font-size="'+t+'" fill="#2a1d14">'+(dos?'<tspan x="0" dy="-.25em" font-weight="bold">'+med+'</tspan><tspan x="0" dy="1.15em" font-size="'+t*.72+'">'+esc(String(p.p.n).slice(0,24))+'</tspan>':'<tspan x="0" dy=".35em">'+med+'</tspan>')+'</text>':'')+'</g>'}).join('')+'</svg>'}
 const melDe=c=>reqIng().mat.find(x=>x.cod===c);
@@ -520,13 +524,16 @@ function hojasHtml(x,a){return a.hs.map((q,i)=>{const m=q.pz.reduce((s,p)=>s+p.w
 const cabAco=(x,a)=>{const s=cfgSie();return esc(x.nombre)+' · hoja '+(+x.hw).toFixed(2)+' × '+(+x.hh).toFixed(2)+' m · '+a.n+' hojas · se aprovecha '+a.uso+'% · sierra '+f1(s.sie)+' mm · despunte '+f1(s.ori)+' mm por orilla'};
 function verAcomodo(c){const x=melDe(c);if(!x)return;const a=acomodoDe(x);modal('<div style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0">Acomodo en la hoja</h2><button class="btn" data-act="acoimp" data-v="'+esc(c)+'">🖨 Imprimir</button><button class="btn" data-act="cerrar">Cerrar</button></div><div class="muted" style="font-size:13px;margin-top:6px">'+cabAco(x,a)+'. La veta va a lo largo de la hoja. Pasa el cursor por una pieza para ver de qué mueble es.</div>'+hojasHtml(x,a));const d=$('#modal .dlg');if(d)d.style.maxWidth='980px'}
 function imprimeAcomodo(c){const x=melDe(c);if(!x)return;const a=acomodoDe(x),w=window.open('','_blank');if(!w)return alert('El navegador bloqueó la ventana para imprimir.');w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>Acomodo '+esc(c)+'</title><style>body{font-family:Arial;margin:14px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:landscape;margin:10mm}</style><h2 style="margin:0">'+esc(ING.destino?ING.destino.nombre:ING.archivo)+'</h2><div>'+cabAco(x,a)+'</div>'+hojasHtml(x,a));w.document.close();setTimeout(()=>w.print(),400)}
-function usaAcomodo(c){const x=melDe(c);if(!x)return;(ING.cfgC[c]=ING.cfgC[c]||{}).des=acomodoDe(x).des;ING.sucio=true;pintaReq()}
+function usaAcomodo(c){if(ING.cfgC&&ING.cfgC[c])ING.cfgC[c].des=null;ING.sucio=true;pintaReq()}
+/* desperdicio real de lo requisitado en un proyecto guardado, para el Excel */
+function desProy(){const G={},o={};CUR.piezas.forEach(z=>{const c=z.material_codigo;if(c)(G[c]=G[c]||[]).push(z)});
+  Object.keys(G).forEach(c=>{const k=catDe(c),w=k&&k.hoja_ancho||1.22,h=k&&k.hoja_alto||2.44,m2=G[c].reduce((s,z)=>s+(z.ancho||0)*(z.alto||0)*(z.total||0)/1e6,0),r=CUR.mats.find(m=>String(m.descripcion||'').includes(c)&&/TABLERO/i.test(m.descripcion));o[c]=desDe(r&&+r.cantidad>0?+r.cantidad:optHojas(G[c],w,h).tot,w*h,m2)});return o}
 
 function reqIng(){const mat={},can={};let sin=0,sinC=0;
   ING.d.piezas.forEach(p=>{const tot=p.total||0;if(!p.mcod){sin+=tot}else{const c=catDe(p.mcod),x=mat[p.mcod]=mat[p.mcod]||{cod:p.mcod,nombre:c?c.nombre:p.mcod,m2:0,hw:c&&c.hoja_ancho||1.22,hh:c&&c.hoja_alto||2.44,def:!(c&&c.hoja_ancho)};const ct=corteDe(p);x.m2+=ct.ancho*ct.alto*tot/1e6}
     const l=ladosDe(p),cf=p.ccod?cantoCfg(p.ccod):{sob:25.4,mer:1.075,gr:0},ct=corteDe(p),mm=((l[0]+l[1])*(ct.alto+cf.sob)+(l[2]+l[3])*(ct.ancho+cf.sob))*tot; /* método del Excel: + sobrante por lado */if(!mm)return;if(!p.ccod){sinC+=mm/1000;return}
     const c=catDe(p.ccod),y=can[p.ccod]=can[p.ccod]||Object.assign({cod:p.ccod,nombre:c?c.nombre:p.ccod,m:0},cf);y.m+=mm/1000});
-  Object.values(mat).forEach(x=>{x.des=cfgMel(x.cod).des;x.hojas=Math.ceil(x.m2*(1+x.des/100)/(x.hw*x.hh)-1e-9)});return{mat:Object.values(mat),can:Object.values(can),sin,sinC}}
+  Object.values(mat).forEach(x=>ponHojas(x));return{mat:Object.values(mat),can:Object.values(can),sin,sinC}}
 const celCorte=(z,k)=>{const c=corteDe(z)[k];return f1(c)+(Math.abs(c-(z[k]||0))>0.001?'<div class="muted" style="font-size:11px" title="Medida del modelo; se descontó el grosor de la cinta">modelo '+f1(z[k])+'</div>':'')};
 /* herrajes: la cantidad se propone por las puertas y cajones de cada mueble (se puede escribir); el producto sale del catálogo de Odoo */
 const HER=[['bis','bisagra','Bisagras'],['jal','jaladera','Jaladeras'],['cor','corredera','Correderas (juegos)']];
@@ -535,7 +542,7 @@ function herAuto(nom){let pu=0,fr=0,bis=0;if(/filler|zoclo|zócalo|^paneles?\b|r
   return{pu,fr,bis,jal:pu+fr,cor:fr}}
 const herSug=()=>{const t={bis:0,jal:0,cor:0};(ING.d.muebles||[]).forEach(m=>{const a=herAuto(m.nombre),q=m.cantidad||1;HER.forEach(([k])=>t[k]+=a[k]*q)});return t};
 function herTot(){const g=ING.her.glob,n=ING.her.n||{},sg=herSug(),t=[];let sin=0;HER.forEach(([k,tipo])=>{const q=n[k]!=null?n[k]:sg[k];if(!q)return;const c=g[k];if(!c){sin+=q;return}const x=catDe(c)||{};t.push({cod:c,tipo,nombre:x.nombre||c,unidad:x.unidad||'',cant:q})});return{lista:t,sin}}
-const herDib=()=>(ING.d.materiales||[]).filter(m=>/BISAGRA|CORREDERA|JALADERA|JALADOR|TIRADOR|HERRAJE|RIEL|HINGE|SLIDE|HANDLE/i.test(m.descripcion||''));
+const herDib=()=>(ING.d.materiales||[]).filter(m=>!esEsp(m)&&/BISAGRA|CORREDERA|JALADERA|JALADOR|TIRADOR|HERRAJE|RIEL|HINGE|SLIDE|HANDLE/i.test(m.descripcion||''));
 function herBox(){const d=ING.d,hayCat=ST.cat&&ST.cat.some(x=>x.tipo==='bisagra'||x.tipo==='jaladera'||x.tipo==='corredera');
   if(!hayCat)return '<div class="box"><h2>Herrajes</h2><div class="warnbox">Todavía no están los herrajes en el catálogo: corre sync_catalogo_woods.py para traerlos de Odoo.</div></div>';
   const dib=herDib(),sg=herSug(),n=ING.her.n||{};
@@ -545,7 +552,7 @@ function herBox(){const d=ING.d,hayCat=ST.cat&&ST.cat.some(x=>x.tipo==='bisagra'
   (dib.length?'<div class="muted" style="font-size:12px;margin-top:4px">Herrajes que trae el dibujo: '+dib.map(m=>esc(m.descripcion)+' ×'+f1(m.cantidad)).join(', ')+'</div>':'')+'</div>'}
 function pintaReq(){const el=$('#ing-req');if(!el)return;const r=reqIng();
   el.innerHTML='<h2>Requisición estimada</h2>'+
-  (r.mat.length?'<table><tr><th>Melamina</th><th class="n">m² de piezas</th><th class="n">Hoja</th><th class="n" title="Se suma a los m² de las piezas para saber cuántas hojas pedir">Desperdicio (%)</th><th class="n">Hojas a pedir</th><th class="n" title="Hojas que salen al acomodar las piezas una por una">Acomodo calculado</th></tr>'+r.mat.map(x=>'<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td class="n">'+f1(Math.round(x.m2*100)/100)+'</td><td class="n">'+'<select class="isel" data-ihoja="'+esc(x.cod)+'">'+optsHoja(+x.hw,+x.hh)+'</select>'+(x.def?' *':'')+'</td><td class="n"><input type="number" class="inum" step="0.1" min="0" data-cfg="'+esc(x.cod)+'" data-k="des" value="'+x.des+'"></td><td class="n"><b>'+x.hojas+'</b></td><td class="n">'+celAcomodo(x)+'</td></tr>').join('')+'</table><div class="muted" style="font-size:12px;margin-top:6px">Acomodo: ancho de sierra <input type="number" class="inum" style="width:60px" step="0.1" min="0" data-cfg="_sierra" data-k="sie" value="'+cfgSie().sie+'"> mm · despunte por orilla <input type="number" class="inum" style="width:60px" step="1" min="0" data-cfg="_sierra" data-k="ori" value="'+cfgSie().ori+'"> mm. Respeta la veta y solo usa cortes de lado a lado. No cuenta piezas echadas a perder: deja algo de margen.</div>':'<div class="muted">Elige la melamina para ver las hojas.</div>')+
+  (r.mat.length?'<table><tr><th>Melamina</th><th title="Sale del dibujo">Grosor</th><th class="n">m² de piezas</th><th class="n">Hoja</th><th class="n" title="Se suma a los m² de las piezas para saber cuántas hojas pedir">Desperdicio (%)</th><th class="n">Hojas a pedir</th><th class="n" title="Hojas que salen al acomodar las piezas una por una">Acomodo calculado</th></tr>'+r.mat.map(x=>'<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td>'+espReq(x.cod)+'</td><td class="n">'+f1(Math.round(x.m2*100)/100)+'</td><td class="n">'+'<select class="isel" data-ihoja="'+esc(x.cod)+'">'+optsHoja(+x.hw,+x.hh)+'</select>'+(x.def?' *':'')+'</td><td class="n"><input type="number" class="inum" step="0.1" min="0" data-cfg="'+esc(x.cod)+'" data-k="des" value="'+x.des+'" title="Automático según el acomodo. Escribe otro para cambiarlo; bórralo para volver al automático"><div style="font-size:11px;margin-top:3px">'+(x.auto?'<span class="muted">automático</span>':'<button class="btn sm" data-act="acousa" data-v="'+esc(x.cod)+'" title="Volver a lo que salga del acomodo">Volver a automático</button>')+'</div></td><td class="n"><b>'+x.hojas+'</b></td><td class="n">'+celAcomodo(x)+'</td></tr>').join('')+'</table><div class="muted" style="font-size:12px;margin-top:6px">Acomodo: ancho de sierra <input type="number" class="inum" style="width:60px" step="0.1" min="0" data-cfg="_sierra" data-k="sie" value="'+cfgSie().sie+'"> mm · despunte por orilla <input type="number" class="inum" style="width:60px" step="1" min="0" data-cfg="_sierra" data-k="ori" value="'+cfgSie().ori+'"> mm. Respeta la veta y solo usa cortes de lado a lado. Las hojas a pedir salen de este acomodo; no incluye piezas echadas a perder. Si quieres margen, escribe un desperdicio mayor.</div>':'<div class="muted">Elige la melamina para ver las hojas.</div>')+
   (r.can.length?'<table style="margin-top:10px"><tr><th>Canto (cintilla)</th><th class="n" title="Espesor de la cinta: se descuenta a la medida de corte de cada lado con canto">Grosor (mm)</th><th class="n" title="Milímetros que se suman a cada lado al contar los metros">Sobrante por lado (mm)</th><th class="n" title="Factor de merma">Merma ×</th><th class="n">Metros</th><th class="n">A pedir (ml)</th></tr>'+r.can.map(x=>{const inp=(k,v,st)=>'<input type="number" class="inum" step="'+st+'" min="0" data-cfg="'+esc(x.cod)+'" data-k="'+k+'" value="'+v+'">';return '<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td class="n">'+inp('gr',x.gr,'0.01')+'</td><td class="n">'+inp('sob',x.sob,'0.1')+'</td><td class="n">'+inp('mer',x.mer,'0.001')+'</td><td class="n">'+f1(Math.round(x.m*10)/10)+'</td><td class="n"><b>'+f1(Math.ceil(x.m*x.mer))+'</b></td></tr>'}).join('')+'</table><div class="muted" style="font-size:12px;margin-top:4px">Escribe el grosor de la cinta (por ejemplo 0.45 o 2): se le resta a la medida de corte de cada lado con canto. Metros = (largo del lado + sobrante) × piezas; se pide con la merma.</div>':'')+
   (()=>{const h=herTot();return h.lista.length?'<table style="margin-top:10px"><tr><th>Herraje</th><th class="n">Cantidad</th></tr>'+h.lista.map(x=>'<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td class="n"><b>'+f1(x.cant)+'</b></td></tr>').join('')+'</table>':''})()+(herTot().sin?'<div class="warnbox">'+f1(herTot().sin)+' herraje(s) sin producto elegido.</div>':'')+
   (r.sin?'<div class="warnbox">'+f1(r.sin)+' pieza(s) sin melamina elegida.</div>':'')+(r.sinC?'<div class="warnbox">'+f1(Math.round(r.sinC*10)/10)+' m de canto sin tipo de canto elegido.</div>':'')+
@@ -555,6 +562,32 @@ function pintaIng(){
   (ST.ingPend?'<div class="warnbox">Sube el dibujo de <b>'+esc(ST.ingPend.nombre)+'</b>: después revisas y presionas «Guardar cambios» para aplicarlo a ese mismo proyecto. <button class="btn" data-act="ingsuelta">Cancelar</button></div>':'')+'<div class="box"><div class="drop" id="ing-drop">📐 <b>Sube un dibujo o un Excel</b><br><span style="font-size:12px">STEP o STP (SolidWorks) · DXF (AutoCAD, en texto) · Excel de desglose</span><input type="file" id="ing-f" accept=".step,.stp,.dxf,.xlsx,.xls" hidden></div><div class="muted" style="font-size:12px;margin-top:6px">El archivo se lee en tu navegador; no se guarda hasta que crees el proyecto.</div></div><div id="ing-lista"></div><div id="ing-out"></div>';pintaListaIng();
   $('#ing-drop').onclick=()=>$('#ing-f').click();$('#ing-f').onchange=e=>leeIng(e.target.files[0]);if(ING)muestraIng()}
 /* ---------- Ingeniería guardada por proyecto: se puede reabrir, cambiar y volver a guardar sin perder avances ---------- */
+/* ---------- Candado: muebles que ya empezaron no se cambian; lo demás de un proyecto creado pide autorización ---------- */
+function calcBlq(mu,un,pf){const nom={},b={};mu.forEach(m=>nom[m.id]=m.nombre);const cor=new Set((pf||[]).filter(x=>x.cortada).map(x=>x.unidad_id));
+  un.forEach(u=>{const n=nom[u.mueble_id];if(!n)return;const e=u.etapa?(ED[u.etapa]?ED[u.etapa].ok:u.etapa):cor.has(u.id)?'En corte':null;if(e)b[n]=e});return b}
+async function cargaBlq(pid){const [mu,un,pf]=await Promise.all([getAll('proy_muebles?proyecto_id=eq.'+pid+'&select=id,nombre&order=id'),getAll('proy_unidades?proyecto_id=eq.'+pid+'&select=id,mueble_id,etapa&order=id'),getAll('proy_pzfis?proyecto_id=eq.'+pid+'&cortada=not.is.null&select=id,unidad_id,cortada&order=id').catch(e=>{if(errTablas(e))return[];throw e})]);return calcBlq(mu,un,pf)}
+const blqIng=n=>(ING&&ING.blq||{})[n]||null,noGral=p=>!!(ING.custom[p.mueble]||blqIng(p.mueble));
+/* deja fija la medida de corte de los muebles empezados, aunque después cambie el grosor de la cintilla */
+function congela(){ING.d.piezas.forEach(p=>{if(blqIng(p.mueble)){if(!p.fz)p.fz=corteDe(p)}else delete p.fz})}
+/* dibujo nuevo: los muebles empezados se quedan como estaban guardados */
+function reponeBlq(s){const B=ING.blq||{},si=x=>!!B[x.mueble||''];if(!Object.keys(B).length)return;
+  const v=s.d.muebles.filter(m=>B[m.nombre]),por={};v.forEach(m=>por[m.nombre]=m);const ya=new Set;ING.d.muebles=ING.d.muebles.map(m=>{if(!por[m.nombre])return m;ya.add(m.nombre);return por[m.nombre]}).concat(v.filter(m=>!ya.has(m.nombre)));
+  ING.base=ING.base.filter(p=>!si(p)).concat((s.base||[]).filter(si));ING.d.piezas=ING.d.piezas.filter(p=>!si(p)).concat(s.d.piezas.filter(si));
+  Object.keys(B).forEach(k=>{if(s.frMan&&s.frMan[k])ING.frMan[k]=s.frMan[k];else delete ING.frMan[k];if(s.custom&&s.custom[k])ING.custom[k]=true;else delete ING.custom[k]});calcFrentes()}
+function avisoBlq(){const k=Object.keys(ING.blq||{});if(!k.length)return'';return '<div class="warnbox">🔒 <b>'+(k.length===1?'1 mueble ya empezó':k.length+' muebles ya empezaron')+' y no se '+(k.length===1?'puede':'pueden')+' cambiar:</b> '+k.map(n=>'<a href="#" data-act="ingfiltro" data-m="'+esc(n)+'">'+esc(n)+'</a> ('+esc(ING.blq[n])+')').join(', ')+'. Los demás sí; al guardar se pide autorización.</div>'}
+function cierraIng(){if(!dejaIng())return false;ING=null;ST.ingPend=null;return true}
+window.addEventListener('beforeunload',e=>{if(ING&&ING.sucio){e.preventDefault();e.returnValue=''}});
+/* pide la clave y el motivo; la clave se revisa en Supabase, no aquí. Devuelve true solo si quedó autorizado y registrado */
+function autoriza(p,accion,detalle){if(!USER&&!pideUsuario())return Promise.resolve(false);const L=(detalle||[]).filter(Boolean),prev=document.getElementById('auto');if(prev)return Promise.resolve(false);
+  return new Promise(res=>{const o=document.createElement('div');o.id='auto';o.innerHTML='<div class="dlg" role="dialog" aria-modal="true" style="max-width:460px"><h2 style="margin:0 0 4px">🔒 Se necesita autorización</h2><div><b>'+esc(accion)+'</b> · '+esc(p.nombre)+'</div>'+(L.length?'<ul style="margin:8px 0;padding-left:18px;max-height:30vh;overflow:auto;font-size:13px">'+L.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+'<label>Motivo del cambio</label><input type="text" id="aut-m" maxlength="300" autocomplete="off"><label>Clave de autorización</label><input type="password" id="aut-c" inputmode="numeric" autocomplete="new-password"><div id="aut-e" role="alert" style="color:var(--bad);min-height:20px;font-size:13px;margin-top:6px"></div><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px"><button class="btn" id="aut-x">Cancelar</button><button class="btn pri" id="aut-ok">Autorizar</button></div></div>';
+    document.body.appendChild(o);const m=$('#aut-m'),c=$('#aut-c'),b=$('#aut-ok'),er=t=>$('#aut-e').textContent=t,fin=v=>{o.remove();res(v)};m.focus();
+    const va=async()=>{if(!m.value.trim()){er('Escribe el motivo.');return m.focus()}if(!c.value){er('Escribe la clave.');return c.focus()}b.disabled=true;er('');
+      try{const r=await api('POST','rpc/proy_autoriza',{p_clave:c.value,p_proyecto_id:p.id,p_proyecto:p.nombre,p_usuario:USER,p_accion:accion,p_motivo:m.value.trim(),p_detalle:L.join('\n')});
+        if(r==='ok')return fin(true);c.value='';er(r==='mal'?'La clave no es correcta.':r==='bloqueado'?'Demasiados intentos. Espera 5 minutos.':'Todavía no hay una clave configurada en Supabase.');c.focus()}
+      catch(e){er(/PGRST202|proy_autoriza/i.test(e.message)?'Falta correr en Supabase el SQL de autorización. No se cambió nada.':'No se pudo revisar la clave: '+e.message)}b.disabled=false};
+    b.onclick=va;$('#aut-x').onclick=()=>fin(false);o.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();va()}else if(e.key==='Escape')fin(false)}})}
+async function boxAut(pid){try{const L=await get('proy_autorizaciones?proyecto_id=eq.'+pid+'&order=fecha.desc&limit=100');return L.length?'<div class="box"><h2>Cambios autorizados</h2><div style="overflow-x:auto"><table><tr><th>Fecha</th><th>Cambio</th><th>Motivo</th><th>Quién</th></tr>'+L.map(x=>'<tr><td>'+new Date(x.fecha).toLocaleString('es-MX')+'</td><td><b>'+esc(x.accion||'')+'</b>'+(x.detalle?'<div class="muted" style="font-size:12px;white-space:pre-line">'+esc(x.detalle)+'</div>':'')+'</td><td>'+esc(x.motivo||'')+'</td><td>'+esc(x.usuario||'')+'</td></tr>').join('')+'</table></div></div>':''}catch(e){return''}}
+
 const TAB_ING='proy_ingenieria';
 const snapIng=()=>({d:Object.assign({},ING.d,{imgs:undefined}),base:ING.base,frMan:ING.frMan,custom:ING.custom,glob:ING.glob,cfgC:ING.cfgC,her:ING.her,rearmada:ING.rearmada||undefined});
 const guardaIng=(pid,arch)=>api('POST',TAB_ING+'?on_conflict=proyecto_id',{proyecto_id:pid,archivo:arch||null,datos:snapIng(),actualizado:new Date().toISOString()},'resolution=merge-duplicates,return=minimal');
@@ -571,7 +604,7 @@ async function abreIng(id){
   const [r,p]=await Promise.all([get(TAB_ING+'?proyecto_id=eq.'+id),get('proy_proyectos?id=eq.'+id)]).then(x=>[x[0]&&x[0][0],x[1]&&x[1][0]],e=>{throw new Error(errTablas(e)?'Falta crear la tabla '+TAB_ING+' en Supabase (corre el SQL nuevo).':e.message)});
   if(!p)throw new Error('No existe ese proyecto');await cargaCat();const s=r?r.datos:await rearmaIng(p);if(!r&&!s.d.muebles.length)return subeIng(id,p);
   ING={d:s.d,base:s.base||[],frMan:s.frMan||{},custom:s.custom||{},glob:s.glob||{},cfgC:s.cfgC||{},her:s.her||{glob:{},n:{}},imgs:[],rearmada:!!s.rearmada,archivo:(r&&r.archivo)||p.archivo||p.nombre,filtro:null,destino:{id:p.id,nombre:p.nombre,codigo:p.codigo}};
-  ST.ingPend=null;calcFrentes();await vaIng();const o=$('#ing-out');if(o)o.scrollIntoView({behavior:'smooth',block:'start'})}
+  ST.ingPend=null;ING.blq=await cargaBlq(id).catch(x=>{ING=null;throw x});calcFrentes();congela();await vaIng();const o=$('#ing-out');if(o)o.scrollIntoView({behavior:'smooth',block:'start'})}
 async function vaIng(){CUR=null;ST.vista='ing';location.hash='#/';await cargaInicio()}
 async function subeIng(id,p){if(!dejaIng())return;p=p||(ST.proys||[]).find(x=>x.id===id)||(CUR&&CUR.p);ING=null;ST.ingPend={id:p.id,nombre:p.nombre,codigo:p.codigo};await vaIng();window.scrollTo({top:0,behavior:'smooth'})}
 /* proyectos creados antes de guardar la ingeniería: se rearma con lo que quedó en el proyecto (sin la posición 3D de las piezas) */
@@ -588,23 +621,23 @@ async function rearmaIng(p){const pid=p.id,[mu,pz,ma]=await Promise.all([getAll(
   const ps=pz.map(z=>{const l=ladosDeTxt(z.canto_lados);if(l.duda)dudas++;return{mueble:nm[z.mueble_id]||null,bloque:z.bloque,componente:z.componente,material:z.material,espesor:z.espesor,alto:z.alto,ancho:z.ancho,cant:z.cant,qtyMueble:z.qty_mueble,total:z.total,mcod:z.material_codigo||undefined,ccod:z.canto_codigo||undefined,veta:/ancho/.test(z.veta||'')?'ancho':/sin/.test(z.veta||'')?'no':'largo',lados:l.lados,nl:l.nl,lt:z.canto_lados||''}});
   const cfgC={};[...new Set(ps.map(z=>z.ccod).filter(Boolean))].forEach(c=>{const q=ps.filter(z=>z.ccod===c),g=grosorUsado(q,dims);if(g==null)return;cfgC[c]={gr:g};q.forEach(z=>{const l=z.lados;z.alto=Math.round((z.alto+g*(l[2]+l[3]))*100)/100;z.ancho=Math.round((z.ancho+g*(l[0]+l[1]))*100)/100})});
   ps.sort((a,b)=>(ORD_NOM.indexOf(a.componente)+1||99)-(ORD_NOM.indexOf(b.componente)+1||99)||String(a.componente).localeCompare(String(b.componente))||b.alto-a.alto);
-  const her={glob:{},n:{}},mats=[];ma.forEach(m=>{const cod=(String(m.descripcion||'').match(RX_MP)||[])[0],c=cod&&catDe(cod),h=c&&HER.find(x=>x[1]===c.tipo);
+  const her={glob:{},n:{}},mats=[];ma.forEach(m=>{if(esEsp(m)){mats.push({seccion:m.seccion,descripcion:m.descripcion,unidad:m.unidad,cantidad:m.cantidad,cod:codEsp(m.descripcion)});return}const cod=(String(m.descripcion||'').match(RX_MP)||[])[0],c=cod&&catDe(cod),h=c&&HER.find(x=>x[1]===c.tipo);
     if(h&&!her.glob[h[0]]){her.glob[h[0]]=cod;her.n[h[0]]=m.cantidad;return}
     const x={seccion:m.seccion,descripcion:m.descripcion,unidad:m.unidad,cantidad:m.cantidad};if(/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')){if(cod&&ps.some(z=>z.mcod===cod||z.ccod===cod))return;x.fijo=true}mats.push(x)});
   if(Object.keys(her.glob).length)HER.forEach(([k])=>{if(her.n[k]==null)her.n[k]=0});
-  const moda=f=>{const c={};ps.forEach(z=>{const k=f(z);if(k)c[k]=(c[k]||0)+(z.total||1)});return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]},glob={mcod:moda(z=>z.mcod),ccod:moda(z=>z.ccod)},custom={};
-  ps.forEach(z=>{if(z.mueble&&((z.mcod||'')!==(glob.mcod||'')||(z.ccod||'')!==(glob.ccod||'')))custom[z.mueble]=true});
+  const moda=f=>{const c={};ps.forEach(z=>{const k=f(z);if(k)c[k]=(c[k]||0)+(z.total||1)});return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]},glob={mcod:moda(z=>z.mcod),ccod:moda(z=>z.ccod),me:meDe(ps)},custom={};
+  ps.forEach(z=>{if(z.mueble&&((z.mcod||'')!==(glob.me[ek(z.espesor)]||'')||((z.ccod||'')!==(glob.ccod||'')&&z.ccod!==sugCanto(z.mcod))))custom[z.mueble]=true});
   if(dudas)av.push(dudas+' renglón(es) no dicen si el canto va en el lado largo o en el corto: se puso en el largo, revísalo.');
   return{d:{nombre:p.nombre,muebles:mu.map(m=>({item:m.item,tipo:m.tipo,nombre:m.nombre,cantidad:m.cantidad,material:m.material,desglose:m.desglose,ancho:m.ancho,alto:m.alto,prof:m.prof,lista_corte:m.lista_corte,mat:m.mat})),piezas:ps,materiales:mats,avisos:av,bloques:[]},base:ps.slice(),frMan:{},custom,glob,cfgC,her,rearmada:true}}
 /* dibujo nuevo para un proyecto que ya existe: hereda lo elegido en las piezas iguales (misma medida o mismo nombre en el mismo mueble) */
-async function siembraIng(){const id=ING.destino.id;let s=null;const g=await get(TAB_ING+'?proyecto_id=eq.'+id).catch(()=>null);if(g&&g[0]){s=g[0].datos;
+async function siembraIng(){const id=ING.destino.id;let s=null;const blq=await cargaBlq(id);const g=await get(TAB_ING+'?proyecto_id=eq.'+id).catch(()=>null);if(g&&g[0]){s=g[0].datos;
     const o=ING;ING=Object.assign({},o,{d:s.d,frMan:s.frMan||{},cfgC:s.cfgC||{}});try{calcFrentes();s.d.piezas.forEach(z=>{z.lt=ladTxt(ladosDe(z),z)})}finally{ING=o}}else s=await rearmaIng((ST.proys||[]).find(x=>x.id===id)||ING.destino);
   const M=ING.d.muebles,W=s.d.muebles;if(M.length===1&&W.length===1&&M[0].nombre!==W[0].nombre){const a=M[0].nombre,b=W[0].nombre;M[0].nombre=b;new Set([...ING.d.piezas,...ING.base]).forEach(p=>{if(p.mueble===a)p.mueble=b})}
-  ING.cfgC=s.cfgC||{};ING.glob=s.glob||{};ING.her={glob:Object.assign({},s.her&&s.her.glob),n:{}};Object.keys(s.frMan||{}).forEach(k=>{if(ING.d.muebles.some(m=>m.nombre===k))ING.frMan[k]=s.frMan[k]});calcFrentes();armaFilas();
+  ING.cfgC=s.cfgC||{};ING.glob=s.glob||{};if(!ING.glob.me)ING.glob.me=meDe(s.d.piezas.filter(z=>!(s.custom||{})[z.mueble]));(s.d.materiales||[]).filter(esEsp).forEach(m=>{(ING.d.materiales=ING.d.materiales||[]).push(m)});ING.her={glob:Object.assign({},s.her&&s.her.glob),n:{}};Object.keys(s.frMan||{}).forEach(k=>{if(ING.d.muebles.some(m=>m.nombre===k))ING.frMan[k]=s.frMan[k]});calcFrentes();armaFilas();
   const V=s.d.piezas,ya=new Set,cerca=(a,b)=>Math.abs((a||0)-(b||0))<1.5;ING.d.piezas.forEach(p=>{const q=V.filter(z=>z.mueble===p.mueble),igual=q.filter(z=>cerca(z.alto,p.alto)&&cerca(z.ancho,p.ancho)&&cerca(z.espesor,p.espesor)),z=igual.find(x=>x.componente===p.componente&&!ya.has(x))||igual.find(x=>!ya.has(x))||igual[0]||q.find(x=>x.componente===p.componente);
-    if(!z){p.mcod=p.mcod||ING.glob.mcod;p.ccod=p.ccod||ING.glob.ccod;return}
+    if(!z){p.mcod=p.mcod||matGlob(p);p.ccod=p.ccod||ING.glob.ccod;return}
     ya.add(z);p.mcod=z.mcod||p.mcod;p.ccod=z.ccod||p.ccod;if(z.veta)p.veta=z.veta;if(igual.includes(z)){const t=String(z.lt||'').replace(/[▬▮]/g,'').split(',').map(x=>x.trim()).filter(Boolean),n=dirsPz(p).n,l=n.map(x=>t.includes(x)?1:0);if(l.reduce((a,b)=>a+b,0)===t.length)p.lados=l}
-    if((p.mcod||'')!==(ING.glob.mcod||'')||(p.ccod||'')!==(ING.glob.ccod||''))ING.custom[p.mueble]=true})}
+    if((p.mcod||'')!==(matGlob(p)||'')||((p.ccod||'')!==(ING.glob.ccod||'')&&p.ccod!==sugCanto(p.mcod)))ING.custom[p.mueble]=true});ING.blq=blq;reponeBlq(s);congela()}
 /* reparte códigos de etiqueta: la misma pieza conserva su código y su marca de cortada; si cambió medida o material hay que cortarla otra vez */
 function casaPz(rows,viejas){const N=x=>Math.round((+x||0)*100)/100,sg=x=>[x.material||'',N(x.espesor),N(x.alto),N(x.ancho)].join('|'),por={};viejas.forEach(o=>(por[o.unidad_id]=por[o.unidad_id]||[]).push(o));let perdidas=0;const U={};rows.forEach(r=>(U[r.unidad_id]=U[r.unidad_id]||[]).push(r));
   Object.keys(por).forEach(u=>{if(!U[u])perdidas+=por[u].filter(o=>o.cortada).length});
@@ -618,35 +651,80 @@ async function guardaCambiosIng(b){
   const D=ING&&ING.destino;if(!D)return;const pid=D.id,txt=b.textContent;b.disabled=true;b.textContent='Revisando…';
   try{
     await get(TAB_ING+'?select=proyecto_id&limit=1').catch(e=>{throw new Error(errTablas(e)?'Falta crear la tabla '+TAB_ING+' en Supabase (corre el SQL nuevo). No se cambió nada.':e.message)});
-    const [mu,un,pz,ma,im]=await Promise.all([getAll('proy_muebles?proyecto_id=eq.'+pid+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+pid+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+pid+'&select=id&order=id'),getAll('proy_materiales?proyecto_id=eq.'+pid+'&select=id&order=id'),getAll('proy_imagenes?proyecto_id=eq.'+pid+'&select=id,hoja&order=id').catch(()=>null)]);
+    const [mu,un,pz,ma,im]=await Promise.all([getAll('proy_muebles?proyecto_id=eq.'+pid+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+pid+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+pid+'&select=id,mueble_id&order=id'),getAll('proy_materiales?proyecto_id=eq.'+pid+'&select=id&order=id'),getAll('proy_imagenes?proyecto_id=eq.'+pid+'&select=id,hoja,mueble_id&order=id').catch(()=>null)]);
     let pf=null;try{pf=await getAll('proy_pzfis?proyecto_id=eq.'+pid+'&order=codigo')}catch(e){if(!errTablas(e))throw e}
+    const bl=calcBlq(mu,un,pf),fij=new Set(mu.filter(m=>bl[m.nombre]).map(m=>m.id)),nvo=Object.keys(bl).filter(n=>!blqIng(n)),lib=x=>!fij.has(x.mueble_id);
+    if(nvo.length)throw new Error('mientras editabas ya empezó: '+nvo.join(', ')+'. No se guardó nada; vuelve a abrir el proyecto para ver su candado.');
+    const uF=new Set(un.filter(u=>fij.has(u.mueble_id)).map(u=>u.id));if(pf)pf=pf.filter(o=>!uF.has(o.unidad_id));
     const d=datosIng(),viejo={},carry={};let mx=0;mu.forEach(m=>{if(!viejo[m.nombre])viejo[m.nombre]=m});
     un.forEach(u=>{const m=mu.find(x=>x.id===u.mueble_id);if(m&&viejo[m.nombre]===m)carry[m.nombre+'|'+u.num]=u;const n=parseInt(String(u.codigo).split('-').pop(),10);if(n>mx)mx=n});
     const R=filasDesde(d,pid,carry,D.codigo,mx),id={};R.mu.forEach(m=>{const o=viejo[m.nombre];id[m.id]=o?o.id:m.id});
-    const muN=R.mu.filter(m=>!viejo[m.nombre]),muI=R.mu.filter(m=>viejo[m.nombre]),quedan=new Set(Object.values(id)),muX=mu.filter(m=>!quedan.has(m.id));
-    const unF=R.un.map(u=>{const o=un.find(x=>x.codigo===u.codigo);return Object.assign({},u,{mueble_id:id[u.mueble_id],id:o?o.id:u.id,ya:!!o})}),usa=new Set(unF.map(u=>u.id)),unX=un.filter(u=>!usa.has(u.id));
-    R.pz.forEach(z=>z.mueble_id=z.mueble_id?id[z.mueble_id]:null);
+    const muN=R.mu.filter(m=>!viejo[m.nombre]),muI=R.mu.filter(m=>viejo[m.nombre]&&!bl[m.nombre]),quedan=new Set(Object.values(id)),muX=mu.filter(m=>!quedan.has(m.id)&&lib(m)&&!fij.has(m.id));
+    const unF=R.un.map(u=>{const o=un.find(x=>x.codigo===u.codigo);return Object.assign({},u,{mueble_id:id[u.mueble_id],id:o?o.id:u.id,ya:!!o})}).filter(lib),usa=new Set(unF.map(u=>u.id)),unX=un.filter(u=>!usa.has(u.id)&&lib(u));
+    R.pz.forEach(z=>z.mueble_id=z.mueble_id?id[z.mueble_id]:null);R.pz=R.pz.filter(lib);
     let rows=[],perd=0;if(pf){rows=filasPzFis(pid,unF,R.pz,null);perd=casaPz(rows,pf)}
     const avX=unX.filter(u=>u.etapa).length,l=[];
     if(muN.length)l.push('• Muebles nuevos: '+muN.map(m=>m.nombre).join(', '));
     if(muX.length)l.push('• Se quitan muebles que ya no están: '+muX.map(m=>m.nombre).join(', '));
     if(unX.length)l.push('• Se borran '+unX.length+' unidad(es)'+(avX?', '+avX+' CON AVANCE REGISTRADO':''));
     if(perd)l.push('• '+perd+' pieza(s) ya cortada(s) cambian de medida o material (o ya no van): se desmarcan para cortarlas otra vez');
-    if(!confirm('Guardar la ingeniería en «'+D.nombre+'».\n\nSe actualizan la lista de corte, los materiales y los dibujos. Los avances de los muebles se conservan.'+(l.length?'\n\nOjo:\n'+l.join('\n'):'')+'\n\n¿Continuar?')){b.disabled=false;b.textContent=txt;return}
+    if(fij.size)l.push('• Sin cambios por el candado: '+Object.keys(bl).join(', '));
+    if(!await autoriza({id:pid,nombre:D.nombre},'Guardar ingeniería',['Se actualizan la lista de corte, los materiales y los dibujos'].concat(l.map(x=>x.replace(/^• /,''))))){b.disabled=false;b.textContent=txt;return}
     b.textContent='Guardando…';
     if(muN.length)await ins('proy_muebles',muN);
     for(const m of muI){const c=Object.assign({},m);delete c.id;delete c.proyecto_id;await patch('proy_muebles','id=eq.'+id[m.id],c)}
     const nu=unF.filter(u=>!u.ya).map(u=>{const c=Object.assign({},u);delete c.ya;return c});if(nu.length)await ins('proy_unidades',nu);
     await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);
     if(pf){for(let i=0;i<rows.length;i+=200)await api('POST','proy_pzfis?on_conflict=codigo',rows.slice(i,i+200),'resolution=merge-duplicates,return=minimal');const s=new Set(rows.map(r=>r.codigo));await delIds('proy_pzfis',pf.filter(o=>!s.has(o.codigo)).map(o=>o.id))}
-    await delIds('proy_piezas',pz.map(z=>z.id));await delIds('proy_materiales',ma.map(z=>z.id));
+    await delIds('proy_piezas',pz.filter(lib).map(z=>z.id));await delIds('proy_materiales',ma.map(z=>z.id));
     await delIds('proy_unidades',unX.map(u=>u.id));await delIds('proy_muebles',muX.map(m=>m.id));
     let av='';
     if(im){const st=ING.d.origen==='STEP',imgs=st?dibujosStep(ING.d.piezas,ING.d.muebles,ING.fr):ING.imgs||[];
-      if(imgs.length)try{await ins('proy_imagenes',filasImg(pid,imgs,R.mu.map(m=>Object.assign({},m,{id:id[m.id]})),d.bloques||[]));await delIds('proy_imagenes',im.filter(i=>st?i.hoja==='STEP':i.hoja!=null).map(i=>i.id))}catch(e){av=' Los dibujos no se actualizaron: '+e.message}}
+      if(imgs.length)try{await ins('proy_imagenes',filasImg(pid,imgs,R.mu.map(m=>Object.assign({},m,{id:id[m.id]})),d.bloques||[]).filter(lib));await delIds('proy_imagenes',im.filter(lib).filter(i=>st?i.hoja==='STEP':i.hoja!=null).map(i=>i.id))}catch(e){av=' Los dibujos no se actualizaron: '+e.message}}
     await guardaIng(pid,ING.archivo);await patch('proy_proyectos','id=eq.'+pid,{archivo:ING.archivo,actualizado:new Date().toISOString()});
     ING.sucio=false;toast('Ingeniería guardada en '+D.nombre+'.'+av,av?7000:2500);return abrir(pid,'corte')
   }catch(e){b.disabled=false;b.textContent=txt;alert('No se terminó de guardar: '+e.message+'\n\nTus cambios siguen en pantalla; vuelve a intentar.')}}
+/* ---------- Grosor del dibujo: la melamina se elige por cada grosor que trae el dibujo ---------- */
+const ek=e=>e?String(Math.round(e*10)/10):'',espMat=c=>{const m=catDe(c);return m&&+m.espesor||null};
+const espCerca=(e,c)=>{const g=espMat(c);return !e||!g||Math.abs(g-e)<=1.5}; /* 15 y 16 mm se toman como el mismo tablero, pero se avisa */
+const espIgual=(e,c)=>{const g=espMat(c);return !!(e&&g)&&Math.abs(g-e)<=.5};
+function optsEsp(e,sel){const L=(ST.cat||[]).filter(x=>x.tipo==='melamina'),o=x=>'<option value="'+esc(x.codigo)+'"'+(x.codigo===sel?' selected':'')+'>'+esc(x.nombre)+'</option>';
+  if(!e)return opts('melamina',sel);const A=[],B=[],C=[],D=[];L.forEach(x=>{const g=+x.espesor||0;(!g?D:Math.abs(g-e)<=.5?A:Math.abs(g-e)<=1.5?B:C).push(o(x))});const G=(t,l)=>l.length?'<optgroup label="'+t+'">'+l.join('')+'</optgroup>':'';
+  return '<option value="">— elegir —</option>'+G('Igual al dibujo: '+f1(e)+' mm',A)+G('Parecido al dibujo',B)+G('El nombre no dice el grosor',D)+G('Otro grosor',C)}
+const matGlob=p=>{const g=ING.glob||{},m=g.me||{};return m[ek(p.espesor)]||(g.mcod&&espCerca(p.espesor,g.mcod)?g.mcod:undefined)};
+function meDe(ps){const c={},me={};ps.forEach(z=>{if(!z.mcod)return;const k=ek(z.espesor);(c[k]=c[k]||{})[z.mcod]=(c[k][z.mcod]||0)+(z.total||1)});Object.keys(c).forEach(k=>me[k]=Object.keys(c[k]).sort((a,b)=>c[k][b]-c[k][a])[0]);return me}
+/* pone una melamina en un grupo de piezas: solo donde el grosor del dibujo le queda (si a ninguna le queda, en todas) */
+function ponMel(ps,cod){let q=ps.filter(p=>espCerca(p.espesor,cod));if(!q.length)q=ps;const s=sugCanto(cod);q.forEach(p=>{p.mcod=cod;p.ccod=s||p.ccod});return q}
+function ponMelGral(cod){const q=ponMel(ING.d.piezas.filter(p=>!noGral(p)),cod);ING.glob.mcod=cod;ING.glob.ccod=sugCanto(cod)||ING.glob.ccod;ING.glob.me=ING.glob.me||{};q.forEach(p=>ING.glob.me[ek(p.espesor)]=cod)}
+function ponMelEsp(k,cod){(ING.glob.me=ING.glob.me||{})[k]=cod||null;const s=cod&&sugCanto(cod);ING.d.piezas.forEach(p=>{if(noGral(p)||ek(p.espesor)!==k)return;p.mcod=cod||null;if(s)p.ccod=s})}
+function grosores(){const G={};ING.d.piezas.forEach(p=>{const k=ek(p.espesor),g=G[k]=G[k]||{k,e:p.espesor?+k:null,n:0,m2:0,sin:0,ps:[]},t=p.total||0;g.n+=t;g.m2+=(p.alto||0)*(p.ancho||0)*t/1e6;if(!p.mcod)g.sin+=t;g.ps.push(p)});return Object.values(G).sort((a,b)=>b.n-a.n)}
+function edoEsp(g){const cs=[...new Set(g.ps.map(p=>p.mcod).filter(Boolean))];if(g.sin)return '<span class="tag bad">'+f1(g.sin)+' sin melamina</span>';if(!g.e)return '<span class="muted">El dibujo no trae grosor</span>';
+  const mal=cs.filter(c=>!espCerca(g.e,c)),par=cs.filter(c=>espCerca(g.e,c)&&espMat(c)&&!espIgual(g.e,c)),nd=cs.filter(c=>!espMat(c)),mm=l=>[...new Set(l.map(espMat))].map(f1).join(' y ')+' mm';
+  return mal.length?'<span class="tag bad">el material es de '+mm(mal)+'</span>':par.length?'<span class="tag warn">el material es de '+mm(par)+'</span>':nd.length?'<span class="muted">el material no dice su grosor</span>':'<span class="tag ok">igual al dibujo</span>'}
+function grosorBox(){const L=grosores();if(!L.length)return'';const lib=g=>g.ps.filter(p=>!noGral(p));
+  return '<div style="margin-top:12px"><b>Grosores del dibujo</b><div style="overflow-x:auto"><table><tr><th>Grosor</th><th class="n">Piezas</th><th class="n">m²</th><th>Melamina para ese grosor</th><th>Revisión</th></tr>'+L.map(g=>{const q=lib(g);return '<tr><td><b>'+(g.e?f1(g.e)+' mm':'Sin grosor')+'</b></td><td class="n"><button class="btn sm" data-act="espver" data-v="'+g.k+'" title="Ver cuáles son">'+f1(g.n)+'</button></td><td class="n">'+f1(Math.round(g.m2*100)/100)+'</td><td>'+(q.length?'<select class="isel" data-gesp="'+g.k+'">'+optsEsp(g.e,comun(q.map((z,i)=>[z,i]),z=>z.mcod))+'</select>':'<span class="muted">'+(g.ps.every(p=>blqIng(p.mueble))?'🔒 su mueble ya empezó':'se elige en su mueble')+'</span>')+'</td><td>'+edoEsp(g)+'</td></tr>'}).join('')+'</table></div><div class="muted" style="font-size:12px;margin-top:4px">El grosor sale solo del dibujo. La lista pone primero las melaminas de ese grosor. No cambia los muebles marcados con «materiales propios» ni los que ya empezaron.</div></div>'}
+function verEsp(k){const g=grosores().find(x=>x.k===k);if(!g)return;modal('<div style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0">Piezas de '+(g.e?f1(g.e)+' mm':'grosor sin leer')+' · '+f1(g.n)+'</h2><button class="btn" data-act="cerrar">Cerrar</button></div><div style="overflow-x:auto;margin-top:8px"><table><tr><th>Mueble</th><th>Pieza</th><th class="n">Largo</th><th class="n">Ancho</th><th class="n">Total</th><th>Melamina</th></tr>'+g.ps.map(p=>'<tr><td>'+esc(p.mueble||'')+'</td><td>'+esc(p.componente)+'</td><td class="n">'+f1(p.alto)+'</td><td class="n">'+f1(p.ancho)+'</td><td class="n"><b>'+f1(p.total)+'</b></td><td>'+(p.mcod?esc((catDe(p.mcod)||{}).nombre||p.mcod):'<span class="tag bad">sin elegir</span>')+'</td></tr>').join('')+'</table></div>')}
+/* grosor del dibujo en la requisición, por melamina */
+function espReq(cod){const G={};ING.d.piezas.forEach(p=>{if(p.mcod===cod&&p.espesor)G[ek(p.espesor)]=(G[ek(p.espesor)]||0)+(p.total||0)});const ks=Object.keys(G).sort((a,b)=>G[b]-G[a]);if(!ks.length)return'<span class="muted">—</span>';
+  return ks.map(k=>'<div'+(espCerca(+k,cod)?'':' style="color:var(--bad)" title="El material es de '+f1(espMat(cod))+' mm"')+'>'+f1(+k)+' mm'+(ks.length>1?' <span class="muted" style="font-size:12px">('+f1(G[k])+' pz)</span>':'')+'</div>').join('')}
+
+/* ---------- Materiales especiales: cualquier producto de compra de Woods en Odoo, o escrito a mano ---------- */
+const codEsp=t=>{const m=String(t||'').match(/\(([^()\s]*\d[^()\s]*)\)\s*$/);return m?m[1]:null}; /* el código va al final, entre paréntesis */
+const SEC_ESP='ESPECIALES',esEsp=m=>m.seccion===SEC_ESP;
+async function cargaInvMP(){if(ST.invMP)return ST.invMP;const r=await get('woods_reporte?id=eq.inventario_mp&select=datos,actualizado');const d=r&&r[0]&&r[0].datos;if(!d)throw new Error('Todavía no se ha copiado la lista de productos de Odoo.');ST.invMP={prod:d.prod.concat(d.comp||[]),oc:d.oc||[],act:r[0].actualizado};return ST.invMP}
+function espBox(){const L=(ING.d.materiales||[]).map((m,i)=>[m,i]).filter(([m])=>esEsp(m));
+  return '<div class="box" id="ing-esp"><div style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0">Materiales especiales</h2><button class="btn pri" data-act="espadd">＋ Agregar</button></div>'+
+  (L.length?'<table style="margin-top:8px"><tr><th>Producto</th><th class="n">Cantidad</th><th>Unidad</th><th></th></tr>'+L.map(([m,i])=>'<tr><td>'+esc(m.descripcion)+(m.cod?'':' <span class="tag warn">no está en Odoo</span>')+'</td><td class="n"><input type="number" class="inum" min="0" step="any" data-esq="'+i+'" value="'+m.cantidad+'"></td><td>'+esc(m.unidad||'')+'</td><td class="n"><button class="btn sm" data-act="espdel" data-v="'+i+'" title="Quitar de la lista">✕</button></td></tr>').join('')+'</table>':'<div class="muted" style="margin-top:6px">Agrega aquí lo que el dibujo no trae: lámina, resina, pegamento, luces, empaque o cualquier producto de compra de Modul Woods.</div>')+'</div>'}
+async function dlgEsp(){modal('<p class="muted">Cargando productos…</p>');let inv;try{inv=await cargaInvMP()}catch(e){return modal('<div class="errbox">'+esc(e.message)+'</div><button class="btn" data-act="cerrar">Cerrar</button>')}
+  modal('<div style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0">Agregar material</h2><button class="btn" data-act="cerrar">Listo</button></div><input type="text" id="espq" autocomplete="off" placeholder="Busca por nombre o código (ej. pegamento, MP-24)" style="width:100%;margin:10px 0"><div id="espl" style="max-height:46vh;overflow:auto"></div>'+(inv.act?'<div class="muted" style="font-size:12px;margin-top:6px">Existencias de Odoo al '+new Date(inv.act).toLocaleString('es-MX',{dateStyle:'short',timeStyle:'short'})+'. Se actualizan cada hora, de lunes a sábado de 6:35 am a 8:35 pm.</div>':'')+'<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px"><b>¿No está en la lista?</b> <span class="muted">Escríbelo; quedará pendiente de ligarlo a Odoo.</span><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input type="text" id="espn" placeholder="Nombre del material" style="flex:1;min-width:180px"><input type="number" class="inum" id="espc" min="0" step="any" value="1"><input type="text" id="espu" value="PIEZA" style="width:90px"><button class="btn" data-act="esplib">Agregar</button></div></div>');
+  const q=$('#espq'),pinta=()=>{const w=nrm(q.value).split(/\s+/).filter(Boolean),R=inv.prod.filter(x=>{const t=nrm(x.c+' '+x.n);return w.every(z=>t.includes(z))}).sort((a,b)=>a.n.localeCompare(b.n)),oc=c=>inv.oc.some(o=>o.c===c&&o.e==='ok');
+    $('#espl').innerHTML='<div class="muted" style="font-size:12px;margin-bottom:4px">'+R.length+' productos'+(R.length>60?' · se muestran 60, escribe más para acotar':'')+'</div>'+(R.length?'<table><tr><th>Producto</th><th class="n">En almacén</th><th class="n">Cantidad</th><th></th></tr>'+R.slice(0,60).map(x=>{const ya=(ING.d.materiales||[]).find(m=>esEsp(m)&&m.cod===x.c);return '<tr><td>'+esc(x.n)+'<div class="muted mono" style="font-size:12px">'+esc(x.c)+(oc(x.c)?' · con compra en camino':'')+'</div></td><td class="n">'+f1(x.i)+' '+esc(x.u)+'</td><td class="n"><input type="number" class="inum" min="0" step="any" value="1" data-espn="'+esc(x.c)+'"></td><td class="n" style="white-space:nowrap"><button class="btn sm pri" data-act="esppon" data-v="'+esc(x.c)+'">Agregar</button>'+(ya?'<div style="font-size:12px;color:var(--good)">✓ '+f1(ya.cantidad)+' en la lista</div>':'')+'</td></tr>'}).join('')+'</table>':'')};
+  q.oninput=pinta;dlgEsp.pinta=pinta;pinta();q.focus()}
+function ponEsp(m){const L=ING.d.materiales=ING.d.materiales||[];if(!(m.cantidad>0))return alert('Escribe una cantidad mayor a cero.');const y=L.find(z=>esEsp(z)&&z.descripcion===m.descripcion);if(y)y.cantidad=Math.round((+y.cantidad+m.cantidad)*1000)/1000;else L.push(Object.assign({seccion:SEC_ESP},m));ING.sucio=true;const b=$('#ing-esp');if(b)b.outerHTML=espBox();if(dlgEsp.pinta&&$('#espl'))dlgEsp.pinta();return true}
+function ponEspCod(c){const x=ST.invMP.prod.find(z=>z.c===c),i=document.querySelector('[data-espn="'+c+'"]');if(x)ponEsp({cod:c,descripcion:x.n+' ('+c+')',unidad:x.u,cantidad:parseFloat(i&&i.value)||0})}
+function ponEspLibre(){const n=$('#espn').value.trim();if(!n)return alert('Escribe el nombre del material.');if(ponEsp({descripcion:n.toUpperCase(),unidad:$('#espu').value.trim().toUpperCase()||'PIEZA',cantidad:parseFloat($('#espc').value)||0}))$('#espn').value=''}
+function quitaEsp(i){ING.d.materiales.splice(+i,1);ING.sucio=true;const b=$('#ing-esp');if(b)b.outerHTML=espBox()}
+
 async function leeIng(file){
   if(!file||!dejaIng())return;const o=$('#ing-out');o.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'… (los archivos STEP grandes pueden tardar un poco)</p>';
   try{const [r]=await Promise.all([leeCualquiera(file),cargaCat()]);ING={d:r.d,imgs:r.imgs,archivo:file.name,frMan:{},custom:{},glob:{},filtro:null,cfgC:{},her:{glob:{},n:{}},base:r.d.piezas.slice()};calcFrentes();armaFilas();if(ST.ingPend){ING.destino=ST.ingPend;ST.ingPend=null;await siembraIng();return pintaIng()}muestraIng();pintaListaIng()}catch(e){o.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
@@ -655,36 +733,39 @@ function muestraIng(){
   const {d,archivo,imgs}=ING,o=$('#ing-out');if(!o)return;const hayCat=ST.cat&&ST.cat.length;
   const filtroBar='<div class="bar" id="ing-muebles" style="margin:10px 0"><b>Ver mueble:</b><select id="ing-fil" class="isel"><option value="">Todos los muebles ('+d.muebles.length+')</option>'+d.muebles.map(m=>'<option value="'+esc(m.nombre)+'"'+(ING.filtro===m.nombre?' selected':'')+'>'+esc(m.nombre)+(m.cantidad>1?' ×'+m.cantidad:'')+'</option>').join('')+'</select>'+(ING.filtro?'<button class="btn" data-act="ingfiltro" data-m="">Ver todos</button><span class="muted">Solo se muestra este mueble: lo que cambies aquí le afecta solo a él.</span>':'<span class="muted">Escoge un mueble (o tócalo en el resumen de arriba) para ver y cambiar solo su información.</span>')+'</div>';
   const grp=d.muebles.filter(m=>!ING.filtro||m.nombre===ING.filtro).map(m=>{const ps=d.piezas.map((z,i)=>[z,i]).filter(([z])=>z.mueble===m.nombre);const fr=ING.fr[m.nombre];
-    return '<div class="box"><h2>'+esc(m.nombre)+' <span class="muted" style="font-size:13px">× '+m.cantidad+(m.ancho?' · '+f1(m.ancho)+' × '+f1(m.alto)+' × '+f1(m.prof)+' mm':'')+'</span>'+(ING.custom[m.nombre]?' <span class="tag" style="color:#f59e0b">materiales propios</span> <button class="btn" data-act="ingreset" data-m="'+esc(m.nombre)+'" title="Vuelve a poner lo que elegiste para todos los muebles">Volver al general</button>':'')+'</h2>'+
+    return '<div class="box" data-mb="'+esc(m.nombre)+'"><h2>'+esc(m.nombre)+(blqIng(m.nombre)?' <span class="tag warn">🔒 '+esc(blqIng(m.nombre))+' · no se puede cambiar</span>':'')+' <span class="muted" style="font-size:13px">× '+m.cantidad+(m.ancho?' · '+f1(m.ancho)+' × '+f1(m.alto)+' × '+f1(m.prof)+' mm':'')+'</span>'+(ING.custom[m.nombre]?' <span class="tag" style="color:#f59e0b">materiales propios</span> <button class="btn" data-act="ingreset" data-m="'+esc(m.nombre)+'" title="Vuelve a poner lo que elegiste para todos los muebles">Volver al general</button>':'')+'</h2>'+
     (fr?'<div class="bar" style="margin:4px 0 8px"><span class="muted">Frente del mueble (para proponer el canto):</span><select data-ifr="'+esc(m.nombre)+'">'+FRS.map(([e,s,t])=>'<option value="'+e+','+s+'"'+(fr.eje===e&&fr.sig===s?' selected':'')+'>'+t+'</option>').join('')+'</select></div>':'')+
     (ps.length?'<div style="overflow-x:auto"><table class="ingt"><tr><th>Pieza</th><th>Dónde va</th><th class="n">Largo</th><th class="n">Ancho</th><th class="n">Esp.</th><th class="n">Total</th><th>Melamina'+(hayCat?'<br><select data-mmu="'+esc(m.nombre)+'" class="isel" title="Pone esta melamina solo en las piezas de ESTE mueble">'+opts('melamina',comun(ps,z=>z.mcod)).replace('— elegir —','— todo este mueble —')+'</select>':'')+'</th><th>Canto'+(hayCat?'<br><select data-cmu="'+esc(m.nombre)+'" class="isel" title="Pone este canto solo en las piezas de ESTE mueble">'+opts('canto',comun(ps,z=>z.ccod)).replace('— elegir —','— todo este mueble —')+'</select>':'')+'</th><th>Veta<br><select data-vmu="'+esc(m.nombre)+'" class="isel" title="Veta para todas las piezas del mueble">'+optVeta(comun(ps,z=>vetaDe(z))||'')+'<option value="auto">Según posición (vertical en piezas paradas)</option></select></th><th title="Cada casilla es un lado de la pieza, con su posición en el mueble visto de frente">Lados con canto</th></tr>'+ps.map(([z,i])=>{const l=ladosDe(z),dr=dirsPz(z);
       return '<tr><td><input type="text" class="inom" data-inom="'+i+'" value="'+esc(z.componente)+'"></td><td class="muted" style="font-size:12px">'+esc(dr.u)+'</td><td class="n">'+celCorte(z,'alto')+'</td><td class="n">'+celCorte(z,'ancho')+'</td><td class="n">'+(z.espesor?f1(z.espesor):'')+'</td><td class="n"><b>'+f1(z.total)+'</b></td>'+
-      '<td>'+(hayCat?'<select data-imat="'+i+'" class="isel">'+opts('melamina',z.mcod)+'</select>':esc(z.material||''))+'</td><td>'+(hayCat?'<select data-ican="'+i+'" class="isel">'+opts('canto',z.ccod)+'</select>':'')+'</td>'+
+      '<td>'+(hayCat?'<select data-imat="'+i+'" class="isel">'+optsEsp(z.espesor,z.mcod)+'</select>':esc(z.material||''))+'</td><td>'+(hayCat?'<select data-ican="'+i+'" class="isel">'+opts('canto',z.ccod)+'</select>':'')+'</td>'+
       '<td><select data-ivet="'+i+'" class="isel" title="Dirección de la veta respecto a la pieza: largo '+f1(z.alto)+' mm, ancho '+f1(z.ancho)+' mm">'+optVeta(vetaDe(z))+'</select></td>'+
       '<td style="white-space:nowrap">'+[0,1,2,3].map(k=>'<label class="lado'+(z.lados?' man':'')+'" title="'+(k<2?'Canto largo ('+f1(z.alto)+' mm)':'Canto corto ('+f1(z.ancho)+' mm)')+'"><input type="checkbox" data-ilad="'+i+'" data-k="'+k+'"'+(l[k]?' checked':'')+'>'+(k<2?'▬ ':'▮ ')+dr.n[k]+'</label>').join('')+'</td></tr>'}).join('')+'</table></div>':'<div class="muted">Sin piezas de corte leídas para este mueble.</div>')+'</div>'}).join('');
-  const hr=d.origen==='STEP'&&d.materiales.length?'<div class="box"><h2>Herrajes y otras partes del modelo</h2><table><tr><th>Parte</th><th class="n">Cantidad</th></tr>'+d.materiales.map(m=>'<tr><td>'+esc(m.descripcion)+'</td><td class="n">'+f1(m.cantidad)+'</td></tr>').join('')+'</table></div>':'';
+  const otr=d.materiales.filter(m=>!esEsp(m)),hr=d.origen==='STEP'&&otr.length?'<div class="box"><h2>Herrajes y otras partes del modelo</h2><table><tr><th>Parte</th><th class="n">Cantidad</th></tr>'+otr.map(m=>'<tr><td>'+esc(m.descripcion)+'</td><td class="n">'+f1(m.cantidad)+'</td></tr>').join('')+'</table></div>':'';
   const proys=(ST.proys||[]).map(p=>'<option value="'+p.id+'">'+esc(p.nombre)+' ('+esc(p.codigo)+')</option>').join('');
   const todos=d.piezas.map((z,i)=>[z,i]);
-  const todo=hayCat?'<div class="bar" style="margin-top:8px;flex-wrap:wrap"><b>General (todos los muebles):</b><label class="muted">Melamina <select id="ing-mall" class="isel">'+opts('melamina',comun(todos,z=>z.mcod))+'</select></label><label class="muted">Canto <select id="ing-call" class="isel">'+opts('canto',comun(todos,z=>z.ccod))+'</select></label><label class="muted">Veta <select id="ing-vall" class="isel">'+optVeta(comun(todos,z=>vetaDe(z))||'')+'<option value="auto">Según posición (vertical en piezas paradas)</option></select></label></div><div class="muted" style="font-size:12px;margin:4px 0 0">Esto se pone en todos los muebles. Si un mueble lleva otra melamina, canto o veta, cámbialo en el encabezado de ese mueble (más abajo): solo cambia ese, y los demás siguen con lo general. Al elegir la melamina se sugiere el canto del mismo color.</div>':
+  const todo=hayCat?'<div class="bar" style="margin-top:8px;flex-wrap:wrap"><b>General (todos los muebles):</b><label class="muted">Melamina <select id="ing-mall" class="isel">'+opts('melamina',comun(todos,z=>z.mcod))+'</select></label><label class="muted">Canto <select id="ing-call" class="isel">'+opts('canto',comun(todos,z=>z.ccod))+'</select></label><label class="muted">Veta <select id="ing-vall" class="isel">'+optVeta(comun(todos,z=>vetaDe(z))||'')+'<option value="auto">Según posición (vertical en piezas paradas)</option></select></label></div><div class="muted" style="font-size:12px;margin:4px 0 0">Esto se pone en todos los muebles. Si un mueble lleva otra melamina, canto o veta, cámbialo en el encabezado de ese mueble (más abajo): solo cambia ese, y los demás siguen con lo general. Al elegir la melamina se sugiere el canto del mismo color, y solo se pone en las piezas de ese grosor.</div>'+grosorBox():
     '<div class="warnbox">'+(ST.cat===null?'Todavía no existe el catálogo de melaminas y cantos en Supabase (falta correr el SQL nuevo).':'El catálogo de melaminas y cantos está vacío: falta copiarlo desde Odoo.')+' Mientras tanto puedes marcar los lados con canto.</div>';
-  o.innerHTML='<div class="box"><h2>'+esc(archivo)+'</h2>'+(ING.rearmada?'<div class="muted" style="font-size:12px;margin-bottom:6px">Abierta con lo que quedó guardado en el proyecto. No trae «Dónde va» ni el frente del mueble, porque eso sale del dibujo: si lo necesitas, usa «Dibujo nuevo».</div>':'')+previewHtml(d,imgs||[])+todo+'<div class="bar">'+(ING.destino?'<button class="btn pri" data-act="inggua">💾 Guardar cambios en '+esc(ING.destino.nombre)+'</button><button class="btn" data-act="ingsale">Salir</button>':'<button class="btn pri" data-act="ingcrea">Crear proyecto con esto</button>')+'<span class="muted">o comparar con</span><select id="ing-cmp">'+proys+'</select><button class="btn" data-act="ingcmp">Comparar</button><button class="btn" data-act="ingxl">⬇ Excel de desglose</button><button class="btn" data-act="ingcsv">⬇ CSV de piezas</button></div><div id="ing-cmpout"></div>'+
+  o.innerHTML='<div class="box"><h2>'+esc(archivo)+'</h2>'+(ING.rearmada?'<div class="muted" style="font-size:12px;margin-bottom:6px">Abierta con lo que quedó guardado en el proyecto. No trae «Dónde va» ni el frente del mueble, porque eso sale del dibujo: si lo necesitas, usa «Dibujo nuevo».</div>':'')+avisoBlq()+previewHtml(d,imgs||[])+todo+'<div class="bar">'+(ING.destino?'<button class="btn pri" data-act="inggua">💾 Guardar cambios en '+esc(ING.destino.nombre)+'</button><button class="btn" data-act="ingsale">Salir</button>':'<button class="btn pri" data-act="ingcrea">Crear proyecto con esto</button>')+'<span class="muted">o comparar con</span><select id="ing-cmp">'+proys+'</select><button class="btn" data-act="ingcmp">Comparar</button><button class="btn" data-act="ingxl">⬇ Excel de desglose</button><button class="btn" data-act="ingcsv">⬇ CSV de piezas</button></div><div id="ing-cmpout"></div>'+
     (d.origen==='STEP'?'<div class="muted" style="font-size:12px;margin-top:6px">Los lados con canto son una propuesta por la posición de cada pieza (el lado que da al frente; los frentes y puertas, los 4). Cada casilla dice qué lado es, visto el mueble de frente (▬ canto largo, ▮ canto corto); «Dónde va» indica si la pieza está a la izquierda, a la derecha, arriba o abajo. Si el frente salió al revés, cámbialo arriba. Lo que corrijas a mano queda marcado.</div>':'')+'</div>'+
-    '<div class="box" id="ing-req"></div>'+herBox()+filtroBar+grp+hr;
+    '<div class="box" id="ing-req"></div>'+herBox()+espBox()+filtroBar+grp+hr;
+  o.querySelectorAll('[data-mb]').forEach(b=>{if(blqIng(b.dataset.mb))b.querySelectorAll('select,input,button').forEach(x=>x.disabled=true)});if(d.muebles.length&&d.muebles.every(m=>blqIng(m.nombre))){const g=o.querySelector('[data-act=inggua]');if(g){g.disabled=true;g.title='Todos los muebles ya empezaron'}}
   pintaReq();
   o.onchange=ev=>{const t=ev.target,ds=t.dataset;if(t.id!=='ing-fil'&&t.id!=='ing-cmp')ING.sucio=true;
-    const libres=()=>d.piezas.filter(p=>!ING.custom[p.mueble]);
+    const libres=()=>d.piezas.filter(p=>!noGral(p));
     if(ds.cfg!=null){const k=ds.k,v=parseFloat(t.value),c=ING.cfgC[ds.cfg]=ING.cfgC[ds.cfg]||{};c[k]=isFinite(v)&&v>=0?v:null;if(k==='mer'&&(c[k]==null||c[k]<1))c[k]=null;return muestraIng()}
     if(ds.hg!=null){ING.her.glob[ds.hg]=t.value;return muestraIng()}
     if(ds.hn!=null){const v=parseInt(t.value,10);(ING.her.n=ING.her.n||{})[ds.hn]=isFinite(v)&&v>=0?v:null;return muestraIng()}
     if(t.id==='ing-fil'){ING.filtro=t.value||null;return muestraIng()}
-    if(t.id==='ing-mall'){if(!t.value)return;ING.glob.mcod=t.value;ING.glob.ccod=sugCanto(t.value)||ING.glob.ccod;libres().forEach(p=>{p.mcod=t.value;p.ccod=sugCanto(t.value)||p.ccod});return muestraIng()}
+    if(t.id==='ing-mall'){if(!t.value)return;ponMelGral(t.value);return muestraIng()}
+    if(ds.gesp!=null){ponMelEsp(ds.gesp,t.value);return muestraIng()}
+    if(ds.esq!=null){const v=parseFloat(t.value),m=d.materiales[+ds.esq];if(v>0)m.cantidad=v;else t.value=m.cantidad;return}
     if(t.id==='ing-call'){if(!t.value)return;ING.glob.ccod=t.value;libres().forEach(p=>p.ccod=t.value);return muestraIng()}
     if(t.id==='ing-vall'){if(!t.value)return;ING.glob.veta=t.value;libres().forEach(p=>p.veta=t.value==='auto'?vetaAuto(p):t.value);return muestraIng()}
     if(ds.ifr!=null){const [e,s]=t.value.split(',').map(Number);ING.frMan[ds.ifr]={eje:e,sig:s};calcFrentes();armaFilas();return muestraIng()}
     if(ds.imat!=null){const p=d.piezas[+ds.imat];ING.custom[p.mueble]=true;p.mcod=t.value||null;const s=sugCanto(p.mcod);if(s){p.ccod=s;const cs=o.querySelector('[data-ican="'+ds.imat+'"]');if(cs)cs.value=s}return pintaReq()}
     if(ds.ican!=null){const p=d.piezas[+ds.ican];ING.custom[p.mueble]=true;p.ccod=t.value||null;return pintaReq()}
     if(ds.ihoja!=null){fijaHoja(ds.ihoja,t.value);return pintaReq()}
-    if(ds.mmu!=null){if(!t.value)return;ING.custom[ds.mmu]=true;d.piezas.filter(p=>p.mueble===ds.mmu).forEach(p=>{p.mcod=t.value;p.ccod=sugCanto(t.value)||p.ccod});return muestraIng()}
+    if(ds.mmu!=null){if(!t.value)return;ING.custom[ds.mmu]=true;ponMel(d.piezas.filter(p=>p.mueble===ds.mmu),t.value);return muestraIng()}
     if(ds.cmu!=null){if(!t.value)return;ING.custom[ds.cmu]=true;d.piezas.filter(p=>p.mueble===ds.cmu).forEach(p=>p.ccod=t.value);return muestraIng()}
     if(ds.vmu!=null){if(!t.value)return;ING.custom[ds.vmu]=true;d.piezas.filter(p=>p.mueble===ds.vmu).forEach(p=>p.veta=t.value==='auto'?vetaAuto(p):t.value);return muestraIng()}
     if(ds.inom!=null){d.piezas[+ds.inom].componente=t.value.trim()||d.piezas[+ds.inom].nomAuto||'Pieza';return}
@@ -800,8 +881,8 @@ async function armaExport(src){
   a.download='Desglose - '+String(src.nombre||'proyecto').replace(/[\\/:*?"<>|]/g,'')+'.xlsx';if(!window.__noDescarga)a.click();return buf}
 
 function excelIng(){if(!ING)return;const d=datosIng();const nom=d.nombre||ING.archivo.replace(/\.(xlsx?|step|stp|dxf)$/i,'');
-  const des={};d.piezas.forEach(z=>{if(z.material_codigo)des[z.material_codigo]=cfgMel(z.material_codigo).des});return armaExport({des,nombre:nom,muebles:d.muebles,piezas:d.piezas,extra:d.materiales.filter(m=>m.fijo||!/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')),conCodigos:d.piezas.some(z=>z.material_codigo)}).catch(e=>alert(e.message))}
-async function excelProy(){const con=CUR.piezas.some(z=>z.material_codigo),des={};try{const g=await get(TAB_ING+'?proyecto_id=eq.'+CUR.p.id+'&select=cfg:datos->cfgC'),c=g&&g[0]&&g[0].cfg||{};Object.keys(c).forEach(k=>{if(c[k]&&c[k].des!=null)des[k]=c[k].des})}catch(e){}
+  const des={};reqIng().mat.forEach(x=>des[x.cod]=x.des);return armaExport({des,nombre:nom,muebles:d.muebles,piezas:d.piezas,extra:d.materiales.filter(m=>m.fijo||!/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')),conCodigos:d.piezas.some(z=>z.material_codigo)}).catch(e=>alert(e.message))}
+function excelProy(){const con=CUR.piezas.some(z=>z.material_codigo),des=desProy();
   return armaExport({des,nombre:CUR.p.nombre,muebles:CUR.muebles.map(m=>({nombre:m.nombre,tipo:m.tipo,cantidad:m.cantidad,material:m.material,ancho:m.ancho,alto:m.alto,prof:m.prof})),
     piezas:CUR.piezas.map(z=>Object.assign({},z,{mueble:(mueble(z.mueble_id)||{}).nombre||z.bloque})),extra:CUR.mats.filter(m=>!con||!/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')),conCodigos:con}).catch(e=>alert(e.message))}
 
@@ -890,7 +971,7 @@ async function npgo(){
   try{
     if(NP.destino){
       const d=NP.parsed;if(!d)throw new Error('Sube primero el Excel');
-      if(!confirm('Se reemplazan muebles, lista de corte y materiales con los del nuevo Excel. Los avances de los muebles que se llamen igual se conservan. ¿Continuar?'))return cerrar();
+      const kb=Object.keys(await cargaBlq(CUR.p.id));if(kb.length)throw new Error('ya empezó: '+kb.join(', ')+'. Usa Ingeniería → Dibujo nuevo.');if(!await autoriza(CUR.p,'Actualizar desglose',['Se reemplazan muebles, lista de corte y materiales con los de '+NP.archivo])){b.disabled=false;b.textContent='Actualizar';return}
       const {p,muebles,unidades}=CUR,carry={};let mx=0;unidades.forEach(u=>{const m=muebles.find(x=>x.id===u.mueble_id);if(m)carry[m.nombre+'|'+u.num]={codigo:u.codigo,etapa:u.etapa,fechas:u.fechas};const n=parseInt(String(u.codigo).split('-').pop(),10);if(n>mx)mx=n});
       await del('proy_piezas','proyecto_id=eq.'+p.id);await del('proy_materiales','proyecto_id=eq.'+p.id);await del('proy_muebles','proyecto_id=eq.'+p.id);
       const cpz={};(CUR.pf||[]).forEach(x=>{if(x.cortada)cpz[x.codigo]={cortada:x.cortada,usuario:x.usuario}});
@@ -913,6 +994,7 @@ function cerrar(){modal(null)}
 
 /* ---------- Proyecto ---------- */
 async function abrir(id,tab){
+  if(ING&&!cierraIng())return;
   $('#app').innerHTML='<p class="muted">Cargando proyecto…</p>';
   try{const [p,mu,un,pz,ma]=await Promise.all([get('proy_proyectos?id=eq.'+id),getAll('proy_muebles?proyecto_id=eq.'+id+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+id+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+id),getAll('proy_materiales?proyecto_id=eq.'+id)]);
     if(!p||!p[0]){toast('No existe ese proyecto');return home()}
@@ -921,7 +1003,7 @@ async function abrir(id,tab){
     await cargaCat();
     CUR={p:p[0],muebles:mu,unidades:un,piezas:pz,mats:ma,pf:pf,img:im,eventos:null};ST.tab=tab||ST.tab||'tablero';location.hash='#/p/'+id;pintaProy()}
   catch(e){mostrarError(e)}}
-function home(){CUR=null;location.hash='#/';cargaInicio()}
+function home(){if(ING&&!cierraIng())return;CUR=null;location.hash='#/';cargaInicio()}
 function progreso(){const {p,unidades}=CUR,E=etapasDe(p);let s=0;unidades.forEach(u=>s+=idxE(p,u.etapa)+1);return unidades.length?Math.round(s/(unidades.length*E.length)*100):0}
 function pintaProy(){
   const {p,unidades}=CUR,E=etapasDe(p),pct=progreso(),fin=unidades.filter(u=>u.etapa===E[E.length-1]).length;
@@ -1041,9 +1123,9 @@ const HOJAS={'1.22 × 2.44':2.9768,'1.83 × 2.50':4.575,'1.22 × 2.50':3.05,'1.8
 function vMatCalc(){
   if(!CUR.piezas.length)return $('#tabbody').innerHTML='<div class="empty">Este Excel no trae requisición ni piezas.</div>';
   ST.hoja=ST.hoja||{};const G=gruposCorte();
-  $('#tabbody').innerHTML='<div class="warnbox" style="background:var(--surface2);color:var(--ink)">El Excel no trae requisición de materiales. Esto se calcula con las piezas del despiece: m² netos y hojas con 20% de desperdicio. Elige el tamaño de hoja de cada material.</div><div class="box"><table><tr><th>Material</th><th class="n">Espesor</th><th class="n">Piezas</th><th class="n">m² netos</th><th>Tamaño de hoja (m)</th><th class="n">Hojas (con 20%)</th></tr>'+
-  G.map((g,i)=>{const tot=g.pz.reduce((s,z)=>s+z.total,0),m2=g.pz.reduce((s,z)=>s+z.ancho*z.alto*z.total/1e6,0);const k=g.mat+'|'+g.esp;const sz=ST.hoja[k]||'1.22 × 2.44';
-    return '<tr><td><b>'+esc(g.mat)+'</b></td><td class="n">'+(g.esp||'')+'</td><td class="n">'+f1(tot)+'</td><td class="n">'+f1(m2)+'</td><td><select data-hoja="'+i+'">'+Object.keys(HOJAS).map(s=>'<option'+(s===sz?' selected':'')+'>'+s+'</option>').join('')+'</select></td><td class="n"><b>'+Math.ceil(m2*1.2/HOJAS[sz])+'</b></td></tr>'}).join('')+'</table></div>';
+  $('#tabbody').innerHTML='<div class="warnbox" style="background:var(--surface2);color:var(--ink)">El Excel no trae requisición de materiales. Esto se calcula con las piezas del despiece: m² netos y las hojas que salen al acomodar las piezas (sierra 4 mm, despunte 10 mm, respetando la veta). Elige el tamaño de hoja de cada material.</div><div class="box"><table><tr><th>Material</th><th class="n">Espesor</th><th class="n">Piezas</th><th class="n">m² netos</th><th>Tamaño de hoja (m)</th><th class="n">Desperdicio</th><th class="n">Hojas</th></tr>'+
+  G.map((g,i)=>{const tot=g.pz.reduce((s,z)=>s+z.total,0),m2=g.pz.reduce((s,z)=>s+z.ancho*z.alto*z.total/1e6,0);const k=g.mat+'|'+g.esp;const sz=ST.hoja[k]||'1.22 × 2.44',[hw,hh]=sz.split(' × ').map(Number),op=optHojas(g.pz,hw,hh);
+    return '<tr><td><b>'+esc(g.mat)+'</b></td><td class="n">'+(g.esp||'')+'</td><td class="n">'+f1(tot)+'</td><td class="n">'+f1(m2)+'</td><td><select data-hoja="'+i+'">'+Object.keys(HOJAS).map(s=>'<option'+(s===sz?' selected':'')+'>'+s+'</option>').join('')+'</select></td><td class="n">'+(op.des>100?'<span class="muted">sobra más de media hoja</span>':f1(op.des)+'%')+'</td><td class="n"><b>'+op.tot+'</b>'+(op.no.length?'<div style="font-size:12px;color:var(--bad)">'+op.no.length+' pieza(s) no caben</div>':'')+'</td></tr>'}).join('')+'</table></div>';
   document.querySelectorAll('[data-hoja]').forEach(s=>s.onchange=e=>{const g=G[+e.target.dataset.hoja];ST.hoja[g.mat+'|'+g.esp]=e.target.value;vMatCalc()})}
 
 /* Etiquetas */
@@ -1081,8 +1163,8 @@ async function imprimePz(modo){
 async function vHistorial(){
   $('#tabbody').innerHTML='<p class="muted">Cargando…</p>';
   try{if(!CUR.eventos)CUR.eventos=await get('proy_eventos?proyecto_id=eq.'+CUR.p.id+'&order=fecha.desc&limit=200')}catch(e){return $('#tabbody').innerHTML='<div class="errbox">'+esc(e.message)+'</div>'}
-  const ev=CUR.eventos;
-  $('#tabbody').innerHTML=ev.length?'<div class="box"><table><tr><th>Fecha</th><th>Código</th><th>Mueble</th><th>Etapa</th><th>Quién</th></tr>'+ev.map(e=>{const u=CUR.unidades.find(x=>x.id===e.unidad_id),m=u&&mueble(u.mueble_id);return '<tr><td>'+new Date(e.fecha).toLocaleString('es-MX')+'</td><td class="mono">'+esc(e.codigo||'')+'</td><td>'+esc(mt(m))+'</td><td>'+esc(ED[e.etapa]?ED[e.etapa].ok:e.etapa)+(e.accion==='retroceso'?' <span class="tag warn">regreso</span>':'')+'</td><td>'+esc(e.usuario||'')+'</td></tr>'}).join('')+'</table></div>':'<div class="empty">Todavía no hay movimientos.</div>'}
+  const ev=CUR.eventos,au=await boxAut(CUR.p.id);if(!CUR||ST.tab!=='historial')return;
+  $('#tabbody').innerHTML=au+(ev.length?'<div class="box"><table><tr><th>Fecha</th><th>Código</th><th>Mueble</th><th>Etapa</th><th>Quién</th></tr>'+ev.map(e=>{const u=CUR.unidades.find(x=>x.id===e.unidad_id),m=u&&mueble(u.mueble_id);return '<tr><td>'+new Date(e.fecha).toLocaleString('es-MX')+'</td><td class="mono">'+esc(e.codigo||'')+'</td><td>'+esc(mt(m))+'</td><td>'+esc(ED[e.etapa]?ED[e.etapa].ok:e.etapa)+(e.accion==='retroceso'?' <span class="tag warn">regreso</span>':'')+'</td><td>'+esc(e.usuario||'')+'</td></tr>'}).join('')+'</table></div>':(au?'':'<div class="empty">Todavía no hay movimientos.</div>'))}
 
 /* Editar datos */
 function dlgEditar(){const p=CUR.p;modal('<h2>Editar proyecto</h2><label>Nombre</label><input type="text" id="en" value="'+esc(p.nombre)+'"><label>Orden de Odoo (Q)</label><input type="text" id="eq" placeholder="Q12345" value="'+esc(p.orden_odoo||'')+'"'+(hayQ()?'':' disabled title="Falta agregar la columna en Supabase"')+'><label>Cliente</label><input type="text" id="ec" value="'+esc(p.cliente||'')+'"><label>Tipo</label><select id="et">'+TIPOS.map(t=>'<option'+(p.tipo===t?' selected':'')+'>'+t+'</option>').join('')+'</select><label>Fecha de inicio de producción</label><input type="date" id="ei" value="'+(p.inicio||'')+'"><label>Fecha de entrega</label><input type="date" id="ee" value="'+(p.entrega||'')+'"><label>Etapas del proceso</label><div class="etp">'+ETAPAS_ALL.map(e=>'<label><input type="checkbox" class="ek" value="'+e+'"'+(etapasDe(p).includes(e)?' checked':'')+'> '+ED[e].n+'</label>').join('')+'</div><div class="muted" style="font-size:12px;margin-top:6px">Si quitas una etapa en la que ya hay avances, esos muebles quedan en la etapa anterior.</div><div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px"><button class="btn bad" data-act="borrar">Borrar proyecto</button><span><button class="btn" data-act="cerrar">Cancelar</button> <button class="btn pri" data-act="guardaed">Guardar</button></span></div>')}
@@ -1090,10 +1172,11 @@ async function guardaEd(){
   const p=CUR.p,nom=$('#en').value.trim();if(!nom)return alert('Pon el nombre');
   const et=ETAPAS_ALL.filter(e=>document.querySelector('.ek[value="'+e+'"]').checked);if(!et.length)return alert('Elige al menos una etapa');
   if($('#ei').value&&$('#ee').value&&$('#ei').value>$('#ee').value)return alert('El inicio no puede ser después de la entrega');
+  const nue={nombre:nom,orden_odoo:'orden_odoo' in p?limpiaQ($('#eq').value):null,cliente:$('#ec').value.trim()||null,tipo:$('#et').value,inicio:$('#ei').value||null,entrega:$('#ee').value||null,etapas:et.map(x=>ED[x].n).join(', ')},ant=Object.assign({},p,{etapas:etapasDe(p).map(x=>ED[x].n).join(', ')}),cam=Object.keys(nue).filter(k=>(nue[k]||'')!==(ant[k]||'')).map(k=>({nombre:'Nombre',orden_odoo:'Orden de Odoo',cliente:'Cliente',tipo:'Tipo',inicio:'Inicio',entrega:'Entrega',etapas:'Etapas'})[k]+': '+(ant[k]||'vacío')+' → '+(nue[k]||'vacío'));if(!cam.length){cerrar();return toast('No cambiaste nada')}if(!await autoriza(p,'Editar datos',cam))return;
   try{await patch('proy_proyectos','id=eq.'+p.id,{nombre:nom,...('orden_odoo' in p?{orden_odoo:limpiaQ($('#eq').value)}:{}),cliente:$('#ec').value.trim()||null,tipo:$('#et').value,entrega:$('#ee').value||null,inicio:$('#ei').value||null,etapas:et,actualizado:new Date().toISOString()});
     const old=etapasDe(p);for(const u of CUR.unidades){if(u.etapa&&!et.includes(u.etapa)){let i=old.indexOf(u.etapa),n=null;while(--i>=0){if(et.includes(old[i])){n=old[i];break}}await patch('proy_unidades','id=eq.'+u.id,{etapa:n})}}
     cerrar();toast('Guardado');abrir(p.id)}catch(e){alert(e.message)}}
-async function borrarProy(){const p=CUR.p;if(prompt('Vas a borrar «'+p.nombre+'» con todos sus muebles, piezas y avances. No se puede deshacer.\n\nEscribe BORRAR para confirmar:')!=='BORRAR')return;
+async function borrarProy(){const p=CUR.p;if(prompt('Vas a borrar «'+p.nombre+'» con todos sus muebles, piezas y avances. No se puede deshacer.\n\nEscribe BORRAR para confirmar:')!=='BORRAR')return;if(!await autoriza(p,'Eliminar proyecto',['Se borra con todos sus muebles, piezas y avances. No se puede deshacer.']))return;
   try{await del('proy_proyectos','id=eq.'+p.id);cerrar();toast('Proyecto borrado');home()}catch(e){alert(e.message)}}
 
 
@@ -1169,15 +1252,15 @@ document.addEventListener('click',async ev=>{
     if(a==='abrir')return abrir(id);
     if(a==='tab'){ST.tab=v;return pintaProy()}
     if(a==='sig'){const u=CUR.unidades.find(x=>x.id===id);await setEtapa(id,sigEtapa(CUR.p,u));return pintaProy()}
-    if(a==='ant'){const u=CUR.unidades.find(x=>x.id===id);await setEtapa(id,antEtapa(CUR.p,u),'retroceso');return pintaProy()}
-    if(a==='actdes')return dlgNuevo(CUR.p.id);
+    if(a==='ant'){const u=CUR.unidades.find(x=>x.id===id);const an=antEtapa(CUR.p,u),nm=mueble(u.mueble_id);if(!await autoriza(CUR.p,'Regresar de etapa',[u.codigo+' '+(nm?mt(nm):'')+': de «'+ED[u.etapa].ok+'» a «'+(an?ED[an].ok:'Por iniciar')+'»']))return;await setEtapa(id,an,'retroceso');return pintaProy()}
+    if(a==='actdes'){const k=Object.keys(calcBlq(CUR.muebles,CUR.unidades,CUR.pf));if(k.length)return alert('Este proyecto ya tiene muebles empezados ('+k.join(', ')+'), así que no se puede reemplazar todo el desglose.\n\nPara cambiar los demás usa Ingeniería → Dibujo nuevo: ahí también se puede subir el Excel.');return dlgNuevo(CUR.p.id)}
     if(a==='editar')return dlgEditar();if(a==='guardaed')return guardaEd();if(a==='borrar')return borrarProy();
     if(a==='csv')return csvCorte();if(a==='imp')return window.print();
     if(a==='kpi')return dlgKpi(v);
     if(a==='lmxl')return excelLM();if(a==='lmre')return pintaLM();if(a==='lmk')return kpiLM(v);if(a==='hk'){if(v==='mu'||v==='fin')ST.hk=ST.hk===v?'':v;else{ST.hk='';ST.filtro=v==='venc'?'vencido':'activo'}return pintaInicio()}if(a==='lmdes'){ev.preventDefault();return desligaMP(t.dataset.id,t.dataset.c)}
     if(a==='jk'){ST.jf=ST.jf===v?'':v;return dibujaJunta()}if(a==='ja'){ST.ja=v;const y=scrollY;dibujaJunta();return scrollTo(0,y)}if(a==='jre')return pintaJunta();if(a==='jfull')return document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(a==='jmat')return irPend('mat',id);if(a==='jp')return await irPend(v,id);
-    if(a==='vista'){ST.vista=v;return pintaInicio()}
-    if(a==='acover')return verAcomodo(v);if(a==='acoimp')return imprimeAcomodo(v);if(a==='acousa')return usaAcomodo(v);
+    if(a==='vista'){if(v!==ST.vista){if(!cierraIng())return;ST.lmP='';ST.lmF=false;ST.jf='';ST.ja='';ST.hk=''}ST.vista=v;return pintaInicio()}
+    if(a==='espver')return verEsp(v);if(a==='espadd')return dlgEsp();if(a==='esppon')return ponEspCod(v);if(a==='esplib')return ponEspLibre();if(a==='espdel')return quitaEsp(v);if(a==='acover')return verAcomodo(v);if(a==='acoimp')return imprimeAcomodo(v);if(a==='acousa')return usaAcomodo(v);
     if(a==='ingcrea')return creaDesdeIng();if(a==='ingabre'){ev.preventDefault();return await abreIng(id)}if(a==='ingsube'){ev.preventDefault();return await subeIng(id)}if(a==='ingsuelta'){ST.ingPend=null;return pintaIng()}if(a==='inggua')return await guardaCambiosIng(t);if(a==='ingsale'){if(!dejaIng())return;ING=null;return pintaIng()}
     if(a==='ingcmp')return comparaIng();
     if(a==='ingcsv')return csvIng();
@@ -1186,14 +1269,14 @@ document.addEventListener('click',async ev=>{
     if(a==='xlproy')return excelProy();
     if(a==='ficha')return dlgFicha(id);
     if(a==='gnom')return guardaNombre(id);
-    if(a==='delimg'){if(!confirm('¿Quitar este dibujo?'))return;await del('proy_imagenes','id=eq.'+id);CUR.img=CUR.img.filter(x=>x.id!==id);return vDibujos()}
+    if(a==='delimg'){if(!await autoriza(CUR.p,'Quitar dibujo',[((CUR.img||[]).find(x=>x.id===id)||{}).nombre]))return;await del('proy_imagenes','id=eq.'+id);CUR.img=CUR.img.filter(x=>x.id!==id);return vDibujos()}
     if(a==='etq')return imprimeEtq(v);
     if(a==='etqp')return imprimePz(v);
     if(a==='genpz')return generaPzFis();
     if(a==='usuario')return pideUsuario();
     if(a==='tema'){const r=document.documentElement,n=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=n;localStorage.setItem('proy_tema',n)}
   }catch(e){alert(e.message)}});
-document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset.chg==='estatus'){try{await patch('proy_proyectos','id=eq.'+CUR.p.id,{estatus:t.value});CUR.p.estatus=t.value;toast('Estatus: '+t.value)}catch(e){alert(e.message)}}});
+document.addEventListener('change',async ev=>{const t=ev.target;if(t.dataset.chg==='estatus'){if(!await autoriza(CUR.p,'Cambiar estatus',['De «'+CUR.p.estatus+'» a «'+t.value+'»'])){t.value=CUR.p.estatus;return}try{await patch('proy_proyectos','id=eq.'+CUR.p.id,{estatus:t.value});CUR.p.estatus=t.value;toast('Estatus: '+t.value)}catch(e){alert(e.message)}}});
 async function cargaNombres(){try{(await getAll('proy_nombres?select=codigo,nombre')).forEach(x=>NOMBRES[x.codigo]=x.nombre)}catch(e){}}
 
 /* ---------- Lista de materiales: lo que piden los proyectos contra inventario y compras de Odoo ---------- */
@@ -1202,7 +1285,7 @@ const RX_MP=/MP-\d{2}-[0-9A-Z]+/;
 async function cargaLM(cab){
     const [mats,pzs,unid,proys,iv]=await Promise.all([getAll('proy_materiales?select=*&order=id'),getAll('proy_piezas?select=id,proyecto_id,material,espesor,ancho,alto,total,material_codigo&order=id'),getAll('proy_unidades?select=proyecto_id,etapa&order=id'),getAll('proy_proyectos?select=*&order=creado.desc'),get('woods_reporte?id=eq.inventario_mp&select=datos,actualizado'),cargaCat()]);
     ST.proys=proys;ST.unid=unid;LM={cab,mats,pzs,unid,inv:iv&&iv[0]?iv[0].datos:null,act:iv&&iv[0]?iv[0].actualizado:null};
-    LM.prod={};LM.oc={};if(LM.inv){LM.inv.prod.forEach(x=>LM.prod[x.c]=x);const lim=new Date(Date.now()-30*864e5).toISOString().slice(0,10);LM.inv.oc.forEach(x=>{if(x.e==='ok'&&x.f&&x.f<lim)x.e='vieja'});LM.inv.oc.forEach(x=>(LM.oc[x.c]=LM.oc[x.c]||[]).push(x));Object.values(LM.oc).forEach(l=>l.sort((a,b)=>String(a.f||'9').localeCompare(String(b.f||'9'))))}}
+    LM.prod={};LM.oc={};if(LM.inv){LM.inv.prod.concat(LM.inv.comp||[]).forEach(x=>LM.prod[x.c]=x);const lim=new Date(Date.now()-30*864e5).toISOString().slice(0,10);LM.inv.oc.forEach(x=>{if(x.e==='ok'&&x.f&&x.f<lim)x.e='vieja'});LM.inv.oc.forEach(x=>(LM.oc[x.c]=LM.oc[x.c]||[]).push(x));Object.values(LM.oc).forEach(l=>l.sort((a,b)=>String(a.f||'9').localeCompare(String(b.f||'9'))))}}
 async function pintaLM(){
   const cab='<h1>Lista de materiales</h1><div class="muted">Lo que necesita cada proyecto activo, lo que hay en el almacén, lo que ya está pedido en Odoo y lo que falta comprar.</div>'+vistaTabs();
   $('#app').innerHTML=cab+'<p class="muted">Cargando…</p>';
@@ -1216,10 +1299,10 @@ function porGastar(p,cod){const us=LM.unid.filter(u=>u.proyecto_id===p.id);if(!u
 /* necesidades de un proyecto: con código de Odoo, por ligar, y cosas del modelo que no se controlan aquí */
 function necesita(p){const con={},sin=[],otros=[],ms=LM.mats.filter(m=>m.proyecto_id===p.id),ps=LM.pzs.filter(z=>z.proyecto_id===p.id);
   const suma=(c,q)=>con[c]=(con[c]||0)+q;let tablero=false;
-  ms.forEach(m=>{const s=String(m.seccion||''),c=(String(m.descripcion||'').match(RX_MP)||[])[0],q=+m.cantidad||0;if(/^(MELAMINA|MADERA)/i.test(s))tablero=true;
+  ms.forEach(m=>{const s=String(m.seccion||''),ce=esEsp(m)?codEsp(m.descripcion):null,c=ce&&LM.prod[ce]?ce:(String(m.descripcion||'').match(RX_MP)||[])[0],q=+m.cantidad||0;if(/^(MELAMINA|MADERA)/i.test(s))tablero=true;
     if(c)suma(c,q);else if(/del modelo/i.test(s))otros.push(m);else if(q>0)sin.push({k:'m:'+m.id,n:m.descripcion,u:m.unidad||'',q})});
-  if(!tablero){const G={};ps.forEach(z=>{const cod=z.material_codigo||'',k=cod||(z.material||'Sin material')+'|'+(z.espesor==null?'':z.espesor),g=G[k]=G[k]||{cod,mat:z.material||'Sin material',mn:z.material,esp:z.espesor,m2:0};g.m2+=(z.ancho||0)*(z.alto||0)*(z.total||0)/1e6});
-    Object.keys(G).forEach(k=>{const g=G[k];if(!g.m2)return;const c=catDe(g.cod),a=c&&c.hoja_ancho&&c.hoja_alto?c.hoja_ancho*c.hoja_alto:2.9768,q=Math.ceil(g.m2*1.2/a);if(g.cod)suma(g.cod,q);else sin.push({k:'p:'+k,n:g.mat+(g.esp?' '+f1(g.esp)+' mm':''),u:'hoja',q,mat:g.mn,esp:g.esp})})}
+  if(!tablero){const G={};ps.forEach(z=>{const cod=z.material_codigo||'',k=cod||(z.material||'Sin material')+'|'+(z.espesor==null?'':z.espesor),g=G[k]=G[k]||{cod,mat:z.material||'Sin material',mn:z.material,esp:z.espesor,m2:0,pz:[]};g.pz.push(z);g.m2+=(z.ancho||0)*(z.alto||0)*(z.total||0)/1e6});
+    Object.keys(G).forEach(k=>{const g=G[k];if(!g.m2)return;const c=catDe(g.cod),ok=c&&c.hoja_ancho&&c.hoja_alto,q=optHojas(g.pz,ok?+c.hoja_ancho:1.22,ok?+c.hoja_alto:2.44).tot;if(g.cod)suma(g.cod,q);else sin.push({k:'p:'+k,n:g.mat+(g.esp?' '+f1(g.esp)+' mm':''),u:'hoja',q,mat:g.mn,esp:g.esp})})}
   const lista=Object.keys(con).map(c=>{const r=porGastar(p,c);return{c,q:Math.ceil(con[c]*r-1e-9),tot:con[c]}});
   return{lista,sin,otros,calc:!tablero&&ps.length>0,vacio:!ms.length&&!ps.length}}
 /* reparte inventario y compras: primero el proyecto que empieza antes */
@@ -1251,7 +1334,7 @@ function dibujaLM(){const C=LM.calc=calculaLM(),sel=ST.lmP||'',soloF=!!ST.lmF,si
     if(L.length)h+='<table><tr><th>Material</th><th>Unidad</th><th class="n">Se necesita</th><th class="n">Del almacén</th><th class="n">De compras</th><th>Orden de compra</th><th class="n">Falta comprar</th></tr>'+L.map(x=>'<tr><td><span class="muted mono" style="font-size:11px">'+esc(x.c)+'</span> '+esc(nomMP(x.c))+' <a href="#" class="muted" style="font-size:11px" data-act="lmdes" data-id="'+p.id+'" data-c="'+esc(x.c)+'" title="Quita este producto para elegir otro">cambiar</a>'+(x.q<x.tot?'<div class="muted" style="font-size:11px">de '+f1(x.tot)+' en total; el resto ya se usó</div>':'')+'</td><td>'+esc(uniMP(x.c))+'</td>'+num(f1(x.q))+num(f1(x.inv))+num(f1(x.oc))+'<td style="font-size:12px">'+(x.ocs.map(o=>txOC(o,p.inicio)).join('')||'<span class="muted">—</span>')+'</td>'+cf(x.falta)+'</tr>').join('')+'</table>';
     else if(n.vacio)h+='<div class="muted">Este proyecto no tiene piezas ni materiales.</div>';else if(soloF)h+='<div class="muted">Nada pendiente de lo que está ligado a Odoo.</div>';
     if(n.sin.length)h+='<h3 class="lm-sin" style="margin:12px 0 4px;font-size:14px">Por ligar a un producto de Odoo</h3><table><tr><th>Material del proyecto</th><th>Unidad</th><th class="n">Se necesita</th><th>Producto de Odoo</th></tr>'+n.sin.map((s,i)=>'<tr><td>'+esc(s.n)+'</td><td>'+esc(s.u)+'</td>'+num(f1(s.q))+'<td><select class="isel" style="max-width:360px" data-lml="'+i+'" data-id="'+p.id+'">'+op+'</select></td></tr>').join('')+'</table>';
-    if(n.calc)h+='<div class="muted" style="font-size:12px;margin-top:6px">Este desglose no trae requisición: las hojas se calculan con las piezas (+20% de desperdicio). No incluye cintilla ni herrajes.</div>';
+    if(n.calc)h+='<div class="muted" style="font-size:12px;margin-top:6px">Este desglose no trae requisición: las hojas salen de acomodar las piezas en la hoja (sierra 4 mm, despunte 10 mm). No incluye cintilla ni herrajes.</div>';
     if(n.otros.length)h+='<div class="muted" style="font-size:12px;margin-top:6px">Del dibujo, sin control de inventario: '+n.otros.map(m=>esc(m.descripcion)+' ×'+f1(m.cantidad)).join(', ')+'</div>';
     h+='</div>'});
   if(!C.R.length)h+='<div class="empty">No hay proyectos activos.</div>';
@@ -1260,15 +1343,16 @@ function dibujaLM(){const C=LM.calc=calculaLM(),sel=ST.lmP||'',soloF=!!ST.lmF,si
   $('#lm-p').onchange=e=>{ST.lmP=e.target.value;dibujaLM()};$('#lm-f').onchange=e=>{ST.lmF=e.target.checked;dibujaLM()};
   document.querySelectorAll('[data-lmd]').forEach(i=>i.onchange=async()=>{const p=ST.proys.find(x=>x.id===i.dataset.id),k=i.dataset.lmd,v=i.value||null,ini=k==='inicio'?v:p.inicio,fin=k==='entrega'?v:p.entrega;
     if(ini&&fin&&ini>fin){alert('El inicio no puede ser después de la terminación.');i.value=p[k]||'';return}
+    if(!await autoriza(p,'Cambiar fecha',[(k==='inicio'?'Inicio':'Terminación')+': '+(fmtF(p[k])||'vacío')+' → '+(fmtF(v)||'vacío')])){i.value=p[k]||'';return}
     try{await patch('proy_proyectos','id=eq.'+p.id,{[k]:v});p[k]=v;toast('Fecha guardada');dibujaLM()}catch(e){i.value=p[k]||'';alert('No se guardó: '+e.message)}});
   document.querySelectorAll('[data-lml]').forEach(s=>s.onchange=()=>ligaMP(s))}
 async function ligaMP(s){const cod=s.value;if(!cod)return;const r=LM.calc.R.find(x=>x.p.id===s.dataset.id),x=r.n.sin[+s.dataset.lml];
-  if(!confirm('¿Ligar «'+x.n+'» de '+r.p.nombre+' con '+nomMP(cod)+' ('+cod+')?')){s.value='';return}
+  if(!await autoriza(r.p,'Ligar material',['«'+x.n+'» con '+nomMP(cod)+' ('+cod+')'])){s.value='';return}
   try{if(x.k.startsWith('m:')){const m=LM.mats.find(y=>y.id===x.k.slice(2)),d=m.descripcion+' ('+cod+')';await patch('proy_materiales','id=eq.'+m.id,{descripcion:d});m.descripcion=d}
     else{const mio=z=>z.proyecto_id===r.p.id&&!z.material_codigo&&(z.material||null)===(x.mat||null)&&(z.espesor==null?null:z.espesor)===(x.esp==null?null:x.esp);
       await patch('proy_piezas','proyecto_id=eq.'+r.p.id+'&material_codigo=is.null&material='+(x.mat?'eq.'+encodeURIComponent(x.mat):'is.null')+'&espesor='+(x.esp==null?'is.null':'eq.'+x.esp),{material_codigo:cod});LM.pzs.filter(mio).forEach(z=>z.material_codigo=cod)}
     toast('Material ligado');dibujaLM()}catch(e){s.value='';alert('No se guardó: '+e.message)}}
-async function desligaMP(pid,cod){const p=ST.proys.find(x=>x.id===pid);if(!confirm('¿Quitar '+nomMP(cod)+' ('+cod+') de '+p.nombre+' para elegir otro producto?'))return;
+async function desligaMP(pid,cod){const p=ST.proys.find(x=>x.id===pid);if(!await autoriza(p,'Quitar material',[nomMP(cod)+' ('+cod+'), para elegir otro producto']))return;
   try{for(const m of LM.mats.filter(m=>m.proyecto_id===pid&&(String(m.descripcion||'').match(RX_MP)||[])[0]===cod)){const d=m.descripcion.replace('('+cod+')','').replace(cod,'').trim()||nomMP(cod);await patch('proy_materiales','id=eq.'+m.id,{descripcion:d});m.descripcion=d}
     const zs=LM.pzs.filter(z=>z.proyecto_id===pid&&z.material_codigo===cod);if(zs.length){await patch('proy_piezas','proyecto_id=eq.'+pid+'&material_codigo=eq.'+cod,{material_codigo:null});zs.forEach(z=>z.material_codigo=null)}
     dibujaLM()}catch(e){alert('No se guardó: '+e.message)}}
@@ -1458,7 +1542,7 @@ function dibujaJunta(){const C=LM.calc=calculaLM(),L=C.R.map(evalua),O={no:0,rie
 async function irPend(act,id){if(act==='ing')return abreIng(id);if(act==='mat'){ST.lmP=id||'';ST.lmF=false;ST.vista='mat';return pintaLM()}await abrir(id);if(act==='edit')dlgEditar()}
 function boot(){const th=localStorage.getItem('proy_tema');if(th)document.documentElement.dataset.theme=th;usuarioBtn();const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);cargaNombres().then(()=>{m?abrir(m[1]):cargaInicio()})}
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);if(!m&&CUR)home()});
-setInterval(()=>{if(document.hidden||$('#modal').classList.contains('on')||document.activeElement&&document.activeElement.tagName==='INPUT')return;if(CUR&&ST.tab==='tablero')abrir(CUR.p.id)},60000);
+setInterval(()=>{if(document.hidden||$('#auto')||$('#modal').classList.contains('on')||document.activeElement&&document.activeElement.tagName==='INPUT')return;if(CUR&&ST.tab==='tablero')abrir(CUR.p.id)},60000);
 boot();
 
 </script></body></html>

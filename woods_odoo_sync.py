@@ -63,7 +63,18 @@ def inventario(x):
               {"fields": ["default_code", "name", "uom_id"]})
     if not prods:
         raise RuntimeError("Odoo no devolvio productos MP-*")
-    cod = {p["id"]: p["default_code"].strip() for p in prods}
+    # otros productos que Woods compra (cajas, taquetes, pegamento...): los de la empresa que se pueden comprar
+    # y los que ya compro alguna vez. Van aparte en "comp" para el boton Agregar de Ingenieria.
+    ya = {p["id"] for p in prods}
+    comprados = {l["product_id"][0] for l in x("purchase.order.line", "search_read",
+                 [[("company_id", "=", COMPANY_WOODS), ("state", "!=", "cancel"), ("product_id", "!=", False)]],
+                 {"fields": ["product_id"]})}
+    otros = [p for p in x("product.product", "search_read",
+             [["&", "&", ("default_code", "!=", False), ("type", "!=", "service"), "|", ("id", "in", list(comprados)),
+               "&", ("company_id", "=", COMPANY_WOODS), ("purchase_ok", "=", True)]],
+             {"fields": ["default_code", "name", "uom_id"]}) if p["id"] not in ya and p["default_code"].strip()]
+    cod_mp = {p["id"]: p["default_code"].strip() for p in prods}
+    cod = {**cod_mp, **{p["id"]: p["default_code"].strip() for p in otros}}
     hay = {}
     for q in x("stock.quant", "search_read",
                [[("product_id", "in", list(cod)), ("company_id", "=", COMPANY_WOODS), ("location_id.usage", "=", "internal"),
@@ -81,13 +92,14 @@ def inventario(x):
         factor = l["product_uom_qty"] / l["product_qty"] if l["product_qty"] else 1   # a la unidad del producto
         oc.append({"c": cod[l["product_id"][0]], "o": l["order_id"][1].split(" ")[0], "p": round(pend * factor, 2),
                    "f": (l["date_planned"] or "")[:10] or None, "e": "ok" if l["state"] in ("purchase", "done") else "cot"})
-    datos = {"prod": [{"c": p["default_code"].strip(), "n": " ".join((p["name"] or "").split()),
-                       "u": (p["uom_id"] or [0, ""])[1], "i": round(hay.get(p["default_code"].strip(), 0), 2)} for p in prods],
-             "oc": oc, "te": tiempos_entrega(x, cod)}
+    ficha = lambda p: {"c": p["default_code"].strip(), "n": " ".join((p["name"] or "").split()),
+                       "u": (p["uom_id"] or [0, ""])[1], "i": round(hay.get(p["default_code"].strip(), 0), 2)}
+    datos = {"prod": [ficha(p) for p in prods], "comp": [ficha(p) for p in otros],
+             "oc": oc, "te": tiempos_entrega(x, cod_mp)}
     sb("POST", "woods_reporte?on_conflict=id",
        {"id": "inventario_mp", "datos": datos, "archivo": "Odoo", "actualizado": datetime.now(timezone.utc).isoformat()},
        {"Prefer": "resolution=merge-duplicates,return=minimal"})
-    print(f"inventario_mp: {len(prods)} productos, {len(oc)} renglones de compra por recibir")
+    print(f"inventario_mp: {len(prods)} productos MP, {len(otros)} de otras compras, {len(oc)} renglones de compra por recibir")
 
 
 def main():
