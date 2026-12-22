@@ -10,6 +10,7 @@ import requests
 ODOO = "https://swmvt24-swmvt.odoo.com"
 DB = "swmvt24-swmvt-swmvt-12590405"
 SUP = "https://xzwlbrirzfogbqhywtvj.supabase.co"
+HERRAJE_TIPO = {"MP-18": "jaladera", "MP-19": "corredera", "MP-20": "bisagra"}
 CATEG = "ALMACEN GENERAL / MATERIA PRIMA / MADERA"
 
 
@@ -65,6 +66,11 @@ def main():
     prods = o.execute_kw(DB, uid, pw, "product.template", "search_read",
                          [[["categ_id.complete_name", "=", CATEG], ["default_code", "=like", "MP-1_-%"], ["active", "=", True]]],
                          {"fields": ["default_code", "name", "company_id", "uom_id"]})
+    herr = o.execute_kw(DB, uid, pw, "product.template", "search_read",
+                        [["|", "|", ["default_code", "=like", "MP-18-%"], ["default_code", "=like", "MP-19-%"], ["default_code", "=like", "MP-20-%"],
+                          ["active", "=", True]]],
+                        {"fields": ["default_code", "name", "company_id", "uom_id"]})
+    prods = prods + herr
     ahora = datetime.datetime.now(datetime.timezone.utc).isoformat()
     filas = []
     for p in prods:
@@ -74,6 +80,8 @@ def main():
             f = {"codigo": c, "nombre": nombre, "tipo": "melamina", **parse_melamina(nombre), "ancho": None, "calibre": None}
         elif c.startswith("MP-16-"):
             f = {"codigo": c, "nombre": nombre, "tipo": "canto", **parse_canto(nombre), "espesor": None, "hoja_ancho": None, "hoja_alto": None}
+        elif c[:5] in HERRAJE_TIPO:
+            f = {"codigo": c, "nombre": nombre, "tipo": HERRAJE_TIPO[c[:5]], "espesor": None, "hoja_ancho": None, "hoja_alto": None, "ancho": None, "calibre": None}
         else:
             continue
         f["empresa"] = p["company_id"][1] if p["company_id"] else None
@@ -81,7 +89,8 @@ def main():
         f["actualizado"] = ahora
         filas.append(f)
     mel = sum(1 for f in filas if f["tipo"] == "melamina")
-    print(f"Odoo: {mel} melaminas y {len(filas) - mel} cantos")
+    can = sum(1 for f in filas if f["tipo"] == "canto")
+    print(f"Odoo: {mel} melaminas, {can} cantos y {len(filas) - mel - can} herrajes")
     if "--dry-run" in sys.argv:
         for f in filas:
             print(f["codigo"], f["tipo"], f["espesor"], f["hoja_ancho"], f["hoja_alto"], f["ancho"], f["calibre"], "|", f["nombre"])
