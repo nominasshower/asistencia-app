@@ -379,6 +379,23 @@ function resumenProy(p){const E=etapasDe(p),us=ST.unid.filter(u=>u.proyecto_id==
   us.forEach(u=>{if(!u.etapa||!(u.etapa in c))c.ini++;else c[u.etapa]++});
   const tot=us.length;let sc=0;us.forEach(u=>{sc+=idxE(p,u.etapa)+1});
   return{c,tot,pct:tot?Math.round(sc/(tot*E.length)*100):0,fin:tot?c[E[E.length-1]]:0,E}}
+/* fecha probable de término: ritmo = avance / días trabajados (lunes a sábado) desde el inicio de producción */
+const aDia=s=>new Date(String(s).slice(0,10)+'T12:00:00Z');
+function habiles(a,b){let n=0;for(let d=aDia(a),f=aDia(b);d<=f;d.setUTCDate(d.getUTCDate()+1))if(d.getUTCDay()!==0)n++;return n}
+function sumaHab(a,n){const d=aDia(a);let c=d.getUTCDay()!==0?1:0;while(c<n){d.setUTCDate(d.getUTCDate()+1);if(d.getUTCDay()!==0)c++}return d.toISOString().slice(0,10)}
+/* {t: texto, c: ''|'ok'|'warn'|'bad'} */
+function estima(p,pct,tot){const h=hoy();
+  if(!tot)return{t:'Sin muebles para estimar',c:''};
+  if(pct>=100)return{t:'Terminado',c:'ok'};
+  if(!p.inicio)return{t:'Captura el inicio de producción para estimar el término',c:''};
+  if(p.inicio>h)return{t:'Inicia el '+fmtF(p.inicio),c:''};
+  const lleva=habiles(p.inicio,h),plan=p.entrega?habiles(p.inicio,p.entrega):0,debe=plan?Math.min(100,Math.round(lleva/plan*100)):null;
+  const meta=debe!=null?' · hoy debería ir en '+debe+'% y va en '+pct+'%':'';
+  if(!pct)return{t:'Sin avance todavía: aún no hay fecha estimada'+meta,c:debe>=25?'bad':''};
+  const fin=sumaHab(p.inicio,Math.ceil(lleva*100/pct)),f=fin<h?h:fin;
+  let t='Término estimado '+fmtF(f),c='';
+  if(p.entrega){const atr=f>p.entrega?habiles(p.entrega,f)-1:0;c=atr>0?'bad':'ok';t+=atr>0?' · '+atr+' día(s) hábil(es) tarde':' · a tiempo'}
+  return{t:t+meta+(pct<10?' · con tan poco avance es apenas orientativo':''),c}}
 function vistaTabs(){return '<div class="tabs" style="margin-top:6px"><button class="tab'+(ST.vista!=='ing'&&ST.vista!=='mat'?' on':'')+'" data-act="vista" data-v="proy">Proyectos</button><button class="tab'+(ST.vista==='ing'?' on':'')+'" data-act="vista" data-v="ing">Ingeniería</button><button class="tab'+(ST.vista==='mat'?' on':'')+'" data-act="vista" data-v="mat">Lista de materiales</button></div>'}
 let ING=null;
 async function cargaCat(){if(ST.cat!==undefined)return ST.cat;try{await get('proy_piezas?select=veta&limit=1');ST.hasVeta=true}catch(e){ST.hasVeta=false}try{ST.cat=await getAll('proy_catalogo?select=*&order=nombre')}catch(e){ST.cat=null}return ST.cat}
@@ -645,7 +662,7 @@ function pintaInicio(){
     return '<div class="card" data-act="abrir" data-id="'+p.id+'"><div class="row"><span class="mono">'+esc(p.codigo)+'</span><span>'+(p.estatus!=='activo'?'<span class="tag '+(p.estatus==='terminado'?'ok':'warn')+'">'+esc(p.estatus)+'</span> ':'')+'<span class="tag">'+esc(p.tipo||'')+'</span></span></div>'+
     '<h3>'+esc(p.nombre)+'</h3><div class="muted" style="font-size:13px">'+esc(p.cliente||'Sin cliente')+'</div><div class="seg">'+seg+'</div>'+
     '<div class="row"><span><b style="color:var(--ink)">'+r.pct+'%</b> · '+r.fin+' de '+r.tot+' muebles terminados</span><span>'+(r.c.ini?r.c.ini+' sin iniciar':'')+'</span></div>'+
-    '<div class="row" style="margin-top:4px"><span>'+(p.inicio?'Inicio '+fmtF(p.inicio)+' · ':'')+(p.entrega?'Entrega '+fmtF(p.entrega):'Sin fecha de entrega')+'</span>'+(tarde?'<span class="tag bad">vencido</span>':'')+'</div></div>'}).join('')+'</div>';
+    '<div class="row" style="margin-top:4px"><span>'+(p.inicio?'Inicio '+fmtF(p.inicio)+' · ':'')+(p.entrega?'Entrega '+fmtF(p.entrega):'Sin fecha de entrega')+'</span>'+(tarde?'<span class="tag bad">vencido</span>':'')+'</div>'+(p.estatus==='activo'?(()=>{const e=estima(p,r.pct,r.tot);return '<div class="msg '+e.c+'" style="font-size:12px;font-weight:400">'+esc(e.t)+'</div>'})():'')+'</div>'}).join('')+'</div>';
   $('#app').innerHTML=h;const q2=$('#q');if(q2)q2.oninput=e=>{ST.q=e.target.value;const pos=e.target.selectionStart;pintaInicio();const n=$('#q');n.focus();n.setSelectionRange(pos,pos)}}
 
 /* ---------- Nuevo proyecto / actualizar desglose ---------- */
@@ -747,7 +764,7 @@ function progreso(){const {p,unidades}=CUR,E=etapasDe(p);let s=0;unidades.forEac
 function pintaProy(){
   const {p,unidades}=CUR,E=etapasDe(p),pct=progreso(),fin=unidades.filter(u=>u.etapa===E[E.length-1]).length;
   const T=[['tablero','Tablero'],['muebles','Muebles'],['corte','Lista de corte'],['materiales','Materiales'],['dibujos','Dibujos'],['etiquetas','Etiquetas'],['historial','Historial']];
-  let h='<div class="muted" style="cursor:pointer" data-act="home">← Todos los proyectos</div><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1>'+esc(p.nombre)+'</h1><div class="muted">'+esc(p.cliente||'Sin cliente')+' · '+esc(p.tipo||'')+' · <span class="mono">'+esc(p.codigo)+'</span>'+(p.inicio?' · Inicio '+fmtF(p.inicio):'')+(p.entrega?' · Entrega '+fmtF(p.entrega):'')+(p.inicio&&p.entrega?' · '+Math.round((Date.parse(p.entrega)-Date.parse(p.inicio))/864e5)+' días':'')+'</div></div>'+
+  let h='<div class="muted" style="cursor:pointer" data-act="home">← Todos los proyectos</div><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1>'+esc(p.nombre)+'</h1><div class="muted">'+esc(p.cliente||'Sin cliente')+' · '+esc(p.tipo||'')+' · <span class="mono">'+esc(p.codigo)+'</span>'+(p.inicio?' · Inicio '+fmtF(p.inicio):'')+(p.entrega?' · Entrega '+fmtF(p.entrega):'')+(p.inicio&&p.entrega?' · '+Math.round((Date.parse(p.entrega)-Date.parse(p.inicio))/864e5)+' días':'')+'</div>'+(()=>{const e=estima(p,pct,unidades.length);return '<div class="msg '+e.c+'" style="font-size:13px" title="Ritmo desde el inicio de producción, de lunes a sábado; todas las etapas pesan igual">'+esc(e.t)+'</div>'})()+'</div>'+
   '<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="est" data-chg="estatus" class="btn">'+['activo','pausado','terminado'].map(s=>'<option'+(p.estatus===s?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="btn" data-act="editar">Editar datos</button><button class="btn" data-act="actdes">⬆ Actualizar desglose</button><button class="btn bad" data-act="borrar" title="Borra el proyecto con sus muebles, piezas y avances">🗑 Eliminar</button></div></div>'+
   '<div class="kpis"><div class="kpi" data-act="kpi" data-v="gral"><small>Avance general</small><b>'+pct+'%</b></div><div class="kpi" data-act="kpi" data-v="fin"><small>Muebles terminados</small><b>'+fin+' <span class="muted" style="font-size:16px">de '+unidades.length+'</span></b></div>'+
   E.map(e=>'<div class="kpi" data-act="kpi" data-v="'+e+'" style="border-top:3px solid '+ED[e].c+'"><small>'+ED[e].ok+'</small><b>'+unidades.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length+'</b></div>').join('')+'</div>'+
