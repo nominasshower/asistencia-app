@@ -84,7 +84,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 #print-sheet{display:none}
 .nmc{cursor:pointer}.nmc:hover b{text-decoration:underline}.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.gal .g{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px}.gal img,.fimg{width:100%;background:#fff;border-radius:6px;object-fit:contain;max-height:260px}.fimg{max-height:420px;margin-bottom:8px}
 .etq{width:4in;height:2in;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.08in .12in;gap:2px;font-family:Arial,sans-serif;background:#fff;color:#000;border:1px dashed #bbb;page-break-after:always;text-align:center}
-.etq .r{font-size:10px;font-weight:600}.etq .i{font-size:20px;font-weight:900;letter-spacing:2px}.etq .nm{font-size:13px;font-weight:700}.etq svg{max-width:3.6in;height:.7in}
+.etq .r{font-size:10px;font-weight:600}.etq .pr{font-size:12px;font-weight:800;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.u .up{font-size:11.5px;color:var(--c1);font-weight:600;margin:1px 0 2px}.etq .i{font-size:20px;font-weight:900;letter-spacing:2px}.etq .nm{font-size:13px;font-weight:700}.etq svg{max-width:3.6in;height:.7in}
 @media print{.top,.tabs,.bar,.scan,.btn,#modal,#toast{display:none!important}}
 @media(max-width:700px){.kpi b{font-size:22px}.dlg{padding:12px}}
 .visor{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.92);display:flex;flex-direction:column}.visor .vbar{display:flex;gap:8px;justify-content:flex-end;padding:8px;flex-wrap:wrap}.visor .vbar a{text-decoration:none}.visor .vimg{flex:1;overflow:auto;text-align:center}.visor img{max-width:100%;max-height:100%;background:#fff;cursor:zoom-in}.visor img.z{max-width:none;max-height:none;width:1600px;cursor:zoom-out}.fimg,.gal img{cursor:zoom-in}
@@ -487,11 +487,46 @@ function calcFrentes(){ING.fr={};ING.fx={};ING.d.muebles.forEach(m=>{const geos=
 const cantoCfg=cod=>{const c=catDe(cod)||{},u=(ING&&ING.cfgC&&ING.cfgC[cod])||{};return{gr:u.gr!=null?u.gr:(+c.calibre||0),sob:u.sob!=null?u.sob:25.4,mer:u.mer!=null?u.mer:1.075}};
 /* medida de corte: se le resta el grosor de la cinta a cada lado con canto (lados largos bajan el ancho; lados cortos bajan el largo) */
 const corteDe=p=>{const l=ladosDe(p),g=p.ccod?cantoCfg(p.ccod).gr:0,a=p.alto||0,b=p.ancho||0;return{alto:Math.round((a-g*(l[2]+l[3]))*100)/100,ancho:Math.round((b-g*(l[0]+l[1]))*100)/100}};
+/* ---------- Acomodo de piezas en la hoja: cortes de lado a lado, respeta veta, sierra y despunte ---------- */
+const DESP=20,ACO={};
+const cfgMel=c=>{const u=(ING&&ING.cfgC&&ING.cfgC[c])||{};return{des:u.des!=null?u.des:DESP}};
+const cfgSie=()=>{const u=(ING&&ING.cfgC&&ING.cfgC._sierra)||{};return{sie:u.sie!=null?u.sie:4,ori:u.ori!=null?u.ori:10}};
+function acomoda(items,W,H,k){ /* W = ancho de hoja, H = largo (la veta corre a lo largo); la sierra se suma a cada pieza y a la hoja */
+  W+=k;H+=k;const A=items.reduce((s,p)=>s+(p.w+k)*(p.h+k),0),min=Math.ceil(A/(W*H)-1e-9);
+  const corre=(ord,punto,parte)=>{const hs=[];for(const p of ord){let b=null;const ops=[[p.w+k,p.h+k,0]];if(p.rot&&p.w!==p.h)ops.push([p.h+k,p.w+k,1]);
+      const ve=(hi,L)=>L.forEach((f,i)=>ops.forEach(([w,h,r])=>{const dw=f.w-w,dh=f.h-h;if(dw<-1e-6||dh<-1e-6)return;const s=punto===0?Math.min(dw,dh):punto===1?f.w*f.h-w*h:Math.max(dw,dh);if(!b||s<b.s-1e-9)b={s,hi,i,w,h,r,f}}));
+      hs.forEach((q,hi)=>ve(hi,q.libre));if(!b){hs.push({libre:[{x:0,y:0,w:W,h:H}],pz:[]});ve(hs.length-1,hs[hs.length-1].libre)}
+      const q=hs[b.hi],f=b.f,dw=f.w-b.w,dh=f.h-b.h,vert=parte===0?dw>dh:parte===1?dw<=dh:Math.max(dw*f.h,b.w*dh)>=Math.max(dh*f.w,dw*b.h);q.libre.splice(b.i,1);
+      const n=vert?[{x:f.x+b.w,y:f.y,w:dw,h:f.h},{x:f.x,y:f.y+b.h,w:b.w,h:dh}]:[{x:f.x+b.w,y:f.y,w:dw,h:b.h},{x:f.x,y:f.y+b.h,w:f.w,h:dh}];n.forEach(r=>{if(r.w>k+20&&r.h>k+20)q.libre.push(r)});
+      q.pz.push({x:f.x,y:f.y,w:b.w-k,h:b.h-k,p})}
+    return hs};
+  const ult=h=>h.length?h[h.length-1].pz.reduce((s,p)=>s+p.w*p.h,0):0,mejor=(a,b)=>!b||a.length<b.length||a.length===b.length&&ult(a)<ult(b);
+  const O=[(a,b)=>b.w*b.h-a.w*a.h,(a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h,(a,b)=>b.h-a.h||b.w-a.w,(a,b)=>b.w-a.w||b.h-a.h,(a,b)=>b.w+b.h-a.w-a.h];let M=null,G=null;
+  O.forEach(o=>{const l=items.slice().sort(o);for(let s=0;s<3;s++)for(let c=0;c<3;c++){const r=corre(l,s,c);if(mejor(r,M)){M=r;G=[l,s,c]}}});
+  let z=7;const az=()=>(z=(z*16807)%2147483647)/2147483647,t0=Date.now();for(let i=0;i<60&&M&&M.length>min&&Date.now()-t0<400;i++){const l=G[0].slice();for(let j=0;j<Math.max(2,l.length*.08);j++){const a=Math.floor(az()*l.length),b=Math.floor(az()*l.length);[l[a],l[b]]=[l[b],l[a]]}const r=corre(l,G[1],G[2]);if(mejor(r,M)){M=r;G=[l,G[1],G[2]]}}
+  return M||[]}
+/* acomodo de una melamina del proyecto abierto: {n, des, hojas, no} */
+function acomodoDe(x){const {sie,ori}=cfgSie(),W=x.hw*1000-2*ori,H=x.hh*1000-2*ori,it=[],no=[];
+  ING.d.piezas.forEach(p=>{if(p.mcod!==x.cod)return;const c=corteDe(p),v=vetaDe(p),w=v==='ancho'?c.alto:c.ancho,h=v==='ancho'?c.ancho:c.alto,rot=v==='no';if(!w||!h)return;
+    const cabe=(w<=W&&h<=H)||(rot&&h<=W&&w<=H);for(let i=0;i<Math.round(p.total||0);i++)(cabe?it:no).push({w,h,rot,n:p.componente,m:p.mueble})});
+  const k=[W,H,sie].concat(it.map(p=>p.w+'x'+p.h+(p.rot?'r':''))).join();if(!ACO[x.cod]||ACO[x.cod].k!==k){const hs=acomoda(it,W,H,sie);ACO[x.cod]={k,hs}}
+  const hs=ACO[x.cod].hs,m2=it.reduce((s,p)=>s+p.w*p.h/1e6,0),a=x.hw*x.hh;let j=0;/* nombres al día aunque el acomodo venga de memoria */
+  return{n:hs.length,no,hs,m2,W,H,ori,des:x.m2?Math.max(0,Math.floor((hs.length*a/x.m2-1)*1000)/10):0,uso:hs.length?Math.round(m2/(hs.length*a)*100):0}}
+function celAcomodo(x){const a=acomodoDe(x);if(!a.n&&!a.no.length)return'—';return (a.n?'<b>'+a.n+' hojas</b> <span class="muted">('+f1(a.des)+'%)</span><br><button class="btn sm" data-act="acover" data-v="'+esc(x.cod)+'">Ver acomodo</button>'+(x.hojas!==a.n&&!a.no.length?' <button class="btn sm" data-act="acousa" data-v="'+esc(x.cod)+'" title="Pone ese desperdicio para pedir '+a.n+' hojas">Usar</button>':''):'')+(a.no.length?'<div class="bad" style="font-size:12px;color:var(--bad)">'+(a.no.length===1?'1 pieza no cabe':a.no.length+' piezas no caben')+' en esta hoja y no están contadas:<br>'+[...new Set(a.no.map(p=>p.m+' · '+p.n+' '+f1(p.h)+' × '+f1(p.w)))].slice(0,4).map(esc).join('<br>')+'</div>':'')}
+function svgHoja(q,x,a,i){const W=x.hw*1000,H=x.hh*1000,o=a.ori;return '<svg viewBox="0 0 '+H+' '+W+'" style="width:100%;display:block;background:#efe6d6;border:1px solid #8a7355" role="img" aria-label="Hoja '+(i+1)+'"><rect x="'+o+'" y="'+o+'" width="'+(H-2*o)+'" height="'+(W-2*o)+'" fill="none" stroke="#b9a37f" stroke-width="3" stroke-dasharray="14 10"/>'+
+  q.pz.map(p=>{const X=p.y+o,Y=p.x+o,w=p.h,h=p.w,v=h>w*1.4,L=v?h:w,S=v?w:h,t=Math.min(44,S*.42,L/9),med=f1(Math.round(w*10)/10)+' × '+f1(Math.round(h*10)/10),cx=X+w/2,cy=Y+h/2,dos=S>t*2.7;return '<g><title>'+esc(p.p.m+' · '+p.p.n+' · '+med+' mm')+'</title><rect x="'+X+'" y="'+Y+'" width="'+w+'" height="'+h+'" fill="#d9a873" stroke="#5a3d22" stroke-width="3"/>'+(t>=12?'<text transform="translate('+cx+' '+cy+')'+(v?' rotate(-90)':'')+'" text-anchor="middle" font-family="Arial" font-size="'+t+'" fill="#2a1d14">'+(dos?'<tspan x="0" dy="-.25em" font-weight="bold">'+med+'</tspan><tspan x="0" dy="1.15em" font-size="'+t*.72+'">'+esc(String(p.p.n).slice(0,24))+'</tspan>':'<tspan x="0" dy=".35em">'+med+'</tspan>')+'</text>':'')+'</g>'}).join('')+'</svg>'}
+const melDe=c=>reqIng().mat.find(x=>x.cod===c);
+function hojasHtml(x,a){return a.hs.map((q,i)=>{const m=q.pz.reduce((s,p)=>s+p.w*p.h/1e6,0);return '<div style="margin:12px 0;break-inside:avoid"><div style="font-size:13px;margin-bottom:4px"><b>Hoja '+(i+1)+' de '+a.n+'</b> · '+q.pz.length+' piezas · se aprovecha '+Math.round(m/(x.hw*x.hh)*100)+'%</div>'+svgHoja(q,x,a,i)+'</div>'}).join('')}
+const cabAco=(x,a)=>{const s=cfgSie();return esc(x.nombre)+' · hoja '+(+x.hw).toFixed(2)+' × '+(+x.hh).toFixed(2)+' m · '+a.n+' hojas · se aprovecha '+a.uso+'% · sierra '+f1(s.sie)+' mm · despunte '+f1(s.ori)+' mm por orilla'};
+function verAcomodo(c){const x=melDe(c);if(!x)return;const a=acomodoDe(x);modal('<div style="display:flex;gap:8px;align-items:center"><h2 style="flex:1;margin:0">Acomodo en la hoja</h2><button class="btn" data-act="acoimp" data-v="'+esc(c)+'">🖨 Imprimir</button><button class="btn" data-act="cerrar">Cerrar</button></div><div class="muted" style="font-size:13px;margin-top:6px">'+cabAco(x,a)+'. La veta va a lo largo de la hoja. Pasa el cursor por una pieza para ver de qué mueble es.</div>'+hojasHtml(x,a));const d=$('#modal .dlg');if(d)d.style.maxWidth='980px'}
+function imprimeAcomodo(c){const x=melDe(c);if(!x)return;const a=acomodoDe(x),w=window.open('','_blank');if(!w)return alert('El navegador bloqueó la ventana para imprimir.');w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>Acomodo '+esc(c)+'</title><style>body{font-family:Arial;margin:14px}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}@page{size:landscape;margin:10mm}</style><h2 style="margin:0">'+esc(ING.destino?ING.destino.nombre:ING.archivo)+'</h2><div>'+cabAco(x,a)+'</div>'+hojasHtml(x,a));w.document.close();setTimeout(()=>w.print(),400)}
+function usaAcomodo(c){const x=melDe(c);if(!x)return;(ING.cfgC[c]=ING.cfgC[c]||{}).des=acomodoDe(x).des;ING.sucio=true;pintaReq()}
+
 function reqIng(){const mat={},can={};let sin=0,sinC=0;
   ING.d.piezas.forEach(p=>{const tot=p.total||0;if(!p.mcod){sin+=tot}else{const c=catDe(p.mcod),x=mat[p.mcod]=mat[p.mcod]||{cod:p.mcod,nombre:c?c.nombre:p.mcod,m2:0,hw:c&&c.hoja_ancho||1.22,hh:c&&c.hoja_alto||2.44,def:!(c&&c.hoja_ancho)};const ct=corteDe(p);x.m2+=ct.ancho*ct.alto*tot/1e6}
     const l=ladosDe(p),cf=p.ccod?cantoCfg(p.ccod):{sob:25.4,mer:1.075,gr:0},ct=corteDe(p),mm=((l[0]+l[1])*(ct.alto+cf.sob)+(l[2]+l[3])*(ct.ancho+cf.sob))*tot; /* método del Excel: + sobrante por lado */if(!mm)return;if(!p.ccod){sinC+=mm/1000;return}
     const c=catDe(p.ccod),y=can[p.ccod]=can[p.ccod]||Object.assign({cod:p.ccod,nombre:c?c.nombre:p.ccod,m:0},cf);y.m+=mm/1000});
-  Object.values(mat).forEach(x=>x.hojas=Math.ceil(x.m2*1.2/(x.hw*x.hh)));return{mat:Object.values(mat),can:Object.values(can),sin,sinC}}
+  Object.values(mat).forEach(x=>{x.des=cfgMel(x.cod).des;x.hojas=Math.ceil(x.m2*(1+x.des/100)/(x.hw*x.hh)-1e-9)});return{mat:Object.values(mat),can:Object.values(can),sin,sinC}}
 const celCorte=(z,k)=>{const c=corteDe(z)[k];return f1(c)+(Math.abs(c-(z[k]||0))>0.001?'<div class="muted" style="font-size:11px" title="Medida del modelo; se descontó el grosor de la cinta">modelo '+f1(z[k])+'</div>':'')};
 /* herrajes: la cantidad se propone por las puertas y cajones de cada mueble (se puede escribir); el producto sale del catálogo de Odoo */
 const HER=[['bis','bisagra','Bisagras'],['jal','jaladera','Jaladeras'],['cor','corredera','Correderas (juegos)']];
@@ -510,7 +545,7 @@ function herBox(){const d=ING.d,hayCat=ST.cat&&ST.cat.some(x=>x.tipo==='bisagra'
   (dib.length?'<div class="muted" style="font-size:12px;margin-top:4px">Herrajes que trae el dibujo: '+dib.map(m=>esc(m.descripcion)+' ×'+f1(m.cantidad)).join(', ')+'</div>':'')+'</div>'}
 function pintaReq(){const el=$('#ing-req');if(!el)return;const r=reqIng();
   el.innerHTML='<h2>Requisición estimada</h2>'+
-  (r.mat.length?'<table><tr><th>Melamina</th><th class="n">m² de piezas</th><th class="n">Hoja</th><th class="n">Hojas (+20% desperdicio)</th></tr>'+r.mat.map(x=>'<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td class="n">'+f1(Math.round(x.m2*100)/100)+'</td><td class="n">'+'<select class="isel" data-ihoja="'+esc(x.cod)+'">'+optsHoja(+x.hw,+x.hh)+'</select>'+(x.def?' *':'')+'</td><td class="n"><b>'+x.hojas+'</b></td></tr>').join('')+'</table>':'<div class="muted">Elige la melamina para ver las hojas.</div>')+
+  (r.mat.length?'<table><tr><th>Melamina</th><th class="n">m² de piezas</th><th class="n">Hoja</th><th class="n" title="Se suma a los m² de las piezas para saber cuántas hojas pedir">Desperdicio (%)</th><th class="n">Hojas a pedir</th><th class="n" title="Hojas que salen al acomodar las piezas una por una">Acomodo calculado</th></tr>'+r.mat.map(x=>'<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td class="n">'+f1(Math.round(x.m2*100)/100)+'</td><td class="n">'+'<select class="isel" data-ihoja="'+esc(x.cod)+'">'+optsHoja(+x.hw,+x.hh)+'</select>'+(x.def?' *':'')+'</td><td class="n"><input type="number" class="inum" step="0.1" min="0" data-cfg="'+esc(x.cod)+'" data-k="des" value="'+x.des+'"></td><td class="n"><b>'+x.hojas+'</b></td><td class="n">'+celAcomodo(x)+'</td></tr>').join('')+'</table><div class="muted" style="font-size:12px;margin-top:6px">Acomodo: ancho de sierra <input type="number" class="inum" style="width:60px" step="0.1" min="0" data-cfg="_sierra" data-k="sie" value="'+cfgSie().sie+'"> mm · despunte por orilla <input type="number" class="inum" style="width:60px" step="1" min="0" data-cfg="_sierra" data-k="ori" value="'+cfgSie().ori+'"> mm. Respeta la veta y solo usa cortes de lado a lado. No cuenta piezas echadas a perder: deja algo de margen.</div>':'<div class="muted">Elige la melamina para ver las hojas.</div>')+
   (r.can.length?'<table style="margin-top:10px"><tr><th>Canto (cintilla)</th><th class="n" title="Espesor de la cinta: se descuenta a la medida de corte de cada lado con canto">Grosor (mm)</th><th class="n" title="Milímetros que se suman a cada lado al contar los metros">Sobrante por lado (mm)</th><th class="n" title="Factor de merma">Merma ×</th><th class="n">Metros</th><th class="n">A pedir (ml)</th></tr>'+r.can.map(x=>{const inp=(k,v,st)=>'<input type="number" class="inum" step="'+st+'" min="0" data-cfg="'+esc(x.cod)+'" data-k="'+k+'" value="'+v+'">';return '<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td class="n">'+inp('gr',x.gr,'0.01')+'</td><td class="n">'+inp('sob',x.sob,'0.1')+'</td><td class="n">'+inp('mer',x.mer,'0.001')+'</td><td class="n">'+f1(Math.round(x.m*10)/10)+'</td><td class="n"><b>'+f1(Math.ceil(x.m*x.mer))+'</b></td></tr>'}).join('')+'</table><div class="muted" style="font-size:12px;margin-top:4px">Escribe el grosor de la cinta (por ejemplo 0.45 o 2): se le resta a la medida de corte de cada lado con canto. Metros = (largo del lado + sobrante) × piezas; se pide con la merma.</div>':'')+
   (()=>{const h=herTot();return h.lista.length?'<table style="margin-top:10px"><tr><th>Herraje</th><th class="n">Cantidad</th></tr>'+h.lista.map(x=>'<tr><td><span class="muted">'+esc(x.cod)+'</span> '+esc(x.nombre)+'</td><td class="n"><b>'+f1(x.cant)+'</b></td></tr>').join('')+'</table>':''})()+(herTot().sin?'<div class="warnbox">'+f1(herTot().sin)+' herraje(s) sin producto elegido.</div>':'')+
   (r.sin?'<div class="warnbox">'+f1(r.sin)+' pieza(s) sin melamina elegida.</div>':'')+(r.sinC?'<div class="warnbox">'+f1(Math.round(r.sinC*10)/10)+' m de canto sin tipo de canto elegido.</div>':'')+
@@ -700,7 +735,7 @@ async function armaExport(src){
   const s1=wb.addWorksheet('Desglose de Gabinetes');const h1=['Item','Tipo','Nombre','Cantidad de Muebles','Color','Desglose'].concat(M.map(m=>m.nombre),C.map(c=>c.nombre));
   s1.addRow(h1).eachCell(c=>xs(c,{f:XC.nar,fc:'FFFFFFFF',b:true,w:true}));
   src.muebles.forEach((mu,i)=>{const ps=P.filter(z=>z.mueble===mu.nombre);const row=s1.addRow([i+1,mu.tipo||'Mueble',mu.nombre,mu.cantidad||1,(ps.find(z=>z.material)||{}).material||mu.material||'',ps.length?1:'PTE'].concat(
-    M.map(m=>r2(ps.filter(z=>z.material_codigo===m.cod).reduce((s,z)=>s+z.m2,0)*1.2/area(m))),C.map(c=>r2(ps.filter(z=>z.canto_codigo===c.cod).reduce((s,z)=>s+z.ml*z.mer,0)))));
+    M.map(m=>r2(ps.filter(z=>z.material_codigo===m.cod).reduce((s,z)=>s+z.m2,0)*(Math.round(10000+(src.des&&src.des[m.cod]!=null?src.des[m.cod]:20)*100)/10000)/area(m))),C.map(c=>r2(ps.filter(z=>z.canto_codigo===c.cod).reduce((s,z)=>s+z.ml*z.mer,0)))));
     row.eachCell((c,k)=>xs(c,{h:k===3||k===5?'left':'center',n:k>6?'0.00':undefined}))});
   const nr=s1.rowCount;const tr=s1.addRow(['Total','','','','',''].concat(M.map((m,k)=>({formula:'SUM('+s1.getColumn(7+k).letter+'2:'+s1.getColumn(7+k).letter+nr+')'})),C.map((c,k)=>({formula:'SUM('+s1.getColumn(7+M.length+k).letter+'2:'+s1.getColumn(7+M.length+k).letter+nr+')'}))));
   tr.eachCell(c=>xs(c,{b:true,f:XC.narC,n:'0.00'}));s1.columns.forEach((c,k)=>c.width=k===2?34:k===4?30:k<6?11:16);s1.getRow(1).height=42;
@@ -737,8 +772,8 @@ async function armaExport(src){
         set(6,z.espesor||'',{f:XC.narC,n:'0.0 "mm"'});set(7,z.ancho,{f:XC.narC,n:'0.00'});set(8,z.alto,{f:XC.narC,n:'0.00'});set(9,z.cant,{f:XC.narC});
         set(10,{formula:'I'+rr+'*$P$'+t,result:z.total},{f:XC.narC});
         set(11,A&&z.nC?z.nC:null,{f:XC.ros,b:true});set(12,A&&z.nL?z.nL:null,{f:XC.ros,b:true});set(13,B&&z.nC?z.nC:null,{f:XC.ros,b:true});set(14,B&&z.nL?z.nL:null,{f:XC.ros,b:true});
-        set(15,{formula:'(G'+rr+'*H'+rr+'/1000000)*J'+rr+'*1.2',result:r2(z.m2*1.2)},{f:XC.narC,n:'0.00'});
-        set(16,{formula:'O'+rr+'/('+hj[0]+'*'+hj[1]+')',result:r2(z.m2*1.2/(hj[0]*hj[1]))},{f:XC.narC,n:'0.00'});
+        set(15,{formula:'(G'+rr+'*H'+rr+'/1000000)*J'+rr+'*'+(Math.round(10000+(src.des&&src.des[z.material_codigo]!=null?src.des[z.material_codigo]:20)*100)/10000),result:r2(z.m2*(Math.round(10000+(src.des&&src.des[z.material_codigo]!=null?src.des[z.material_codigo]:20)*100)/10000))},{f:XC.narC,n:'0.00'});
+        set(16,{formula:'O'+rr+'/('+hj[0]+'*'+hj[1]+')',result:r2(z.m2*(Math.round(10000+(src.des&&src.des[z.material_codigo]!=null?src.des[z.material_codigo]:20)*100)/10000)/(hj[0]*hj[1]))},{f:XC.narC,n:'0.00'});
         [[18,'G','K'],[19,'H','L'],[21,'G','M'],[22,'H','N']].forEach(([k,d,n])=>set(k,{formula:'(('+d+rr+'+'+z.sob+')/1000)*'+n+rr},{f:XC.verC,n:'0.00',bd:false}));
         set(20,{formula:'(R'+rr+'+S'+rr+')*J'+rr+'*'+z.mer},{f:XC.verC,n:'0.00',bd:false});set(23,{formula:'(U'+rr+'+V'+rr+')*J'+rr+'*'+z.mer},{f:XC.verC,n:'0.00',bd:false});
         set(29,z.veta||'',{sz:9});set(30,ladosLimpio(z.canto_lados),{sz:9,h:'left'})});
@@ -758,16 +793,16 @@ async function armaExport(src){
   [['Nombre del proyecto:',src.nombre],['Fecha:',new Date().toISOString().slice(0,10)],['Solicitante:','Ingeniería'],['Nombre:',localStorage.getItem('proy_usuario')||''],['No. De Requisición:','']].forEach(x=>{const rw=s4.addRow(x);rw.getCell(1).font={bold:true}});
   s4.addRow([]);s4.addRow(['','No.','Descripción','Unidad','Cantidad Solicitada','Proveedor','No. Cotización']).eachCell(c=>xs(c,{f:XC.nar,fc:'FFFFFFFF',b:true}));
   let n=0;const sec=(s,items)=>items.forEach((it,i)=>s4.addRow([i===0?s:'',++n,it[0],it[1],it[2],'','']).eachCell({includeEmpty:true},(c,k)=>xs(c,{h:k===3?'left':'center',b:k===1})));
-  if(src.conCodigos)sec('MADERA',M.map(m=>['TABLERO '+m.nombre+' '+m.hoja[0].toFixed(2)+' M X '+m.hoja[1].toFixed(2)+' M','PIEZA',Math.ceil(m.m2*1.2/area(m))]).concat(C.map(c=>[c.nombre,'ML',Math.ceil(c.ml*(c.mer||1.075))])));
+  if(src.conCodigos)sec('MADERA',M.map(m=>['TABLERO '+m.nombre+' '+m.hoja[0].toFixed(2)+' M X '+m.hoja[1].toFixed(2)+' M','PIEZA',Math.ceil(m.m2*(Math.round(10000+(src.des&&src.des[m.cod]!=null?src.des[m.cod]:20)*100)/10000)/area(m)-1e-9)]).concat(C.map(c=>[c.nombre,'ML',Math.ceil(c.ml*(c.mer||1.075))])));
   const S={};(src.extra||[]).forEach(x=>(S[x.seccion||'OTROS']=S[x.seccion||'OTROS']||[]).push([x.descripcion,x.unidad||'',x.cantidad]));Object.keys(S).forEach(s=>sec(s.toUpperCase(),S[s]));
-  s4.addRow([]);s4.addRow(['','','Tableros con 20% de desperdicio; cintilla como en el Excel (sobrante por lado y merma indicados; medidas de corte ya sin el grosor de la cinta). Generado desde Proyectos · Modul Woods.']).getCell(3).font={italic:true,size:9};
+  s4.addRow([]);s4.addRow(['','','Tableros con el desperdicio capturado en Ingeniería; cintilla como en el Excel (sobrante por lado y merma indicados; medidas de corte ya sin el grosor de la cinta). Generado desde Proyectos · Modul Woods.']).getCell(3).font={italic:true,size:9};
   const buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   a.download='Desglose - '+String(src.nombre||'proyecto').replace(/[\\/:*?"<>|]/g,'')+'.xlsx';if(!window.__noDescarga)a.click();return buf}
 
 function excelIng(){if(!ING)return;const d=datosIng();const nom=d.nombre||ING.archivo.replace(/\.(xlsx?|step|stp|dxf)$/i,'');
-  return armaExport({nombre:nom,muebles:d.muebles,piezas:d.piezas,extra:d.materiales.filter(m=>m.fijo||!/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')),conCodigos:d.piezas.some(z=>z.material_codigo)}).catch(e=>alert(e.message))}
-function excelProy(){const con=CUR.piezas.some(z=>z.material_codigo);
-  return armaExport({nombre:CUR.p.nombre,muebles:CUR.muebles.map(m=>({nombre:m.nombre,tipo:m.tipo,cantidad:m.cantidad,material:m.material,ancho:m.ancho,alto:m.alto,prof:m.prof})),
+  const des={};d.piezas.forEach(z=>{if(z.material_codigo)des[z.material_codigo]=cfgMel(z.material_codigo).des});return armaExport({des,nombre:nom,muebles:d.muebles,piezas:d.piezas,extra:d.materiales.filter(m=>m.fijo||!/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')),conCodigos:d.piezas.some(z=>z.material_codigo)}).catch(e=>alert(e.message))}
+async function excelProy(){const con=CUR.piezas.some(z=>z.material_codigo),des={};try{const g=await get(TAB_ING+'?proyecto_id=eq.'+CUR.p.id+'&select=cfg:datos->cfgC'),c=g&&g[0]&&g[0].cfg||{};Object.keys(c).forEach(k=>{if(c[k]&&c[k].des!=null)des[k]=c[k].des})}catch(e){}
+  return armaExport({des,nombre:CUR.p.nombre,muebles:CUR.muebles.map(m=>({nombre:m.nombre,tipo:m.tipo,cantidad:m.cantidad,material:m.material,ancho:m.ancho,alto:m.alto,prof:m.prof})),
     piezas:CUR.piezas.map(z=>Object.assign({},z,{mueble:(mueble(z.mueble_id)||{}).nombre||z.bloque})),extra:CUR.mats.filter(m=>!con||!/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')),conCodigos:con}).catch(e=>alert(e.message))}
 
 function pintaInicio(){
@@ -931,6 +966,7 @@ function pzTag(u){if(!CUR.pf||!CUR.pf.length)return '';const a=CUR.pf.filter(x=>
 function mueble(id){return CUR.muebles.find(m=>m.id===id)}
 
 /* Tablero */
+const refP=()=>CUR.p.nombre+(CUR.p.orden_odoo?' · '+CUR.p.orden_odoo:'');
 function vTablero(){
   const {p,unidades}=CUR,E=etapasDe(p);
   const cols=[{k:null,n:'Por iniciar',c:'#9aa7c4'}].concat(E.map(e=>({k:e,n:ED[e].ok,c:ED[e].c})));
@@ -938,7 +974,7 @@ function vTablero(){
   if(!unidades.length)h+='<div class="empty">Este proyecto no tiene muebles todavía. Usa <b>⬆ Actualizar desglose</b> para subir el Excel.</div>';
   else h+='<div class="kan">'+cols.map(c=>{const us=unidades.filter(u=>(u.etapa||null)===c.k);
     return '<div class="col"><h4><span>'+esc(c.n)+'</span><b style="background:'+c.c+'">'+us.length+'</b></h4>'+us.map(u=>{const m=mueble(u.mueble_id);const sg=sigEtapa(p,u),an=antEtapa(p,u);
-      return '<div class="u" style="border-left-color:'+c.c+'"><div class="c">'+esc(u.codigo)+'</div>'+nmc(m)+(m&&m.cantidad>1?' <span class="muted">'+u.num+'/'+m.cantidad+'</span>':'')+(m&&m.pendiente?' <span class="tag warn">sin desglose</span>':'')+pzTag(u)+
+      return '<div class="u" style="border-left-color:'+c.c+'"><div class="c">'+esc(u.codigo)+'</div><div class="up">'+esc(refP())+'</div>'+nmc(m)+(m&&m.cantidad>1?' <span class="muted">'+u.num+'/'+m.cantidad+'</span>':'')+(m&&m.pendiente?' <span class="tag warn">sin desglose</span>':'')+pzTag(u)+
       '<div class="a">'+(u.etapa?'<button class="btn sm" data-act="ant" data-id="'+u.id+'" title="Regresar">◀</button>':'')+(sg?'<button class="btn sm pri" data-act="sig" data-id="'+u.id+'">'+ED[sg].n+' ▶</button>':'<span class="tag ok">listo</span>')+'</div></div>'}).join('')+'</div>'}).join('')+'</div>';
   $('#tabbody').innerHTML=h;const s=$('#scan');if(s){s.focus();s.onkeydown=e=>{if(e.key==='Enter'){escanea(s.value.trim());s.value=''}};$('#est-sel').onchange=e=>ST.est=e.target.value}}
 async function escanea(code){
@@ -988,7 +1024,7 @@ function vCorte(){
   let h='<div class="bar"><select id="mf"><option value="">Todos los muebles</option>'+mn.map(n=>'<option'+(mf===n?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select><button class="btn" data-act="xlproy">⬇ Excel de desglose</button><button class="btn" data-act="csv">⬇ Descargar CSV</button><button class="btn" data-act="imp">🖨 Imprimir</button></div>';
   gruposCorte().forEach(g=>{const pz=g.pz.filter(z=>!mf||(mueble(z.mueble_id)||{}).nombre===mf).sort((a,b)=>(a.bloque||'').localeCompare(b.bloque||''));if(!pz.length)return;
     const tot=pz.reduce((s,z)=>s+z.total,0),m2=pz.reduce((s,z)=>s+z.ancho*z.alto*z.total/1e6,0),hj=hojaDe(g.mat,g.esp);
-    h+='<div class="box"><h2>'+esc(g.mat)+(g.esp?' · '+g.esp+' mm':'')+'</h2><div class="muted" style="margin-bottom:8px">'+f1(tot)+' piezas · '+f1(m2)+' m² netos'+(hj&&hj.area&&!mf?' · mínimo '+Math.ceil(m2*1.2/hj.area)+' hojas con 20% de desperdicio ('+f1(hj.area)+' m² c/u) · requisitadas '+hj.req:'')+'</div>'+
+    h+='<div class="box"><h2>'+esc(g.mat)+(g.esp?' · '+g.esp+' mm':'')+'</h2><div class="muted" style="margin-bottom:8px">'+f1(tot)+' piezas · '+f1(m2)+' m² netos'+(hj&&hj.area&&!mf?' · '+f1(hj.req)+' hojas requisitadas de '+f1(hj.area)+' m² ('+(hj.req*hj.area>=m2?Math.round((hj.req*hj.area/m2-1)*100)+'% de desperdicio':'NO ALCANZAN')+')':'')+'</div>'+
     '<div style="overflow-x:auto"><table><tr><th>Mueble</th><th>Componente</th><th class="n">Largo</th><th class="n">Ancho</th><th class="n">Cant. x mueble</th><th class="n">Total</th>'+(extra?'<th>Veta</th><th>Canto</th><th>Lados con canto</th>':'')+'</tr>'+
     pz.map(z=>'<tr><td>'+(mueble(z.mueble_id)?nmc(mueble(z.mueble_id)):esc(z.bloque))+'</td><td>'+esc(z.componente)+'</td><td class="n">'+f1(z.alto)+'</td><td class="n">'+f1(z.ancho)+'</td><td class="n">'+f1(z.cant)+'</td><td class="n"><b>'+f1(z.total)+'</b></td>'+(extra?'<td>'+esc(z.veta||'')+'</td><td>'+esc(nomCanto(z.canto_codigo))+'</td><td>'+esc(z.canto_lados||'')+'</td>':'')+'</tr>').join('')+'</table></div></div>'});
   $('#tabbody').innerHTML=h;const s=$('#mf');if(s)s.onchange=e=>{ST.mf=e.target.value;vCorte()}}
@@ -1024,12 +1060,12 @@ function vEtiquetas(){
   $('#tabbody').innerHTML=h;const s=$('#pzm');if(s)s.onchange=e=>ST.pzm=e.target.value;const z=$('#pzs');if(z)z.onchange=e=>ST.pzs=e.target.value}
 async function cargaBarcode(){if(!window.JsBarcode)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js';s.onload=ok;s.onerror=()=>no(new Error('No cargó el generador de códigos de barras'));document.head.appendChild(s)}).catch(e=>alert(e.message))}
 function lanzaImpresion(sz){const ps=document.createElement('style');ps.id='pstyle';const sm=sz==='2x1';
-  ps.textContent='@page{size:'+(sm?'2in 1in':'4in 2in')+';margin:0}@media print{body>*:not(#print-sheet){display:none!important}#print-sheet{display:block}.etq{border:none}'+(sm?'.etq{width:2in;height:1in;padding:.03in .05in;gap:0}.etq .r{font-size:6.5px}.etq .i{font-size:11px;letter-spacing:1px}.etq .nm{font-size:8px}.etq svg{height:.3in;max-width:1.85in}':'')+'}';
+  ps.textContent='@page{size:'+(sm?'2in 1in':'4in 2in')+';margin:0}@media print{body>*:not(#print-sheet){display:none!important}#print-sheet{display:block}.etq{border:none}'+(sm?'.etq{width:2in;height:1in;padding:.03in .05in;gap:0}.etq .r{font-size:6.5px}.etq .pr{font-size:7.5px}.etq .i{font-size:11px;letter-spacing:1px}.etq .nm{font-size:8px}.etq svg{height:.3in;max-width:1.85in}':'')+'}';
   document.head.appendChild(ps);window.addEventListener('afterprint',()=>{ps.remove();$('#print-sheet').innerHTML=''},{once:true});setTimeout(()=>window.print(),200)}
 async function imprimeEtq(modo){
   await cargaBarcode();
   const us=CUR.unidades.filter(u=>modo==='todas'||!u.etapa);if(!us.length)return toast('No hay etiquetas por imprimir');
-  $('#print-sheet').innerHTML=us.map((u,i)=>{const m=mueble(u.mueble_id);return '<div class="etq"><div class="r">'+esc(CUR.p.nombre.toUpperCase())+' · '+esc((m&&m.tipo)||'')+'</div><div class="i">'+esc(u.codigo)+'</div><svg id="bc'+i+'"></svg><div class="nm">'+esc(mt(m))+(m&&m.cantidad>1?' ('+u.num+' de '+m.cantidad+')':'')+'</div></div>'}).join('');
+  $('#print-sheet').innerHTML=us.map((u,i)=>{const m=mueble(u.mueble_id);return '<div class="etq"><div class="pr">'+esc(refP().toUpperCase())+'</div><div class="r">'+esc((m&&m.tipo)||'')+'</div><div class="i">'+esc(u.codigo)+'</div><svg id="bc'+i+'"></svg><div class="nm">'+esc(mt(m))+(m&&m.cantidad>1?' ('+u.num+' de '+m.cantidad+')':'')+'</div></div>'}).join('');
   us.forEach((u,i)=>{try{JsBarcode('#bc'+i,u.codigo,{format:'CODE128',displayValue:false,height:40,margin:0,width:1.6})}catch(e){}});
   lanzaImpresion('4x2')}
 async function imprimePz(modo){
@@ -1037,7 +1073,7 @@ async function imprimePz(modo){
   const L=(CUR.pf||[]).filter(x=>(modo==='todas'||!x.cortada)&&(!ST.pzm||(mueble((CUR.unidades.find(u=>u.id===x.unidad_id)||{}).mueble_id)||{}).nombre===ST.pzm));
   if(!L.length)return toast('No hay piezas por imprimir');
   $('#print-sheet').innerHTML=L.map((x,i)=>{const u=CUR.unidades.find(y=>y.id===x.unidad_id),m=u&&mueble(u.mueble_id);
-    return '<div class="etq"><div class="r">'+esc((m?mt(m):'')+' · '+(u?u.codigo:''))+'</div><div class="nm">'+esc(x.componente)+' · '+x.num+' de '+x.de+'</div><svg id="pb'+i+'"></svg><div class="r">'+f1(x.ancho)+' × '+f1(x.alto)+' mm'+(x.espesor?' · '+x.espesor+' mm':'')+'</div><div class="r">'+esc(x.material||'')+'</div><div class="i" style="font-size:'+(sm?'9':'15')+'px">'+esc(x.codigo)+'</div></div>'}).join('');
+    return '<div class="etq"><div class="pr">'+esc(refP().toUpperCase())+'</div><div class="r">'+esc((m?mt(m):'')+' · '+(u?u.codigo:''))+'</div><div class="nm">'+esc(x.componente)+' · '+x.num+' de '+x.de+'</div><svg id="pb'+i+'"></svg><div class="r">'+f1(x.ancho)+' × '+f1(x.alto)+' mm'+(x.espesor?' · '+x.espesor+' mm':'')+'</div><div class="r">'+esc(x.material||'')+'</div><div class="i" style="font-size:'+(sm?'9':'15')+'px">'+esc(x.codigo)+'</div></div>'}).join('');
   L.forEach((x,i)=>{try{JsBarcode('#pb'+i,x.codigo,{format:'CODE128',displayValue:false,height:sm?24:34,margin:0,width:sm?1:1.4})}catch(e){}});
   lanzaImpresion(sz)}
 
@@ -1097,7 +1133,7 @@ async function dlgFicha(mid){
   const imgs=(CUR.img||[]).filter(x=>x.mueble_id===mid);let ih='';
   for(const i of imgs){ih+='<img class="fimg" title="Toca para ver en grande, bajar o imprimir" data-n="'+esc(i.nombre||m.nombre)+'" src="'+(await dataImg(i.id))+'" alt="">'}
   const us=unidades.filter(u=>u.mueble_id===mid),pz=piezas.filter(z=>z.mueble_id===mid),f=fr(m);
-  modal('<div style="display:flex;justify-content:space-between;gap:8px"><div><h2 style="margin:0">'+esc(f||m.nombre)+'</h2><div class="mono muted">'+esc(m.nombre)+' · '+esc(m.tipo||'')+'</div></div><button class="btn sm" data-act="cerrar">Cerrar</button></div>'+
+  modal('<div style="display:flex;justify-content:space-between;gap:8px"><div><h2 style="margin:0">'+esc(f||m.nombre)+'</h2><div style="color:var(--c1);font-weight:600">'+esc(refP())+'</div><div class="mono muted">'+esc(m.nombre)+' · '+esc(m.tipo||'')+'</div></div><button class="btn sm" data-act="cerrar">Cerrar</button></div>'+
   (CUR.img===null?'':ih||'<div class="muted" style="margin:10px 0">Sin dibujo de referencia para este mueble. Se puede agregar en la pestaña Dibujos (o sacarlo del archivo STEP).</div>')+
   '<label>Nombre fácil (se recuerda para otros proyectos con el mismo código)</label><div style="display:flex;gap:6px"><input type="text" id="fnm" value="'+esc(f)+'" placeholder="Ej. Sink Base 33 pulg"><button class="btn pri" data-act="gnom" data-id="'+m.id+'">Guardar</button></div>'+
   '<div class="muted" style="margin:10px 0">'+[m.material,m.ancho?f1(m.ancho)+' × '+f1(m.alto)+(m.prof?' × '+f1(m.prof):'')+' mm':'',m.cantidad+' pieza(s) de este mueble',m.pendiente?'sin desglose':''].filter(Boolean).map(esc).join(' · ')+'</div>'+
@@ -1141,6 +1177,7 @@ document.addEventListener('click',async ev=>{
     if(a==='lmxl')return excelLM();if(a==='lmre')return pintaLM();if(a==='lmk')return kpiLM(v);if(a==='hk'){if(v==='mu'||v==='fin')ST.hk=ST.hk===v?'':v;else{ST.hk='';ST.filtro=v==='venc'?'vencido':'activo'}return pintaInicio()}if(a==='lmdes'){ev.preventDefault();return desligaMP(t.dataset.id,t.dataset.c)}
     if(a==='jk'){ST.jf=ST.jf===v?'':v;return dibujaJunta()}if(a==='ja'){ST.ja=v;const y=scrollY;dibujaJunta();return scrollTo(0,y)}if(a==='jre')return pintaJunta();if(a==='jfull')return document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(a==='jmat')return irPend('mat',id);if(a==='jp')return await irPend(v,id);
     if(a==='vista'){ST.vista=v;return pintaInicio()}
+    if(a==='acover')return verAcomodo(v);if(a==='acoimp')return imprimeAcomodo(v);if(a==='acousa')return usaAcomodo(v);
     if(a==='ingcrea')return creaDesdeIng();if(a==='ingabre'){ev.preventDefault();return await abreIng(id)}if(a==='ingsube'){ev.preventDefault();return await subeIng(id)}if(a==='ingsuelta'){ST.ingPend=null;return pintaIng()}if(a==='inggua')return await guardaCambiosIng(t);if(a==='ingsale'){if(!dejaIng())return;ING=null;return pintaIng()}
     if(a==='ingcmp')return comparaIng();
     if(a==='ingcsv')return csvIng();
