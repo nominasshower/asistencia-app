@@ -406,7 +406,7 @@ function estima(p,pct,tot){const h=hoy();
   let t='Término estimado '+fmtF(f),c='';
   if(p.entrega){const atr=f>p.entrega?habiles(p.entrega,f)-1:0;c=atr>0?'bad':'ok';t+=atr>0?' · '+atr+' día(s) hábil(es) tarde':' · a tiempo'}
   return{t:t+meta+(pct<10?' · con tan poco avance es apenas orientativo':''),c}}
-function vistaTabs(){return '<div class="tabs" style="margin-top:6px"><button class="tab'+(ST.vista!=='ing'&&ST.vista!=='mat'?' on':'')+'" data-act="vista" data-v="proy">Proyectos</button><button class="tab'+(ST.vista==='ing'?' on':'')+'" data-act="vista" data-v="ing">Ingeniería</button><button class="tab'+(ST.vista==='mat'?' on':'')+'" data-act="vista" data-v="mat">Lista de materiales</button></div>'}
+function vistaTabs(){return '<div class="tabs" style="margin-top:6px"><button class="tab'+(ST.vista==='ing'?' on':'')+'" data-act="vista" data-v="ing">Ingeniería</button><button class="tab'+(ST.vista!=='ing'&&ST.vista!=='mat'?' on':'')+'" data-act="vista" data-v="proy">Proyectos</button><button class="tab'+(ST.vista==='mat'?' on':'')+'" data-act="vista" data-v="mat">Lista de materiales</button></div>'}
 let ING=null;
 async function cargaCat(){if(ST.cat!==undefined)return ST.cat;try{await get('proy_piezas?select=veta&limit=1');ST.hasVeta=true}catch(e){ST.hasVeta=false}try{ST.cat=await getAll('proy_catalogo?select=*&order=nombre')}catch(e){ST.cat=null}return ST.cat}
 const catDe=c=>(ST.cat||[]).find(x=>x.codigo===c);
