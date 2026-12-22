@@ -433,7 +433,7 @@ function dirsPz(p){ /* nombre físico de cada lado de la pieza, visto de frente 
   return{n:[nm(w,-1),nm(w,1),nm(l,-1),nm(l,1)],u:us.slice(0,3).join(' | ')+(us.length>3?' …':'')}}
 const ladTxt=(l,p)=>{const n=p?dirsPz(p).n:['largo 1','largo 2','corto 1','corto 2'];return n.map((x,i)=>(i<2?'▬ ':'▮ ')+x).filter((x,i)=>l[i]).join(', ')};
 function calcFrentes(){ING.fr={};ING.fx={};ING.d.muebles.forEach(m=>{const geos=ING.d.piezas.filter(p=>p.mueble===m.nombre&&p.geo).flatMap(p=>p.geo);if(!geos.length)return;
-  const fr=ING.frMan&&ING.frMan[m.nombre]||adivinaFrente(geos);ING.fr[m.nombre]=fr;ING.fx[m.nombre]=frenteDe(geos,fr)})}
+  const fr=ING.frMan&&ING.frMan[m.nombre]||{eje:2,sig:1}; /* por defecto el frente normal de SolidWorks (+Z); se cambia por mueble */ING.fr[m.nombre]=fr;ING.fx[m.nombre]=frenteDe(geos,fr)})}
 /* cinta: grosor (mm), sobrante por lado (mm) y merma (×); se pueden escribir. Grosor por defecto = el del catálogo (si lo trae) */
 const cantoCfg=cod=>{const c=catDe(cod)||{},u=(ING&&ING.cfgC&&ING.cfgC[cod])||{};return{gr:u.gr!=null?u.gr:(+c.calibre||0),sob:u.sob!=null?u.sob:25.4,mer:u.mer!=null?u.mer:1.075}};
 /* medida de corte: se le resta el grosor de la cinta a cada lado con canto (lados largos bajan el ancho; lados cortos bajan el largo) */
