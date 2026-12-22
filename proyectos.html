@@ -358,7 +358,7 @@ const api=async(m,p,b,pref)=>{
   if(r.status===204)return null;const t=await r.text();return t?JSON.parse(t):null};
 const get=p=>api('GET',p);
 const getAll=async p=>{let o=[],off=0;for(;;){const r=await get(p+(p.includes('?')?'&':'?')+'limit=1000&offset='+off);o=o.concat(r||[]);if(!r||r.length<1000)break;off+=1000}return o};
-const ins=async(t,rows)=>{for(let i=0;i<rows.length;i+=200)await api('POST',t,rows.slice(i,i+200),'return=minimal')};
+const ins=async(t,rows)=>{const ks=[...new Set(rows.flatMap(r=>Object.keys(r)))];rows=rows.map(r=>{const o={};ks.forEach(k=>o[k]=r[k]===undefined?null:r[k]);return o});for(let i=0;i<rows.length;i+=200)await api('POST',t,rows.slice(i,i+200),'return=minimal')};
 const patch=(t,q,b)=>api('PATCH',t+'?'+q,b,'return=minimal');
 const del=(t,q)=>api('DELETE',t+'?'+q);
 
@@ -495,11 +495,77 @@ function pintaReq(){const el=$('#ing-req');if(!el)return;const r=reqIng();
   (r.mat.some(x=>x.def)?'<div class="muted" style="font-size:12px">* Medida de hoja supuesta (1.22 × 2.44 m): el producto de Odoo no la dice. Elige la correcta y queda guardada para la próxima vez.</div>':'')}
 function pintaIng(){
   $('#app').innerHTML='<h1>Ingeniería</h1><div class="muted">Sube el dibujo del mueble o de la cocina y se leen las piezas y medidas directo, sin armar el Excel.</div>'+vistaTabs()+
-  '<div class="box"><div class="drop" id="ing-drop">📐 <b>Sube un dibujo o un Excel</b><br><span style="font-size:12px">STEP o STP (SolidWorks) · DXF (AutoCAD, en texto) · Excel de desglose</span><input type="file" id="ing-f" accept=".step,.stp,.dxf,.xlsx,.xls" hidden></div><div class="muted" style="font-size:12px;margin-top:6px">El archivo se lee en tu navegador; no se guarda hasta que crees el proyecto.</div></div><div id="ing-out"></div>';
+  (ST.ingPend?'<div class="warnbox">Sube el dibujo de <b>'+esc(ST.ingPend.nombre)+'</b>: después revisas y presionas «Guardar cambios» para aplicarlo a ese mismo proyecto. <button class="btn" data-act="ingsuelta">Cancelar</button></div>':'')+'<div class="box"><div class="drop" id="ing-drop">📐 <b>Sube un dibujo o un Excel</b><br><span style="font-size:12px">STEP o STP (SolidWorks) · DXF (AutoCAD, en texto) · Excel de desglose</span><input type="file" id="ing-f" accept=".step,.stp,.dxf,.xlsx,.xls" hidden></div><div class="muted" style="font-size:12px;margin-top:6px">El archivo se lee en tu navegador; no se guarda hasta que crees el proyecto.</div></div><div id="ing-lista"></div><div id="ing-out"></div>';pintaListaIng();
   $('#ing-drop').onclick=()=>$('#ing-f').click();$('#ing-f').onchange=e=>leeIng(e.target.files[0]);if(ING)muestraIng()}
+/* ---------- Ingeniería guardada por proyecto: se puede reabrir, cambiar y volver a guardar sin perder avances ---------- */
+const TAB_ING='proy_ingenieria';
+const snapIng=()=>({d:Object.assign({},ING.d,{imgs:undefined}),base:ING.base,frMan:ING.frMan,custom:ING.custom,glob:ING.glob,cfgC:ING.cfgC,her:ING.her});
+const guardaIng=(pid,arch)=>api('POST',TAB_ING+'?on_conflict=proyecto_id',{proyecto_id:pid,archivo:arch||null,datos:snapIng(),actualizado:new Date().toISOString()},'resolution=merge-duplicates,return=minimal');
+const dejaIng=()=>!(ING&&ING.sucio)||confirm('Tienes cambios de ingeniería sin guardar ('+ING.archivo+'). ¿Salir y perderlos?');
+async function pintaListaIng(){const el=$('#ing-lista');if(!el)return;const ps=ST.proys||[];if(!ps.length){el.innerHTML='';return}
+  let g={},falta=false;try{(await getAll(TAB_ING+'?select=proyecto_id,archivo,actualizado&order=proyecto_id')).forEach(x=>g[x.proyecto_id]=x)}catch(e){falta=true}
+  if(!document.body.contains(el))return;
+  el.innerHTML='<div class="box"><h2>Ya cargados</h2><div class="muted" style="font-size:12px;margin-bottom:6px">Toca un proyecto para abrir su ingeniería, cambiar lo que necesites y guardarlo en el mismo proyecto. Los avances se conservan.</div>'+
+  (falta?'<div class="warnbox">Falta crear la tabla <code>'+TAB_ING+'</code> en Supabase (corre el SQL nuevo). Sin ella la ingeniería no se puede guardar ni reabrir.</div>':'')+
+  '<div style="overflow-x:auto"><table><tr><th>Proyecto</th><th>Dibujo</th><th class="n">Muebles</th><th class="n">Avance</th><th>Última ingeniería</th><th></th></tr>'+ps.map(p=>{const s=g[p.id],r=resumenProy(p),on=ING&&ING.destino&&ING.destino.id===p.id;
+    return '<tr'+(on?' style="background:var(--surface2)"':'')+'><td><a href="#" data-act="'+(s?'ingabre':'ingsube')+'" data-id="'+p.id+'"><b>'+esc(p.nombre)+'</b></a>'+(on?' <span class="tag ok">abierto</span>':'')+'<div class="muted" style="font-size:12px">'+esc(p.codigo)+(p.cliente?' · '+esc(p.cliente):'')+'</div></td><td>'+esc((s&&s.archivo)||p.archivo||'—')+'</td><td class="n">'+r.tot+'</td><td class="n">'+r.pct+'%</td><td>'+(s?fmtF(String(s.actualizado).slice(0,10)):'<span class="muted">Sin guardar: sube su dibujo una vez</span>')+'</td><td style="white-space:nowrap">'+(s?'<button class="btn pri" data-act="ingabre" data-id="'+p.id+'">✏️ Editar</button> ':'')+'<button class="btn" data-act="ingsube" data-id="'+p.id+'" title="Lee un dibujo nuevo o corregido y lo aplica a este proyecto">📐 '+(s?'Dibujo nuevo':'Subir dibujo')+'</button> <button class="btn" data-act="abrir" data-id="'+p.id+'">Ver proyecto</button></td></tr>'}).join('')+'</table></div></div>'}
+async function abreIng(id){
+  if(!dejaIng())return;
+  const [r,p]=await Promise.all([get(TAB_ING+'?proyecto_id=eq.'+id),get('proy_proyectos?id=eq.'+id)]).then(x=>[x[0]&&x[0][0],x[1]&&x[1][0]],e=>{throw new Error(errTablas(e)?'Falta crear la tabla '+TAB_ING+' en Supabase (corre el SQL nuevo).':e.message)});
+  if(!p)throw new Error('No existe ese proyecto');if(!r)return subeIng(id,p);
+  await cargaCat();const s=r.datos;ING={d:s.d,base:s.base||[],frMan:s.frMan||{},custom:s.custom||{},glob:s.glob||{},cfgC:s.cfgC||{},her:s.her||{glob:{},n:{}},imgs:[],archivo:r.archivo||p.archivo||p.nombre,filtro:null,destino:{id:p.id,nombre:p.nombre,codigo:p.codigo}};
+  ST.ingPend=null;calcFrentes();await vaIng();const o=$('#ing-out');if(o)o.scrollIntoView({behavior:'smooth',block:'start'})}
+async function vaIng(){CUR=null;ST.vista='ing';location.hash='#/';await cargaInicio()}
+async function subeIng(id,p){if(!dejaIng())return;p=p||(ST.proys||[]).find(x=>x.id===id)||(CUR&&CUR.p);ING=null;ST.ingPend={id:p.id,nombre:p.nombre,codigo:p.codigo};await vaIng();window.scrollTo({top:0,behavior:'smooth'})}
+/* dibujo nuevo para un proyecto que ya existe: hereda melamina y canto de las piezas que se llamen igual en el mismo mueble */
+async function siembraIng(){const id=ING.destino.id;const [mu,pz]=await Promise.all([getAll('proy_muebles?proyecto_id=eq.'+id+'&order=item'),getAll('proy_piezas?proyecto_id=eq.'+id+'&order=id')]);const n={};mu.forEach(m=>n[m.id]=m.nombre);
+  const t={};pz.forEach(z=>{if(z.material_codigo||z.canto_codigo)t[n[z.mueble_id]+'|'+z.componente]=z});
+  ING.d.piezas.forEach(p=>{const z=t[p.mueble+'|'+p.componente];if(z){p.mcod=z.material_codigo||p.mcod;p.ccod=z.canto_codigo||p.ccod}})}
+/* reparte códigos de etiqueta: la misma pieza conserva su código y su marca de cortada; si cambió medida o material hay que cortarla otra vez */
+function casaPz(rows,viejas){const N=x=>Math.round((+x||0)*100)/100,sg=x=>[x.material||'',N(x.espesor),N(x.alto),N(x.ancho)].join('|'),por={};viejas.forEach(o=>(por[o.unidad_id]=por[o.unidad_id]||[]).push(o));let perdidas=0;const U={};rows.forEach(r=>(U[r.unidad_id]=U[r.unidad_id]||[]).push(r));
+  Object.keys(por).forEach(u=>{if(!U[u])perdidas+=por[u].filter(o=>o.cortada).length});
+  Object.keys(U).forEach(u=>{const nv=U[u],vj=(por[u]||[]).slice().sort((a,b)=>a.num-b.num),pref=nv[0].codigo.replace(/-P\d+$/,''),fin=new Map();
+    const pasa=(ok,igual)=>nv.forEach(r=>{if(fin.has(r))return;const i=vj.findIndex(o=>ok(r,o));if(i<0)return;const o=vj.splice(i,1)[0];if(!igual&&o.cortada)perdidas++;fin.set(r,o);r.id=o.id;r.codigo=o.codigo;r.num=o.num;r.cortada=igual?o.cortada:null;r.usuario=igual?o.usuario:null});
+    pasa((r,o)=>sg(r)===sg(o)&&r.componente===o.componente,true);pasa((r,o)=>sg(r)===sg(o),true);pasa((r,o)=>r.componente===o.componente,false);pasa(()=>true,false);
+    perdidas+=vj.filter(o=>o.cortada).length;let mx=Math.max(0,...(por[u]||[]).map(o=>o.num||0));nv.forEach(r=>{if(!fin.has(r)){r.num=++mx;r.codigo=pref+'-P'+String(mx).padStart(2,'0')}})});
+  return perdidas}
+const delIds=async(t,ids)=>{for(let i=0;i<ids.length;i+=80)await del(t,'id=in.('+ids.slice(i,i+80).join(',')+')')};
+async function guardaCambiosIng(b){
+  const D=ING&&ING.destino;if(!D)return;const pid=D.id,txt=b.textContent;b.disabled=true;b.textContent='Revisando…';
+  try{
+    await get(TAB_ING+'?select=proyecto_id&limit=1').catch(e=>{throw new Error(errTablas(e)?'Falta crear la tabla '+TAB_ING+' en Supabase (corre el SQL nuevo). No se cambió nada.':e.message)});
+    const [mu,un,pz,ma,im]=await Promise.all([getAll('proy_muebles?proyecto_id=eq.'+pid+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+pid+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+pid+'&select=id&order=id'),getAll('proy_materiales?proyecto_id=eq.'+pid+'&select=id&order=id'),getAll('proy_imagenes?proyecto_id=eq.'+pid+'&select=id,hoja&order=id').catch(()=>null)]);
+    let pf=null;try{pf=await getAll('proy_pzfis?proyecto_id=eq.'+pid+'&order=codigo')}catch(e){if(!errTablas(e))throw e}
+    const d=datosIng(),viejo={},carry={};let mx=0;mu.forEach(m=>{if(!viejo[m.nombre])viejo[m.nombre]=m});
+    un.forEach(u=>{const m=mu.find(x=>x.id===u.mueble_id);if(m&&viejo[m.nombre]===m)carry[m.nombre+'|'+u.num]=u;const n=parseInt(String(u.codigo).split('-').pop(),10);if(n>mx)mx=n});
+    const R=filasDesde(d,pid,carry,D.codigo,mx),id={};R.mu.forEach(m=>{const o=viejo[m.nombre];id[m.id]=o?o.id:m.id});
+    const muN=R.mu.filter(m=>!viejo[m.nombre]),muI=R.mu.filter(m=>viejo[m.nombre]),quedan=new Set(Object.values(id)),muX=mu.filter(m=>!quedan.has(m.id));
+    const unF=R.un.map(u=>{const o=un.find(x=>x.codigo===u.codigo);return Object.assign({},u,{mueble_id:id[u.mueble_id],id:o?o.id:u.id,ya:!!o})}),usa=new Set(unF.map(u=>u.id)),unX=un.filter(u=>!usa.has(u.id));
+    R.pz.forEach(z=>z.mueble_id=z.mueble_id?id[z.mueble_id]:null);
+    let rows=[],perd=0;if(pf){rows=filasPzFis(pid,unF,R.pz,null);perd=casaPz(rows,pf)}
+    const avX=unX.filter(u=>u.etapa).length,l=[];
+    if(muN.length)l.push('• Muebles nuevos: '+muN.map(m=>m.nombre).join(', '));
+    if(muX.length)l.push('• Se quitan muebles que ya no están: '+muX.map(m=>m.nombre).join(', '));
+    if(unX.length)l.push('• Se borran '+unX.length+' unidad(es)'+(avX?', '+avX+' CON AVANCE REGISTRADO':''));
+    if(perd)l.push('• '+perd+' pieza(s) ya cortada(s) cambian de medida o material (o ya no van): se desmarcan para cortarlas otra vez');
+    if(!confirm('Guardar la ingeniería en «'+D.nombre+'».\n\nSe actualizan la lista de corte, los materiales y los dibujos. Los avances de los muebles se conservan.'+(l.length?'\n\nOjo:\n'+l.join('\n'):'')+'\n\n¿Continuar?')){b.disabled=false;b.textContent=txt;return}
+    b.textContent='Guardando…';
+    if(muN.length)await ins('proy_muebles',muN);
+    for(const m of muI){const c=Object.assign({},m);delete c.id;delete c.proyecto_id;await patch('proy_muebles','id=eq.'+id[m.id],c)}
+    const nu=unF.filter(u=>!u.ya).map(u=>{const c=Object.assign({},u);delete c.ya;return c});if(nu.length)await ins('proy_unidades',nu);
+    await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);
+    if(pf){for(let i=0;i<rows.length;i+=200)await api('POST','proy_pzfis?on_conflict=codigo',rows.slice(i,i+200),'resolution=merge-duplicates,return=minimal');const s=new Set(rows.map(r=>r.codigo));await delIds('proy_pzfis',pf.filter(o=>!s.has(o.codigo)).map(o=>o.id))}
+    await delIds('proy_piezas',pz.map(z=>z.id));await delIds('proy_materiales',ma.map(z=>z.id));
+    await delIds('proy_unidades',unX.map(u=>u.id));await delIds('proy_muebles',muX.map(m=>m.id));
+    let av='';
+    if(im){const st=ING.d.origen==='STEP',imgs=st?dibujosStep(ING.d.piezas,ING.d.muebles,ING.fr):ING.imgs||[];
+      if(imgs.length)try{await ins('proy_imagenes',filasImg(pid,imgs,R.mu.map(m=>Object.assign({},m,{id:id[m.id]})),d.bloques||[]));await delIds('proy_imagenes',im.filter(i=>st?i.hoja==='STEP':i.hoja!=null).map(i=>i.id))}catch(e){av=' Los dibujos no se actualizaron: '+e.message}}
+    await guardaIng(pid,ING.archivo);await patch('proy_proyectos','id=eq.'+pid,{archivo:ING.archivo,actualizado:new Date().toISOString()});
+    ING.sucio=false;toast('Ingeniería guardada en '+D.nombre+'.'+av,av?7000:2500);return abrir(pid,'corte')
+  }catch(e){b.disabled=false;b.textContent=txt;alert('No se terminó de guardar: '+e.message+'\n\nTus cambios siguen en pantalla; vuelve a intentar.')}}
 async function leeIng(file){
-  if(!file)return;const o=$('#ing-out');o.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'… (los archivos STEP grandes pueden tardar un poco)</p>';
-  try{const [r]=await Promise.all([leeCualquiera(file),cargaCat()]);ING={d:r.d,imgs:r.imgs,archivo:file.name,frMan:{},custom:{},glob:{},filtro:null,cfgC:{},her:{glob:{},n:{}},base:r.d.piezas.slice()};calcFrentes();armaFilas();muestraIng()}catch(e){o.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
+  if(!file||!dejaIng())return;const o=$('#ing-out');o.innerHTML='<p class="muted">Leyendo '+esc(file.name)+'… (los archivos STEP grandes pueden tardar un poco)</p>';
+  try{const [r]=await Promise.all([leeCualquiera(file),cargaCat()]);ING={d:r.d,imgs:r.imgs,archivo:file.name,frMan:{},custom:{},glob:{},filtro:null,cfgC:{},her:{glob:{},n:{}},base:r.d.piezas.slice()};calcFrentes();armaFilas();if(ST.ingPend){ING.destino=ST.ingPend;ST.ingPend=null;await siembraIng();return pintaIng()}muestraIng();pintaListaIng()}catch(e){o.innerHTML='<div class="errbox">No pude leer el archivo: '+esc(e.message)+'</div>'}}
 function opts(tipo,sel){return '<option value="">— elegir —</option>'+(ST.cat||[]).filter(x=>x.tipo===tipo).map(x=>'<option value="'+esc(x.codigo)+'"'+(x.codigo===sel?' selected':'')+'>'+esc(x.nombre)+'</option>').join('')}
 function muestraIng(){
   const {d,archivo,imgs}=ING,o=$('#ing-out');if(!o)return;const hayCat=ST.cat&&ST.cat.length;
@@ -517,11 +583,11 @@ function muestraIng(){
   const todos=d.piezas.map((z,i)=>[z,i]);
   const todo=hayCat?'<div class="bar" style="margin-top:8px;flex-wrap:wrap"><b>General (todos los muebles):</b><label class="muted">Melamina <select id="ing-mall" class="isel">'+opts('melamina',comun(todos,z=>z.mcod))+'</select></label><label class="muted">Canto <select id="ing-call" class="isel">'+opts('canto',comun(todos,z=>z.ccod))+'</select></label><label class="muted">Veta <select id="ing-vall" class="isel">'+optVeta(comun(todos,z=>vetaDe(z))||'')+'<option value="auto">Según posición (vertical en piezas paradas)</option></select></label></div><div class="muted" style="font-size:12px;margin:4px 0 0">Esto se pone en todos los muebles. Si un mueble lleva otra melamina, canto o veta, cámbialo en el encabezado de ese mueble (más abajo): solo cambia ese, y los demás siguen con lo general. Al elegir la melamina se sugiere el canto del mismo color.</div>':
     '<div class="warnbox">'+(ST.cat===null?'Todavía no existe el catálogo de melaminas y cantos en Supabase (falta correr el SQL nuevo).':'El catálogo de melaminas y cantos está vacío: falta copiarlo desde Odoo.')+' Mientras tanto puedes marcar los lados con canto.</div>';
-  o.innerHTML='<div class="box"><h2>'+esc(archivo)+'</h2>'+previewHtml(d,imgs||[])+todo+'<div class="bar"><button class="btn pri" data-act="ingcrea">Crear proyecto con esto</button><span class="muted">o comparar con</span><select id="ing-cmp">'+proys+'</select><button class="btn" data-act="ingcmp">Comparar</button><button class="btn" data-act="ingxl">⬇ Excel de desglose</button><button class="btn" data-act="ingcsv">⬇ CSV de piezas</button></div><div id="ing-cmpout"></div>'+
+  o.innerHTML='<div class="box"><h2>'+esc(archivo)+'</h2>'+previewHtml(d,imgs||[])+todo+'<div class="bar">'+(ING.destino?'<button class="btn pri" data-act="inggua">💾 Guardar cambios en '+esc(ING.destino.nombre)+'</button><button class="btn" data-act="ingsale">Salir</button>':'<button class="btn pri" data-act="ingcrea">Crear proyecto con esto</button>')+'<span class="muted">o comparar con</span><select id="ing-cmp">'+proys+'</select><button class="btn" data-act="ingcmp">Comparar</button><button class="btn" data-act="ingxl">⬇ Excel de desglose</button><button class="btn" data-act="ingcsv">⬇ CSV de piezas</button></div><div id="ing-cmpout"></div>'+
     (d.origen==='STEP'?'<div class="muted" style="font-size:12px;margin-top:6px">Los lados con canto son una propuesta por la posición de cada pieza (el lado que da al frente; los frentes y puertas, los 4). Cada casilla dice qué lado es, visto el mueble de frente (▬ canto largo, ▮ canto corto); «Dónde va» indica si la pieza está a la izquierda, a la derecha, arriba o abajo. Si el frente salió al revés, cámbialo arriba. Lo que corrijas a mano queda marcado.</div>':'')+'</div>'+
     '<div class="box" id="ing-req"></div>'+herBox()+filtroBar+grp+hr;
   pintaReq();
-  o.onchange=ev=>{const t=ev.target,ds=t.dataset;
+  o.onchange=ev=>{const t=ev.target,ds=t.dataset;if(t.id!=='ing-fil'&&t.id!=='ing-cmp')ING.sucio=true;
     const libres=()=>d.piezas.filter(p=>!ING.custom[p.mueble]);
     if(ds.cfg!=null){const k=ds.k,v=parseFloat(t.value),c=ING.cfgC[ds.cfg]=ING.cfgC[ds.cfg]||{};c[k]=isFinite(v)&&v>=0?v:null;if(k==='mer'&&(c[k]==null||c[k]<1))c[k]=null;return muestraIng()}
     if(ds.hg!=null){ING.her.glob[ds.hg]=t.value;return muestraIng()}
@@ -545,7 +611,7 @@ function datosIng(){const d=ING.d,r=reqIng();
   const mats=r.mat.map(x=>({seccion:'MADERA',descripcion:'TABLERO '+x.nombre+' '+(+x.hw).toFixed(2)+' M X '+(+x.hh).toFixed(2)+' M ('+x.cod+')',unidad:'PIEZA',cantidad:x.hojas})).concat(r.can.map(x=>({seccion:'MADERA',descripcion:nomCintilla(x.cod)+' ('+x.cod+')',unidad:'ML',cantidad:Math.ceil(x.m*x.mer)})),herTot().lista.map(x=>({seccion:'HERRAJES',descripcion:x.nombre+' ('+x.cod+')',unidad:x.unidad||'PIEZA',cantidad:x.cant})),d.materiales.filter(m=>!/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')));
   return Object.assign({},d,{piezas,materiales:mats})}
 function creaDesdeIng(){
-  if(!ING)return;const d=datosIng();dlgNuevo();NP.parsed=d;NP.archivo=ING.archivo;NP.imgs=ING.d.origen==='STEP'?dibujosStep(ING.d.piezas,ING.d.muebles,ING.fr):ING.imgs||[];$('#npv').innerHTML=previewHtml(d,NP.imgs);
+  if(!ING)return;const d=datosIng();dlgNuevo();NP.ing=true;NP.parsed=d;NP.archivo=ING.archivo;NP.imgs=ING.d.origen==='STEP'?dibujosStep(ING.d.piezas,ING.d.muebles,ING.fr):ING.imgs||[];$('#npv').innerHTML=previewHtml(d,NP.imgs);
   $('#npn').value=d.nombre||ING.archivo.replace(/\.(xlsx?|step|stp|dxf)$/i,'').replace(/^Desglose\s*-\s*/i,'');$('#npgo').disabled=false}
 async function comparaIng(){
   const pid=$('#ing-cmp').value,out=$('#ing-cmpout');if(!pid)return;out.innerHTML='<p class="muted">Comparando…</p>';
@@ -747,6 +813,7 @@ async function npgo(){
       const R=filasDesde(d,p.id,carry,p.codigo,mx);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);if(NP.imgs&&NP.imgs.length&&CUR.img!==null)try{await del('proy_imagenes','proyecto_id=eq.'+p.id+(d.origen==='STEP'?'&hoja=eq.STEP':'&hoja=not.is.null'));await ins('proy_imagenes',filasImg(p.id,NP.imgs,R.mu,d.bloques||[]))}catch(e){}
       if(CUR.pf!==null)try{await ins('proy_pzfis',filasPzFis(p.id,R.un,R.pz,cpz))}catch(e){}
       await patch('proy_proyectos','id=eq.'+p.id,{archivo:NP.archivo,actualizado:new Date().toISOString()});
+      try{await del(TAB_ING,'proyecto_id=eq.'+p.id)}catch(e){}if(ING&&ING.destino&&ING.destino.id===p.id)ING=null;
       cerrar();toast('Desglose actualizado');return abrir(p.id)}
     const nom=$('#npn').value.trim();if(!nom)throw new Error('Pon el nombre del proyecto');
     if($('#npi').value&&$('#npe').value&&$('#npi').value>$('#npe').value)throw new Error('El inicio no puede ser después de la entrega');
@@ -755,7 +822,8 @@ async function npgo(){
     for(let t=0;;t++){try{await api('POST','proy_proyectos',row,'return=minimal');break}catch(e){if(t<4&&/duplicate|unique/i.test(e.message)){cod=genCodigo(nom);row.codigo=cod}else throw e}}
     if(NP.parsed){const R=filasDesde(NP.parsed,pid,null,cod,0);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);try{await ins('proy_pzfis',filasPzFis(pid,R.un,R.pz,null))}catch(e){}
       if(NP.imgs&&NP.imgs.length)try{await ins('proy_imagenes',filasImg(pid,NP.imgs,R.mu,NP.parsed.bloques||[]))}catch(e){}}
-    cerrar();toast('Proyecto creado');abrir(pid)
+    let avI='';if(NP.ing&&ING){try{await guardaIng(pid,ING.archivo)}catch(e){avI=' Pero la ingeniería no quedó guardada para editarla después: '+(errTablas(e)?'falta la tabla '+TAB_ING+' en Supabase':e.message)}ING.destino={id:pid,nombre:nom,codigo:cod};ING.sucio=false}
+    cerrar();toast('Proyecto creado.'+avI,avI?8000:2500);abrir(pid)
   }catch(e){b.disabled=false;b.textContent=NP.destino?'Actualizar':'Crear proyecto';alert(e.message)}}
 function cerrar(){modal(null)}
 
@@ -775,7 +843,7 @@ function pintaProy(){
   const {p,unidades}=CUR,E=etapasDe(p),pct=progreso(),fin=unidades.filter(u=>u.etapa===E[E.length-1]).length;
   const T=[['tablero','Tablero'],['muebles','Muebles'],['corte','Lista de corte'],['materiales','Materiales'],['dibujos','Dibujos'],['etiquetas','Etiquetas'],['historial','Historial']];
   let h='<div class="muted" style="cursor:pointer" data-act="home">← Todos los proyectos</div><div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1>'+esc(p.nombre)+'</h1><div class="muted">'+esc(p.cliente||'Sin cliente')+' · '+esc(p.tipo||'')+' · <span class="mono">'+esc(p.codigo)+'</span>'+(p.inicio?' · Inicio '+fmtF(p.inicio):'')+(p.entrega?' · Entrega '+fmtF(p.entrega):'')+(p.inicio&&p.entrega?' · '+Math.round((Date.parse(p.entrega)-Date.parse(p.inicio))/864e5)+' días':'')+'</div>'+(()=>{const e=estima(p,pct,unidades.length);return '<div class="msg '+e.c+'" style="font-size:13px" title="Ritmo desde el inicio de producción, de lunes a sábado; todas las etapas pesan igual">'+esc(e.t)+'</div>'})()+'</div>'+
-  '<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="est" data-chg="estatus" class="btn">'+['activo','pausado','terminado'].map(s=>'<option'+(p.estatus===s?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="btn" data-act="editar">Editar datos</button><button class="btn" data-act="actdes">⬆ Actualizar desglose</button><button class="btn bad" data-act="borrar" title="Borra el proyecto con sus muebles, piezas y avances">🗑 Eliminar</button></div></div>'+
+  '<div style="display:flex;gap:6px;flex-wrap:wrap"><select id="est" data-chg="estatus" class="btn">'+['activo','pausado','terminado'].map(s=>'<option'+(p.estatus===s?' selected':'')+'>'+s+'</option>').join('')+'</select><button class="btn" data-act="editar">Editar datos</button><button class="btn pri" data-act="ingabre" data-id="'+p.id+'">✏️ Ingeniería</button><button class="btn" data-act="actdes">⬆ Actualizar desglose</button><button class="btn bad" data-act="borrar" title="Borra el proyecto con sus muebles, piezas y avances">🗑 Eliminar</button></div></div>'+
   '<div class="kpis"><div class="kpi" data-act="kpi" data-v="gral"><small>Avance general</small><b>'+pct+'%</b></div><div class="kpi" data-act="kpi" data-v="fin"><small>Muebles terminados</small><b>'+fin+' <span class="muted" style="font-size:16px">de '+unidades.length+'</span></b></div>'+
   E.map(e=>'<div class="kpi" data-act="kpi" data-v="'+e+'" style="border-top:3px solid '+ED[e].c+'"><small>'+ED[e].ok+'</small><b>'+unidades.filter(u=>idxE(p,u.etapa)>=E.indexOf(e)).length+'</b></div>').join('')+'</div>'+
   '<div class="tabs">'+T.map(t=>'<button class="tab'+(ST.tab===t[0]?' on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>').join('')+'</div><div id="tabbody"></div>';
@@ -1023,7 +1091,7 @@ document.addEventListener('click',async ev=>{
     if(a==='kpi')return dlgKpi(v);
     if(a==='lmxl')return excelLM();if(a==='lmre')return pintaLM();if(a==='lmk')return kpiLM(v);if(a==='hk'){if(v==='mu'||v==='fin')ST.hk=ST.hk===v?'':v;else{ST.hk='';ST.filtro=v==='venc'?'vencido':'activo'}return pintaInicio()}if(a==='lmdes'){ev.preventDefault();return desligaMP(t.dataset.id,t.dataset.c)}
     if(a==='vista'){ST.vista=v;return pintaInicio()}
-    if(a==='ingcrea')return creaDesdeIng();
+    if(a==='ingcrea')return creaDesdeIng();if(a==='ingabre'){ev.preventDefault();return await abreIng(id)}if(a==='ingsube'){ev.preventDefault();return await subeIng(id)}if(a==='ingsuelta'){ST.ingPend=null;return pintaIng()}if(a==='inggua')return await guardaCambiosIng(t);if(a==='ingsale'){if(!dejaIng())return;ING=null;return pintaIng()}
     if(a==='ingcmp')return comparaIng();
     if(a==='ingcsv')return csvIng();
     if(a==='ingxl')return excelIng();
