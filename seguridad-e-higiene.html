@@ -85,6 +85,22 @@ header .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,25
 td input[type=checkbox]{width:auto}
 .mods label{display:inline-flex;gap:4px;align-items:center;margin-right:10px;font-size:12px;white-space:nowrap}
 .admt td{vertical-align:top}
+button.kpi{border:0;font:inherit;text-align:left;cursor:pointer;width:100%;transition:transform .12s,box-shadow .12s}
+button.kpi:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(11,37,64,.3)}
+button.kpi:focus-visible,.det .btn:focus-visible{outline:3px solid var(--azul2);outline-offset:2px}
+.pista{font-size:12px;color:var(--mut)}
+#humano svg path,#humano svg ellipse,#humano tbody tr{cursor:pointer}
+#humano svg path:hover,#humano svg ellipse:hover{stroke:var(--navy);stroke-width:2.4}
+#humano tbody tr:hover{background:#eef2f6}
+.det{border:0;border-radius:16px;padding:0;width:min(1180px,calc(100vw - 24px));max-height:calc(100vh - 40px);box-shadow:0 24px 70px rgba(0,0,0,.45);color:var(--ink)}
+.det[open]{display:flex;flex-direction:column}
+.det::backdrop{background:rgba(7,26,46,.62)}
+.det header{padding:14px 20px;gap:14px;border-bottom-width:4px;flex-wrap:nowrap}
+.det h2{margin:0;font-size:18px}
+.det header p{margin:3px 0 0;font-size:13px;color:#9fc4de}
+.det .cuerpo{overflow:auto;padding:0 20px 16px}
+.det td{white-space:nowrap}.det td.n,.det th.n{text-align:right}
+@media(prefers-reduced-motion:reduce){button.kpi{transition:none}button.kpi:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -175,7 +191,7 @@ const MAPA = {
 async function datos(mod, forzar){
   if (cache[mod] && !forzar) return cache[mod];
   const m = MAPA[mod]; const filas = await traerTodo(m.vista);
-  return cache[mod] = filas.map(m.fn);
+  return cache[mod] = filas.map(r => Object.assign(m.fn(r), { raw: r }));
 }
 async function cargarPlantilla(){
   PLANTILLA = {};
@@ -190,7 +206,7 @@ function barraFiltros(arr, conPlanta){
   return `<div class="bar">
     ${conPlanta && plantas.length>0 ? `<label>Planta</label><select id="fPlanta"><option value="">Todas</option>${plantas.map(p=>`<option ${p===estado.planta?'selected':''}>${esc(p)}</option>`).join('')}</select>` : ''}
     <label>Mes</label><select id="fMes"><option value="">Todos</option>${meses.map(m=>`<option value="${m}" ${String(m)===estado.mes?'selected':''}>${mesTxt(m)}</option>`).join('')}</select>
-    <span class="sp"></span><button class="btn" id="btnRec">Actualizar</button>
+    <span class="pista">Toca una tarjeta o una gráfica para ver sus registros</span><span class="sp"></span><button class="btn" id="btnRec">Actualizar</button>
   </div>`;
 }
 function filtrar(arr){ return arr.filter(x => (!estado.planta || x.planta===estado.planta) && (!estado.mes || String(x.mes)===estado.mes)); }
@@ -207,6 +223,7 @@ function limpiar(){ charts.splice(0).forEach(c=>c.destroy()); }
 function chart(id, tipo, labels, sets, opts={}){
   const c = new Chart($('#'+id), { type: tipo, data: { labels, datasets: sets }, options: Object.assign({
     responsive:true, maintainAspectRatio:false,
+    onClick:(e,els)=>{ if (els.length) tocarGrafica(id, els[0].datasetIndex, els[0].index); }, onHover:(e,els)=>{ e.native.target.style.cursor = els.length ? 'pointer' : 'default'; },
     plugins:{ legend:{ display: sets.length>1 || tipo==='doughnut', position:'bottom', labels:{boxWidth:12} } },
     scales: tipo==='doughnut' ? {} : { x:{ grid:{display:false}, stacked:!!opts.stack }, y:{ beginAtZero:true, stacked:!!opts.stack } } }, opts.o||{}) });
   charts.push(c); return c;
@@ -215,7 +232,7 @@ const barras = (id, lst, color=COL[0], horiz=false, etiqueta='') =>
   chart(id,'bar',lst.map(x=>x[0]),[{ label:etiqueta, data:lst.map(x=>x[1]), backgroundColor:color, borderRadius:4 }], horiz?{o:{indexAxis:'y',scales:{x:{beginAtZero:true},y:{grid:{display:false}}}}}:{});
 const dona = (id, lst) =>
   chart(id,'doughnut',lst.map(x=>x[0]),[{ data:lst.map(x=>x[1]), backgroundColor:lst.map((_,i)=>COL[i%COL.length]) }]);
-const kpi = (v,l,c='') => `<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+const kpi = (v,l,c='') => `<button type="button" class="kpi ${c}"><span class="v">${v}</span><span class="l">${l}</span></button>`;
 const card = (id,t,w2) => `<div class="card ${w2?'w2':''}"><h3>${t}</h3><div class="ch"><canvas id="${id}"></canvas></div></div>`;
 
 /* ---------- figura humana: zonas del cuerpo ---------- */
@@ -551,6 +568,79 @@ async function vistaUsuarios(){
   });
 }
 
+
+/* ---------- detalle al tocar tarjetas, gráficas y zonas del cuerpo ---------- */
+const fFecha = x => x.fecha.toLocaleDateString('es-MX', { day:'2-digit', month:'2-digit', year:'numeric' });
+const fHora = x => String(x.raw.hora || '').slice(0, 5);
+const calif = x => x.apl ? x.pts / x.apl * 100 : null;
+const COLS = {   // [encabezado, valor, es número]
+  accidentes: [['Fecha',fFecha],['Hora',fHora],['Planta',x=>x.planta],['Área',x=>x.area],['Tipo de atención',x=>x.tipo],['Condición',x=>x.cond],['Zona del cuerpo',x=>x.zona],['Lesión',x=>x.les],['Se atendió en',x=>x.donde],['Resultado probable',x=>x.prob],['EPP',x=>x.epp],['Género',x=>x.gen],['Costo',x=>x.costo?'$'+fmt(x.costo):'',1]],
+  residuos: [['Fecha',fFecha],['Planta',x=>x.planta],['Área',x=>x.area],['Residuo',x=>x.res],['Recipiente',x=>x.rec],['Kg',x=>fmt(x.kg,1),1]],
+  bitacora: [['Fecha',fFecha],['Hora',fHora],['Planta',x=>x.planta],['Área',x=>x.area],['Motivo',x=>x.mot],['Medicamento',x=>x.med],['Atención / canalización',x=>x.can],['Seguimiento',x=>x.niv]],
+  auditoria: [['Fecha',fFecha],['Empresa',x=>x.planta],['Área / línea',x=>x.area],['Departamento',x=>x.dep],['Calificación',x=>calif(x)==null?'':fmt(calif(x))+'%',1],['Resultado',x=>x.ok?'Aprobada':'No aprobada'],['No cumple en',x=>x.it.map((v,i)=>v===0?ITEMS_AUD[i]:null).filter(Boolean).join(' · ')]]
+};
+const esAcc = x => x.tipo === 'Accidente';
+const todos = () => true;
+const TARJETAS = {   // una regla por tarjeta, en el mismo orden en que se pintan
+  accidentes: [{f:todos},{f:esAcc},{f:x=>!esAcc(x)},{f:x=>x.prob==='Incapacidad'},{f:x=>esAcc(x)&&x.epp==='Sí'},{f:x=>x.costo>0,o:(a,b)=>b.costo-a.costo}],
+  residuos: [{f:todos},{f:todos,o:(a,b)=>b.kg-a.kg},{f:(x,d)=>x.res===(suma(d,y=>y.res,y=>y.kg)[0]||[])[0]},{f:(x,d)=>x.area===(suma(d,y=>y.area,y=>y.kg)[0]||[])[0]}],
+  bitacora: [{f:todos},{f:x=>!!x.trab,o:(a,b)=>String(a.trab).localeCompare(String(b.trab))||b.fecha-a.fecha},{f:x=>!!x.med},{f:x=>x.niv&&x.niv!=='Ordinario'}],
+  auditoria: [{f:todos},{f:x=>x.ok},{f:x=>!x.ok},{f:x=>x.apl>0,o:(a,b)=>calif(a)-calif(b)}]
+};
+const igual = fn => (x, t) => fn(x) === t.et;
+const conOtros = fn => (x, t) => { const k = fn(x);   // la última barra "Otros" agrupa lo que no tiene barra propia
+  return t.et === 'Otros' && t.i === t.ets.length-1 ? k != null && k !== '' && !t.ets.slice(0,-1).includes(k) : k === t.et; };
+const sinNum = s => String(s).replace(/ \([^()]*\)$/, '');
+const porMesTxt = (x, t) => mesTxt(x.mes) === t.et;
+const porHora = (x, t) => x.hora === t.i;
+const porDia = (x, t) => +x.fecha === [...new Set(t.d.map(y=>+y.fecha))].sort((a,b)=>a-b)[t.i];
+const soloAcc = fn => (x, t) => esAcc(x) && fn(x, t);
+const GRAFICAS = {   // base: 'planta' ignora el filtro de mes, 'mes' ignora el de planta (igual que la gráfica)
+  c1:{f:(x,t)=>porMesTxt(x,t)&&x.tipo===t.serie}, c2:{f:igual(x=>x.tipo)}, c3:{f:igual(x=>x.planta)}, c4:{f:soloAcc(conOtros(x=>x.area))}, c6:{f:soloAcc(conOtros(x=>x.les))}, c7:{f:porHora},
+  c12:{f:soloAcc((x,t)=>x.planta===sinNum(t.et))}, c8:{f:soloAcc(igual(x=>x.epp))}, c9:{f:igual(x=>x.cond)}, c10:{f:igual(x=>x.donde)}, c11:{f:igual(x=>x.gen)},
+  r1:{f:porMesTxt,base:'planta'}, r2:{f:igual(x=>x.res)}, r3:{f:igual(x=>x.area)}, r4:{f:porDia},
+  b1:{f:porDia}, b2:{f:conOtros(x=>x.mot)}, b3:{f:conOtros(x=>x.area)}, b4:{f:conOtros(x=>x.med)}, b5:{f:igual(x=>x.can)}, b6:{f:igual(x=>x.niv)}, b7:{f:porHora}, b8:{f:porMesTxt,base:'planta'},
+  a1:{f:(x,t)=>x.it[ITEMS_AUD.indexOf(t.et)]===0}, a2:{f:(x,t)=>x.area===sinNum(t.et)}, a3:{f:(x,t)=>x.dep===sinNum(t.et)}, a4:{f:porMesTxt,base:'planta'}, a5:{f:igual(x=>x.planta),base:'mes'}
+};
+function baseDetalle(cual){
+  return (cache[estado.mod] || []).filter(x => (cual==='mes' || !estado.planta || x.planta===estado.planta) && (cual==='planta' || !estado.mes || String(x.mes)===estado.mes));
+}
+function filasGrafica(id, serieI, i){
+  const g = GRAFICAS[id], c = charts.find(x => x.canvas.id === id), d = baseDetalle(g.base);
+  const t = { et:c.data.labels[i], i, ets:c.data.labels, serie:c.data.datasets[serieI].label, d };
+  return { t, filas: d.filter(x => g.f(x, t)) };
+}
+function filasTarjeta(i){
+  const r = TARJETAS[estado.mod][i], d = baseDetalle();
+  return d.filter(x => r.f(x, d)).sort(r.o || ((a,b) => b.fecha - a.fecha));
+}
+function abrirDetalle(titulo, filas, base){
+  const cols = COLS[estado.mod], cerrado = document.querySelector('dialog.det'); if (cerrado) cerrado.remove();
+  const filtros = [base!=='mes' && estado.planta, base!=='planta' && estado.mes && mesTxt(+estado.mes)].filter(Boolean).join(' · ');
+  const w = document.createElement('dialog'); w.className = 'det'; w.setAttribute('aria-label', titulo);
+  w.innerHTML = `<header><div><h2>${esc(titulo)}</h2><p>${fmt(filas.length)} ${filas.length===1?'registro':'registros'}${filtros?' · '+esc(filtros):''}</p></div><div class="sp"></div><button class="btn" type="button">Cerrar</button></header>
+    <div class="cuerpo">${filas.length ? `<table><thead><tr>${cols.map(c=>`<th class="${c[2]?'n':''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${
+      filas.map(x=>`<tr>${cols.map(c=>`<td class="${c[2]?'n':''}">${esc(c[1](x))}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<div class="msg">No hay registros en esta selección.</div>'}</div>`;
+  w.querySelector('.btn').onclick = () => w.close();
+  w.onclick = e => { if (e.target === w) w.close(); };   // tocar fuera cierra
+  w.onclose = () => w.remove();
+  document.body.appendChild(w); w.showModal();
+}
+function tocarGrafica(id, serieI, i){
+  if (!GRAFICAS[id]) return;
+  const { t, filas } = filasGrafica(id, serieI, i), c = charts.find(x => x.canvas.id === id);
+  const nombre = c.canvas.closest('.card').querySelector('h3').textContent;
+  abrirDetalle(nombre + ': ' + t.et + (c.data.datasets.length > 1 ? ' · ' + t.serie : ''), filas.sort((a,b) => b.fecha - a.fecha), GRAFICAS[id].base);
+}
+const filasZona = z => baseDetalle().filter(x => esAcc(x) && x.zona === z).sort((a,b) => b.fecha - a.fecha);
+$('#main').addEventListener('click', e => {
+  const k = e.target.closest('button.kpi');
+  if (k){ abrirDetalle(k.querySelector('.l').textContent, filasTarjeta([...k.parentNode.children].indexOf(k))); return; }
+  if (!e.target.closest('#humano')) return;
+  const forma = e.target.closest('svg path, svg ellipse'), fila = e.target.closest('tbody tr');
+  const z = forma ? forma.querySelector('title').textContent.replace(/: \d+$/, '') : fila ? fila.cells[0].textContent : null;
+  if (z) abrirDetalle('Accidentes en: ' + z, filasZona(z));
+});
 
 /* ---------- navegación ---------- */
 function tabsDisponibles(){
