@@ -567,7 +567,7 @@ async function crearUsuario(ev){
   if (error){ toast(error.code === 'PGRST202' ? 'Falta correr en Supabase el SQL para crear usuarios' : error.message, true); return; }
   const texto = 'Seguridad e Higiene\n' + location.origin + location.pathname + '\nUsuario: ' + correo + (data.existia ? '\nContraseña: la que ya usas con este correo' : '\nContraseña: ' + clave);
   await vistaUsuarios();
-  $('#n_listo').innerHTML = `<div style="margin-top:14px;padding:14px;border:1px solid var(--verde);border-radius:10px;background:#effaf4"><b>${data.existia ? 'Ese correo ya tenía cuenta: se le dio acceso con su contraseña de siempre.' : 'Usuario creado. Copia estos datos ahora; la contraseña no se vuelve a mostrar.'}</b>
+  $('#n_listo').innerHTML = `<div style="margin-top:14px;padding:14px;border:1px solid var(--${data.existia ? 'rojo' : 'verde'});border-radius:10px;background:${data.existia ? '#fdf1f0' : '#effaf4'}"><b>${data.existia ? 'Ojo: ese correo ya tenía cuenta. Ya tiene acceso, pero entra con la contraseña que ya usaba; la que escribiste aquí no se guardó.' : 'Usuario creado. Copia estos datos ahora; la contraseña no se vuelve a mostrar.'}</b>
     <pre id="n_datos" style="font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">${esc(texto)}</pre><button class="btn peq pri" type="button" id="n_copiar">Copiar datos</button></div>`;
   $('#n_copiar').onclick = async () => { try { await navigator.clipboard.writeText(texto); toast('Datos copiados'); } catch (e) { getSelection().selectAllChildren($('#n_datos')); toast('Cópialo con Ctrl+C', true); } };
 }
@@ -700,7 +700,7 @@ function mostrar(cual){ ['login','app','pendiente'].forEach(id => $('#'+id).hidd
 
 async function entrarApp(){
   const { data, error } = await sb.rpc('mi_perfil');
-  if (error || !data){ await sb.auth.signOut(); mostrar('login'); $('#lMsg').className='lmsg mal'; $('#lMsg').textContent = error ? error.message : 'No se encontró tu perfil.'; return; }
+  if (error || !data){ await sb.auth.signOut({ scope: 'local' }); mostrar('login'); $('#lMsg').className='lmsg mal'; $('#lMsg').textContent = error ? error.message : 'No se encontró tu perfil.'; return; }
   perfil = data;
   if (!perfil.activo){ mostrar('pendiente'); return; }
   EMPRESAS = [{ nombre: 'EHS-' + perfil.empresas.map(e=>e.codigo).join('+') }];
@@ -711,7 +711,8 @@ async function entrarApp(){
   try { await Promise.all([cargarCatalogos(), cargarPlantilla()]); } catch (e) { toast(e.message, true); }
   estado.mod = 'accidentes'; pintar();
 }
-async function salir(){ await sb.auth.signOut(); Object.keys(cache).forEach(k=>delete cache[k]); perfil = null; mostrar('login'); }
+function cerrarVista(msg){ perfil = null; Object.keys(cache).forEach(k=>delete cache[k]); $('#main').innerHTML = ''; mostrar('login'); $('#lMsg').className = 'lmsg mal'; $('#lMsg').textContent = msg || ''; }
+async function salir(){ cerrarVista(); await sb.auth.signOut({ scope: 'local' }); }   // solo cierra este navegador
 
 /* ---------- login ---------- */
 (async function arranque(){
@@ -724,6 +725,12 @@ async function salir(){ await sb.auth.signOut(); Object.keys(cache).forEach(k=>d
     if (error){ m.className = 'lmsg mal'; m.textContent = error.message.includes('Invalid') ? 'Correo o contraseña incorrectos.' : error.message; return; }
     m.textContent = ''; entrarApp();
   };
+  // si en otra pestaña cierran la sesión o entra otra persona, esta no debe quedarse abierta como si nada
+  sb.auth.onAuthStateChange((ev, ses) => {
+    if (!perfil) return;
+    if (ev === 'SIGNED_OUT') cerrarVista('Tu sesión se cerró. Vuelve a entrar.');
+    else if (ses && ses.user.id !== perfil.user_id) location.reload();
+  });
   const { data } = await sb.auth.getSession();
   if (data.session) entrarApp(); else mostrar('login');
 })();
