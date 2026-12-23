@@ -111,11 +111,9 @@ button.kpi:focus-visible,.det .btn:focus-visible{outline:3px solid var(--azul2);
       <div><div class="t1">Seguridad <span>e Higiene</span></div><div class="t2">Acceso al panel EHS</div></div>
     </div>
     <form id="fLogin" class="f">
-      <div id="lNombreW" hidden><label>Nombre completo</label><input id="lNombre" autocomplete="name"></div>
       <label>Correo</label><input id="lCorreo" type="email" autocomplete="username" required>
       <label>Contraseña</label><input id="lClave" type="password" autocomplete="current-password" required minlength="8">
       <button class="btn pri" id="btnEntrar" type="submit">Entrar</button>
-      <button class="btn" id="btnAlterna" type="button" style="background:#fff">Crear cuenta</button>
       <div class="lmsg" id="lMsg"></div>
     </form>
   </div>
@@ -539,23 +537,60 @@ async function listarUltimos(def){
 
 /* ---------- administración de usuarios ---------- */
 const MODS_ADM = [['accidentes','Accidentes'],['bitacora','Bitácora'],['residuos','Residuos'],['auditorias','Auditorías'],['empleados','Plantilla']];
+const ROLES = ['admin','enfermeria','capturista','consulta'];
+function claveNueva(){   // 12 caracteres al azar, sin los que se confunden (0 o, 1 l i)
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789', n = crypto.getRandomValues(new Uint32Array(12));
+  return [...n].map((x,i) => (i && i%4===0 ? '-' : '') + abc[x % abc.length]).join('');
+}
+function formUsuario(empresas){
+  return `<div class="card w2"><h3>Nuevo usuario</h3><div>
+    <form id="formUsu" class="form" autocomplete="off">
+      <div><label class="req" for="n_nombre">Nombre completo</label><input id="n_nombre" type="text" required></div>
+      <div><label class="req" for="n_correo">Correo</label><input id="n_correo" type="email" required></div>
+      <div><label class="req" for="n_clave">Contraseña (mínimo 10)</label><div style="display:flex;gap:6px"><input id="n_clave" type="text" required minlength="10" maxlength="72" spellcheck="false" value="${claveNueva()}"><button class="btn peq" type="button" id="n_otra">Otra</button></div></div>
+      <div><label for="n_rol">Rol</label><select id="n_rol">${ROLES.map(r=>`<option ${r==='consulta'?'selected':''}>${r}</option>`).join('')}</select></div>
+      <div class="fw mods"><label style="display:block">Puede capturar en</label>${MODS_ADM.map(([k,t])=>`<label class="chk"><input type="checkbox" class="n-mod" value="${k}">${t}</label>`).join('')}</div>
+      <div class="fw mods"><label class="req" style="display:block">Empresas que puede ver</label>${empresas.map(e=>`<label class="chk"><input type="checkbox" class="n-emp" value="${e.id}">${esc(e.nombre)}</label>`).join('')}</div>
+      <div class="fw"><label class="chk"><input type="checkbox" id="n_per">Ve datos personales (nombres, nómina y datos médicos)</label></div>
+      <div class="fw" id="n_aviso" hidden style="color:var(--rojo);font-size:13px">Un administrador ve todo, incluidos los datos médicos, y puede crear y cambiar usuarios.</div>
+      <div class="fw" style="margin-top:12px"><button class="btn verde" type="submit">Crear usuario</button></div>
+    </form><div id="n_listo" role="status"></div></div></div>`;
+}
+async function crearUsuario(ev){
+  ev.preventDefault();
+  const v = id => $(id).value.trim(), marcados = c => [...document.querySelectorAll(c + ':checked')].map(x => x.value);
+  const correo = v('#n_correo').toLowerCase(), clave = $('#n_clave').value, rol = $('#n_rol').value, emps = marcados('.n-emp').map(Number);
+  if (rol !== 'admin' && !emps.length){ toast('Elige al menos una empresa', true); return; }
+  const b = $('#formUsu button[type=submit]'); b.disabled = true;
+  const { data, error } = await sb.rpc('crear_usuario', { p_correo:correo, p_clave:clave, p_nombre:v('#n_nombre'), p_rol:rol, p_modulos:marcados('.n-mod'), p_empresas:emps, p_ve_personales:$('#n_per').checked });
+  b.disabled = false;
+  if (error){ toast(error.code === 'PGRST202' ? 'Falta correr en Supabase el SQL para crear usuarios' : error.message, true); return; }
+  const texto = 'Seguridad e Higiene\n' + location.origin + location.pathname + '\nUsuario: ' + correo + (data.existia ? '\nContraseña: la que ya usas con este correo' : '\nContraseña: ' + clave);
+  await vistaUsuarios();
+  $('#n_listo').innerHTML = `<div style="margin-top:14px;padding:14px;border:1px solid var(--verde);border-radius:10px;background:#effaf4"><b>${data.existia ? 'Ese correo ya tenía cuenta: se le dio acceso con su contraseña de siempre.' : 'Usuario creado. Copia estos datos ahora; la contraseña no se vuelve a mostrar.'}</b>
+    <pre id="n_datos" style="font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0">${esc(texto)}</pre><button class="btn peq pri" type="button" id="n_copiar">Copiar datos</button></div>`;
+  $('#n_copiar').onclick = async () => { try { await navigator.clipboard.writeText(texto); toast('Datos copiados'); } catch (e) { getSelection().selectAllChildren($('#n_datos')); toast('Cópialo con Ctrl+C', true); } };
+}
 async function vistaUsuarios(){
   $('#main').innerHTML = '<div class="msg">Cargando…</div>';
   const [a, b, c] = await Promise.all([sb.from('perfiles').select('*').order('created_at'), sb.from('perfil_empresas').select('*'), sb.from('empresas').select('*').order('id')]);
   if (a.error || b.error || c.error){ $('#main').innerHTML = `<div class="msg err">${esc((a.error||b.error||c.error).message)}</div>`; return; }
   const asig = {}; b.data.forEach(r => (asig[r.user_id] = asig[r.user_id] || []).push(r.empresa_id));
-  $('#main').innerHTML = `<div class="card w2"><h3>Usuarios y permisos</h3><div class="tw" style="max-height:none"><table class="admt"><thead><tr>
+  $('#main').innerHTML = formUsuario(c.data) + `<div class="card w2" style="margin-top:16px"><h3>Usuarios y permisos</h3><div class="tw" style="max-height:none"><table class="admt"><thead><tr>
       <th>Usuario</th><th>Activo</th><th>Rol</th><th>Puede capturar en</th><th>Ve datos personales</th><th>Empresas</th><th></th></tr></thead><tbody>
     ${a.data.map(p => `<tr data-u="${p.user_id}">
       <td><b>${esc(p.nombre||'')}</b><br><span style="color:#64748b">${esc(p.email||'')}</span></td>
       <td><input type="checkbox" class="u-act" ${p.activo?'checked':''}></td>
-      <td><select class="u-rol">${['admin','enfermeria','capturista','consulta'].map(r=>`<option ${r===p.rol?'selected':''}>${r}</option>`).join('')}</select></td>
+      <td><select class="u-rol">${ROLES.map(r=>`<option ${r===p.rol?'selected':''}>${r}</option>`).join('')}</select></td>
       <td class="mods">${MODS_ADM.map(([k,t])=>`<label><input type="checkbox" class="u-mod" value="${k}" ${(p.modulos||[]).includes(k)?'checked':''}>${t}</label>`).join('')}</td>
       <td><input type="checkbox" class="u-per" ${p.ve_personales?'checked':''}></td>
       <td class="mods">${c.data.map(e=>`<label><input type="checkbox" class="u-emp" value="${e.id}" ${(asig[p.user_id]||[]).includes(e.id)?'checked':''}>${esc(e.codigo)}</label>`).join('')}</td>
       <td><button class="btn peq pri u-gua">Guardar</button></td></tr>`).join('')}
     </tbody></table></div></div>
-    <p style="font-size:12px;color:#64748b;margin-top:10px">Un usuario nuevo queda inactivo hasta que lo actives aquí. El administrador ve todas las empresas sin necesidad de asignarlas.</p>`;
+    <p style="font-size:12px;color:#64748b;margin-top:10px">Para quitarle el acceso a alguien, desmarca Activo y dale Guardar. El administrador ve todas las empresas sin necesidad de asignarlas.</p>`;
+  $('#formUsu').onsubmit = crearUsuario;
+  $('#n_otra').onclick = () => { $('#n_clave').value = claveNueva(); };
+  $('#n_rol').onchange = e => { $('#n_aviso').hidden = e.target.value !== 'admin'; };
   document.querySelectorAll('.u-gua').forEach(btn => btn.onclick = async () => {
     const tr = btn.closest('tr'), id = tr.dataset.u;
     const mods = [...tr.querySelectorAll('.u-mod:checked')].map(x=>x.value), emps = [...tr.querySelectorAll('.u-emp:checked')].map(x=>+x.value);
@@ -679,25 +714,12 @@ async function entrarApp(){
 async function salir(){ await sb.auth.signOut(); Object.keys(cache).forEach(k=>delete cache[k]); perfil = null; mostrar('login'); }
 
 /* ---------- login ---------- */
-let modoRegistro = false;
-function modoLogin(reg){
-  modoRegistro = reg;
-  $('#lNombreW').hidden = !reg; $('#btnEntrar').textContent = reg ? 'Crear cuenta' : 'Entrar';
-  $('#btnAlterna').textContent = reg ? 'Ya tengo cuenta' : 'Crear cuenta'; $('#lMsg').textContent = '';
-}
 (async function arranque(){
   $('#btnSalir').onclick = salir; $('#btnSalir2').onclick = salir;
-  $('#btnAlterna').onclick = () => modoLogin(!modoRegistro);
   if (!CONFIGURADO){ mostrar('login'); $('#lMsg').className='lmsg mal'; $('#lMsg').textContent = 'Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY al inicio del script.'; $('#btnEntrar').disabled = true; return; }
   $('#fLogin').onsubmit = async ev => {
     ev.preventDefault(); const m = $('#lMsg'); m.className = 'lmsg'; m.textContent = 'Un momento…';
     const correo = $('#lCorreo').value.trim(), clave = $('#lClave').value;
-    if (modoRegistro){
-      const { data, error } = await sb.auth.signUp({ email: correo, password: clave, options: { data: { nombre: $('#lNombre').value.trim() || correo } } });
-      if (error){ m.className = 'lmsg mal'; m.textContent = error.message; return; }
-      if (data.session){ entrarApp(); return; }
-      m.className = 'lmsg ok'; m.textContent = 'Cuenta creada. Revisa tu correo para confirmarla; después un administrador debe activarla.'; modoLogin(false); return;
-    }
     const { error } = await sb.auth.signInWithPassword({ email: correo, password: clave });
     if (error){ m.className = 'lmsg mal'; m.textContent = error.message.includes('Invalid') ? 'Correo o contraseña incorrectos.' : error.message; return; }
     m.textContent = ''; entrarApp();
