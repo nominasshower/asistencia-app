@@ -923,7 +923,7 @@ async function cargaOcct(){
   window.__occt=await window.occtimportjs({locateFile:n=>'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/'+n});return window.__occt}
 async function leeCualquiera(file){
   const ext=(file.name.split('.').pop()||'').toLowerCase(),ab=await file.arrayBuffer();
-  if(ext==='step'||ext==='stp'){const d=await parseSTEP(ab,await cargaOcct(),file.name);return{d,imgs:conPrincipal(d,dibujosStep(d.piezas,d.muebles,{}))}}
+  if(ext==='step'||ext==='stp'){const d=await parseSTEP(ab,await cargaOcct(),file.name);return{d,imgs:conPrincipal(d,dibujosNom(d))}}
   if(ext==='dxf'){const d=parseDXF(new TextDecoder('utf-8').decode(ab));return{d,imgs:[]}}
   const wb=XLSX.read(ab,{type:'array'});const d=parseDesglose(wb);let imgs=[];
   try{const bl=d.bloques||[];imgs=(await extraeImagenes(ab)).filter(i=>!(i.fila!=null&&i.fila<=1&&!bl.some(b=>b.hoja===i.hoja)))}catch(e){imgs=[]}
@@ -1477,6 +1477,8 @@ function dibujosStep(piezas,muebles,frs){
     const T=[0,1,2].map(k=>Math.round(Math.max(...cj.map(q=>q.mx[k]))));
     const tit=(typeof NOMBRES!=='undefined'&&NOMBRES[nrm(m.nombre)])||m.nombre;
     return{nombre:'Dibujo '+m.nombre,hoja:'STEP',mueble:m.nombre,hash:null,ancho:1600,alto:1200,data:hojaDibujo(cj,tit,m.nombre+' · '+(m.cantidad||1)+' mueble(s) · ancho '+T[0]+' × alto '+T[1]+' × fondo '+T[2]+' mm')}}).filter(Boolean)}
+/* mismos nombres y frentes que en Ingeniería (de ahí sale la vista sin puertas ni frentes), sin tocar la ingeniería abierta */
+function dibujosNom(d,frMan){const o=ING;try{ING={d:Object.assign({},d),base:d.piezas.slice(),frMan:frMan||{},custom:{},glob:{},cfgC:{},her:{glob:{},n:{}},filtro:null};calcFrentes();armaFilas();return dibujosStep(ING.d.piezas,d.muebles,ING.fr)}finally{ING=o}}
 /* agregar los dibujos a un proyecto que ya existe, sin tocar sus piezas ni avances */
 async function dibujosDesdeStep(file){
   if(!file)return;toast('Leyendo '+file.name+'…');
@@ -1484,7 +1486,7 @@ async function dibujosDesdeStep(file){
     /* proyecto de un solo mueble y dibujo de un solo mueble: es el mismo aunque el nombre no coincida */
     if(CUR.muebles.length===1&&r.d.muebles.length===1){const n=CUR.muebles[0].nombre,v=r.d.muebles[0].nombre;r.d.muebles[0].nombre=n;r.d.piezas.forEach(z=>{if(z.mueble===v)z.mueble=n})}
     const porNom={};CUR.muebles.forEach(m=>porNom[nrm(m.nombre)]=m.id);
-    const todos=dibujosStep(r.d.piezas,r.d.muebles,{}),im=todos.filter(i=>porNom[nrm(i.mueble)]);
+    const g=await get(TAB_ING+'?proyecto_id=eq.'+CUR.p.id+'&select=fm:datos->frMan').catch(()=>null),todos=dibujosNom(r.d,g&&g[0]&&g[0].fm),im=todos.filter(i=>porNom[nrm(i.mueble)]);
     if(!im.length&&!r.d.principal)throw new Error('Ningún mueble del archivo se llama igual que los de este proyecto');
     if(r.d.principal){const i=r.d.principal;await ins('proy_imagenes',[{id:uuid(),proyecto_id:CUR.p.id,mueble_id:null,nombre:i.nombre,hoja:i.hoja,ancho:i.ancho,alto:i.alto,data:i.data}]);await bajaPrincipal(CUR.img)}
     for(const i of im){const mid=porNom[nrm(i.mueble)];await del('proy_imagenes','proyecto_id=eq.'+CUR.p.id+'&mueble_id=eq.'+mid+'&hoja=eq.STEP');
@@ -1592,6 +1594,13 @@ function dibujaJunta(){const C=LM.calc=calculaLM(),L=C.R.map(evalua),O={no:0,rie
   $('#app').innerHTML=h;const jt=$('.jt'),tip=$('#jtip'),pon=(t,x,y)=>{tip.textContent=t.dataset.tip;tip.hidden=false;const w=tip.offsetWidth;tip.style.left=Math.max(6,Math.min(innerWidth-w-6,x+12))+'px';tip.style.top=Math.max(6,y-tip.offsetHeight-10)+'px'};
   jt.onmousemove=e=>{const t=e.target.closest('[data-tip]');if(t)pon(t,e.clientX,e.clientY);else tip.hidden=true};jt.onmouseleave=()=>tip.hidden=true;jt.onfocusin=e=>{const t=e.target.closest('[data-tip]');if(t&&t.matches(':focus-visible')){const b=t.getBoundingClientRect();pon(t,b.left,b.top)}};jt.onfocusout=()=>tip.hidden=true}
 async function irPend(act,id){if(act==='ing')return abreIng(id);if(act==='mat'){ST.lmP=id||'';ST.lmF=false;ST.vista='mat';return pintaLM()}await abrir(id);if(act==='edit')dlgEditar()}
+/* aviso cuando la página abierta (o guardada en el navegador) ya no es la última publicada; no recarga sola */
+let VER_T=0;
+async function revisaVersion(){if(!/^https:/.test(location.protocol)&&!window.PRUEBA_VER||$('#vernva')||Date.now()-VER_T<60000)return;VER_T=Date.now();
+  try{const r=await fetch(location.pathname,{method:'HEAD',cache:'no-store'}),n=Date.parse(r.headers.get('last-modified')||''),a=Date.parse(document.lastModified);if(!r.ok||!n||!a||n-a<5000||$('#vernva'))return;
+    const b=document.createElement('button');b.id='vernva';b.className='btn pri';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:90;box-shadow:0 4px 18px rgba(0,0,0,.5)';b.textContent='🔄 Hay una versión nueva de esta página · toca para actualizar';
+    b.onclick=()=>location.replace(location.pathname+'?v='+n+location.hash);document.body.appendChild(b)}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)revisaVersion()});window.addEventListener('focus',revisaVersion);setInterval(revisaVersion,300000);setTimeout(revisaVersion,3000);
 function boot(){const th=localStorage.getItem('proy_tema');if(th)document.documentElement.dataset.theme=th;usuarioBtn();const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);cargaNombres().then(()=>{m?abrir(m[1]):cargaInicio()})}
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/#\/p\/([0-9a-f-]{36})/);if(!m&&CUR)home()});
 setInterval(()=>{if(document.hidden||$('#auto')||$('#modal').classList.contains('on')||document.activeElement&&document.activeElement.tagName==='INPUT')return;if(CUR&&ST.tab==='tablero')abrir(CUR.p.id)},60000);
