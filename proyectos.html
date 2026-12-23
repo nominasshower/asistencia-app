@@ -886,7 +886,7 @@ function muestraIng(){
     '<div class="box" id="ing-req"></div>'+herBox()+espBox()+filtroBar+grp+hr;
   o.querySelectorAll('[data-mb]').forEach(b=>{if(blqIng(b.dataset.mb))b.querySelectorAll('select,input,button').forEach(x=>x.disabled=true)});if(d.muebles.length&&d.muebles.every(m=>blqIng(m.nombre))){const g=o.querySelector('[data-act=inggua]');if(g){g.disabled=true;g.title='Todos los muebles ya empezaron'}}
   pintaReq();
-  o.onchange=ev=>{const t=ev.target,ds=t.dataset;if(t.id!=='ing-fil'&&t.id!=='ing-cmp')ING.sucio=true;
+  o.onchange=ev=>{const t=ev.target,ds=t.dataset;if(ds.qtodos){o.querySelectorAll('[data-qm]').forEach(x=>x.checked=t.checked);return cuentaQuita()}if(ds.qm!=null)return cuentaQuita();if(t.id!=='ing-fil'&&t.id!=='ing-cmp')ING.sucio=true;
     const libres=()=>d.piezas.filter(p=>!noGral(p));
     if(ds.cfg!=null){const k=ds.k,v=parseFloat(t.value),c=ING.cfgC[ds.cfg]=ING.cfgC[ds.cfg]||{};c[k]=isFinite(v)&&v>=0?v:null;if(k==='mer'&&(c[k]==null||c[k]<1))c[k]=null;return muestraIng()}
     if(ds.hg!=null){ING.her.glob[ds.hg]=t.value;return muestraIng()}
@@ -1063,9 +1063,29 @@ async function leeCualquiera(file){
   const wb=XLSX.read(ab,{type:'array'});const d=parseDesglose(wb);let imgs=[];
   try{const bl=d.bloques||[];imgs=(await extraeImagenes(ab)).filter(i=>!(i.fila!=null&&i.fila<=1&&!bl.some(b=>b.hoja===i.hoja)))}catch(e){imgs=[]}
   return{d,imgs}}
+/* ===================== Quitar muebles del dibujo o Excel abierto (nada se borra en la base hasta guardar) ===================== */
+const puedeQuitar=d=>!!(ING&&d===ING.d&&document.getElementById('ing-out'));
+const marcadosMu=()=>[...document.querySelectorAll('#ing-out [data-qm]:checked')].map(x=>x.dataset.qm);
+function cuentaQuita(){const n=marcadosMu().length,b=document.querySelector('#ing-out [data-act=muquita]'),t=document.querySelector('#ing-out [data-qtodos]'),c=document.querySelectorAll('#ing-out [data-qm]:not(:disabled)').length;
+  if(b){b.disabled=!n;b.textContent=n?'🗑 Eliminar '+n+(n===1?' mueble':' muebles'):'🗑 Eliminar seleccionados'}if(t){t.checked=!!n&&n===c;t.indeterminate=!!n&&n<c}}
+function barraQuita(){const q=ING.quitados||[];return '<div class="bar" style="margin:0 0 8px;flex-wrap:wrap"><button class="btn bad" data-act="muquita" disabled>🗑 Eliminar seleccionados</button>'+(q.length?'<span class="muted">Quitados: '+q.map(x=>esc(x.m.nombre)).join(', ')+'</span><button class="btn" data-act="mudevuelve">↩ Devolver</button>':'<span class="muted">Marca los muebles que no quieres incluir.</span>')+'</div>'}
+/* vuelve a pintar y deja abierto el resumen donde estaba */
+function repintaQuita(){const y=window.scrollY,on=document.querySelector('#ing-out .pvc.on'),v=on?on.dataset.v:'mu';muestraIng();const c=document.querySelector('#ing-out .pvc[data-v="'+v+'"]');if(c)c.click();window.scrollTo(0,y)}
+function imgsDe(n){const bl=ING.d.bloques||[],N=nrm(n);return(ING.imgs||[]).filter(i=>{if(i.fila!=null){const b=bl.filter(x=>x.hoja===i.hoja&&x.fila<=i.fila).sort((a,c)=>c.fila-a.fila)[0];if(b)return nrm(b.mueble)===N}return !!i.mueble&&nrm(i.mueble)===N})}
+function quitaMuebles(N){N=N.filter(n=>!blqIng(n)&&ING.d.muebles.some(m=>m.nombre===n));if(!N.length)return;const d=ING.d;
+  if(N.length>=d.muebles.length)return alert('Tiene que quedar al menos un mueble.');
+  const pz=n=>d.piezas.filter(p=>p.mueble===n).reduce((s,p)=>s+(p.total||0),0);
+  if(!confirm('¿Eliminar '+(N.length===1?'este mueble':'estos '+N.length+' muebles')+'?\n\n'+N.map(n=>'• '+n+' ('+f1(pz(n))+' piezas)').join('\n')+(ING.destino?'\n\nEn el proyecto se quitan cuando presiones «Guardar cambios».':'')))return;
+  if(!ING.ordMu)ING.ordMu=d.muebles.map(m=>m.nombre);
+  N.forEach(n=>{const im=imgsDe(n);(ING.quitados=ING.quitados||[]).push({m:d.muebles.find(m=>m.nombre===n),pz:d.piezas.filter(p=>p.mueble===n),base:ING.base.filter(p=>p.mueble===n),im,alta:(d.altas||[]).includes(n)});
+    d.muebles=d.muebles.filter(m=>m.nombre!==n);d.piezas=d.piezas.filter(p=>p.mueble!==n);ING.base=ING.base.filter(p=>p.mueble!==n);if(im.length)ING.imgs=ING.imgs.filter(i=>!im.includes(i));if(d.altas)d.altas=d.altas.filter(x=>x!==n)});
+  if(N.includes(ING.filtro))ING.filtro=null;ING.sucio=true;repintaQuita();toast(N.length===1?'Mueble eliminado':N.length+' muebles eliminados')}
+function devuelveMuebles(){const q=ING.quitados||[],d=ING.d;if(!q.length)return;const o=n=>{const i=ING.ordMu.indexOf(n);return i<0?1e6:i};
+  q.forEach(x=>{d.muebles.push(x.m);d.piezas.push(...x.pz);ING.base.push(...x.base);if(x.im.length)ING.imgs.push(...x.im);if(x.alta)d.altas.push(x.m.nombre)});ING.quitados=[];
+  d.muebles.sort((a,b)=>o(a.nombre)-o(b.nombre));d.piezas.sort((a,b)=>o(a.mueble)-o(b.mueble));ING.base.sort((a,b)=>o(a.mueble)-o(b.mueble));if(d.altas)d.altas.sort((a,b)=>o(a)-o(b));calcFrentes();ING.sucio=true;repintaQuita()}
 function pvDetalle(d,k){
   const mus=d.muebles,cl=!!document.getElementById('ing-out'),nm=n=>cl?'<a href="#" data-act="ingfiltro" data-m="'+esc(n)+'" title="Ver solo este mueble"><b>'+esc(n)+'</b></a>':'<b>'+esc(n)+'</b>';
-  if(k==='mu'||k==='un')return '<table><tr><th>Mueble</th><th class="n">Cantidad</th><th>Medidas (ancho × alto × fondo, mm)</th><th class="n">Renglones</th><th class="n">Piezas a cortar</th></tr>'+mus.map(m=>{const ps=d.piezas.filter(p=>p.mueble===m.nombre);return '<tr><td>'+nm(m.nombre)+'</td><td class="n">'+(m.cantidad||1)+'</td><td>'+(m.ancho?f1(m.ancho)+' × '+f1(m.alto)+' × '+f1(m.prof):'')+'</td><td class="n">'+ps.length+'</td><td class="n">'+f1(ps.reduce((s,p)=>s+p.total,0))+'</td></tr>'}).join('')+'</table>';
+  const qt=puedeQuitar(d);if(k==='mu'||k==='un')return (qt?barraQuita():'')+'<table><tr>'+(qt?'<th style="width:34px"><input type="checkbox" data-qtodos="1" title="Marcar todos" aria-label="Marcar todos los muebles" style="width:18px;height:18px"></th>':'')+'<th>Mueble</th><th class="n">Cantidad</th><th>Medidas (ancho × alto × fondo, mm)</th><th class="n">Renglones</th><th class="n">Piezas a cortar</th></tr>'+mus.map(m=>{const ps=d.piezas.filter(p=>p.mueble===m.nombre);return '<tr>'+(qt?'<td>'+(blqIng(m.nombre)?'<span title="'+esc(blqIng(m.nombre))+': ya no se puede quitar">🔒</span>':'<input type="checkbox" data-qm="'+esc(m.nombre)+'" aria-label="Marcar '+esc(m.nombre)+'" style="width:18px;height:18px">')+'</td>':'')+'<td>'+nm(m.nombre)+'</td><td class="n">'+(m.cantidad||1)+'</td><td>'+(m.ancho?f1(m.ancho)+' × '+f1(m.alto)+' × '+f1(m.prof):'')+'</td><td class="n">'+ps.length+'</td><td class="n">'+f1(ps.reduce((s,p)=>s+p.total,0))+'</td></tr>'}).join('')+'</table>';
   if(k==='rg'||k==='pz')return '<div style="overflow-x:auto"><table><tr><th>Mueble</th><th>Pieza</th><th class="n">Largo</th><th class="n">Ancho</th><th class="n">Esp.</th><th class="n">Por mueble</th><th class="n">Total</th></tr>'+mus.map(m=>{const ps=d.piezas.filter(p=>p.mueble===m.nombre);return ps.map((p,i)=>'<tr><td>'+(i?'':nm(m.nombre)+' <span class="muted">× '+(m.cantidad||1)+'</span>')+'</td><td>'+esc(p.componente)+'</td><td class="n">'+f1(p.alto)+'</td><td class="n">'+f1(p.ancho)+'</td><td class="n">'+(p.espesor?f1(p.espesor):'')+'</td><td class="n">'+f1(p.cant)+'</td><td class="n"><b>'+f1(p.total)+'</b></td></tr>').join('')}).join('')+'</table></div>';
   return d.materiales.length?'<table><tr><th>Sección</th><th>Descripción</th><th>Unidad</th><th class="n">Cantidad</th></tr>'+d.materiales.map(m=>'<tr><td class="muted">'+esc(m.seccion||'')+'</td><td>'+esc(m.descripcion)+'</td><td>'+esc(m.unidad||'')+'</td><td class="n">'+f1(m.cantidad)+'</td></tr>').join('')+'</table>':'<div class="muted">No hay nada en esta lista.</div>'}
 function previewHtml(d,imgs){
@@ -1381,9 +1401,10 @@ document.addEventListener('click',async ev=>{
   const t=ev.target.closest('[data-act]');if(!t){if(ev.target.id==='modal')cerrar();return}
   const a=t.dataset.act,v=t.dataset.v,id=t.dataset.id;
   try{
+    if(a==='muquita')return quitaMuebles(marcadosMu());if(a==='mudevuelve')return devuelveMuebles();
     if(a==='herauto'){ING.her.n[t.dataset.k]=null;return muestraIng()}
     if(a==='ingfiltro'){ev.preventDefault();ING.filtro=t.dataset.m||null;muestraIng();const e=$('#ing-muebles');if(e)e.scrollIntoView({behavior:'smooth',block:'start'});return}
-    if(a==='pvdet'){const pv=t.closest('.pv'),box=pv&&pv.nextElementSibling;if(!box||!window.PVD)return;const ya=t.classList.contains('on');pv.querySelectorAll('.pvc').forEach(x=>x.classList.remove('on'));if(ya){box.hidden=true;return}t.classList.add('on');box.innerHTML=pvDetalle(window.PVD,v);box.hidden=false;return}
+    if(a==='pvdet'){const pv=t.closest('.pv'),box=pv&&pv.nextElementSibling;const D=ING&&t.closest('#ing-out')?ING.d:window.PVD;if(!box||!D)return;const ya=t.classList.contains('on');pv.querySelectorAll('.pvc').forEach(x=>x.classList.remove('on'));if(ya){box.hidden=true;return}t.classList.add('on');box.innerHTML=pvDetalle(D,v);box.hidden=false;return}
     if(a==='home')return home();if(a==='nuevo')return dlgNuevo();if(a==='cerrar')return cerrar();if(a==='npgo')return npgo();
     if(a==='filtro'){ST.filtro=v;return pintaInicio()}
     if(a==='abrir')return abrir(id);
