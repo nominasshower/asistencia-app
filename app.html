@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguridad e Higiene</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>:root{--azul:#0777a9;--azul2:#8fd3fe;--ink:#0b1c2c;--navy:#0b2540;--mut:#64748b;--line:#e2e8f0;--bg:#eef2f6;--card:#fff;--rojo:#c8372d;--ambar:#d98e04;--verde:#1f8f5f}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,#071a2e 0%,#0b2540 60%,#0a4a6e 100%);color:#fff;padding:22px 32px 20px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;border-bottom:5px solid var(--verde)}
+.marca{display:flex;align-items:center;gap:18px}
+.marca svg{width:58px;height:58px;flex:none}
+.marca .t1{font-size:30px;font-weight:800;letter-spacing:3px;line-height:1.05;text-transform:uppercase}
+.marca .t1 span{color:#7fe0b4}
+.marca .t2{font-size:12px;letter-spacing:3.5px;text-transform:uppercase;color:#9fc4de;margin-top:6px}
+.sp{flex:1}
+select,button,input{font:inherit}
+select{padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+header select{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.3);font-weight:600}
+header select option{color:#0b1c2c}
+.tabs{display:flex;gap:8px;padding:14px 32px;background:#fff;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{padding:10px 20px;border:0;border-radius:999px;background:#eef2f6;cursor:pointer;font-weight:700;color:var(--mut);font-size:14px}
+.tab:hover{background:#dfe8f0}
+.tab.on{background:var(--navy);color:#fff}
+main{padding:24px 32px 48px;max-width:1560px;margin:0 auto}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.bar label{font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.8px}
+.btn{padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--azul)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px}
+.kpi{background:var(--navy);color:#fff;border-radius:14px;padding:18px 20px 16px;min-height:112px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 6px 16px rgba(11,37,64,.18)}
+.kpi .v{font-size:38px;font-weight:800;line-height:1.05;letter-spacing:-.5px}
+.kpi .l{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:1.2px;opacity:.88;margin-top:10px}
+.kpi.r{background:linear-gradient(135deg,#d9433a,#a52a22)}
+.kpi.a{background:linear-gradient(135deg,#eaa211,#b97800)}
+.kpi.g{background:linear-gradient(135deg,#27a56f,#176f48)}
+.kpi:not(.r):not(.a):not(.g){background:linear-gradient(135deg,#0d86bb,#075a82)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0;overflow:hidden;box-shadow:0 2px 8px rgba(11,37,64,.06)}
+.card h3{margin:0;padding:12px 18px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:1.4px;color:#fff;background:var(--navy)}
+.card>div{padding:16px 18px}
+.card.w2{grid-column:1/-1}
+.ch{position:relative;height:280px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:700;position:sticky;top:0;background:#fff;text-transform:uppercase;font-size:11px;letter-spacing:.8px}
+.tw{max-height:340px;overflow:auto}
+.humano{display:flex;gap:28px;flex-wrap:wrap;align-items:center;justify-content:center}
+.sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:8px;border:1px solid #9aa3ad;vertical-align:-1px}
+.msg{padding:40px;text-align:center;color:var(--mut)}
+.err{color:var(--rojo)}
+
+[hidden]{display:none!important}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#071a2e 0%,#0b2540 60%,#0a4a6e 100%);padding:20px}
+.lcard{background:#fff;border-radius:18px;padding:32px 34px;width:100%;max-width:400px;box-shadow:0 20px 50px rgba(0,0,0,.35);border-top:6px solid var(--verde)}
+.lcard .marca .t1{color:var(--navy);font-size:20px;letter-spacing:2px}.lcard .marca .t2{color:var(--mut)}
+.lcard .marca svg{width:46px;height:46px}.lcard .marca{margin-bottom:22px}
+.f label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;color:var(--mut);margin:12px 0 4px}
+.f input,.f select,.f textarea,.form input,.form select,.form textarea{width:100%;padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;background:#fff}
+.f input:focus,.form input:focus,.form select:focus,.form textarea:focus{outline:2px solid var(--azul);border-color:var(--azul)}
+.btn.pri{background:var(--navy);color:#fff;border-color:var(--navy)}.btn.pri:hover{background:#0d3560}
+.btn.verde{background:var(--verde);color:#fff;border-color:var(--verde)}
+.btn.peq{padding:4px 10px;font-size:12px}
+.lcard .btn{width:100%;margin-top:14px;padding:11px}
+.lmsg{margin-top:12px;font-size:13px;min-height:18px}.lmsg.ok{color:var(--verde)}.lmsg.mal{color:var(--rojo)}
+.usr{font-size:13px;text-align:right;line-height:1.3}.usr b{display:block;font-size:14px}.usr span{color:#9fc4de;text-transform:uppercase;letter-spacing:1.2px;font-size:10px;font-weight:700}
+header .btn{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.3)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 14px;padding:4px 0}
+.form .fw{grid-column:1/-1}
+.form label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;color:var(--mut);margin:10px 0 4px}
+.form .req::after{content:' *';color:var(--rojo)}
+.form textarea{min-height:70px;resize:vertical}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;text-transform:none!important;letter-spacing:0!important;font-weight:500!important;color:var(--ink)!important}
+.chk input{width:auto}
+.aud{display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center;font-size:14px}
+.aud .opc{display:flex;gap:6px}.aud .opc label{display:flex;gap:4px;margin:0;align-items:center;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink);font-size:13px;padding:4px 8px;border:1px solid #cbd5e1;border-radius:999px;cursor:pointer}
+.aud .opc input{width:auto}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.pill{padding:7px 14px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-weight:600;font-size:13px}
+.pill.on{background:var(--azul);color:#fff;border-color:var(--azul)}
+.toast{position:fixed;right:22px;bottom:22px;background:var(--verde);color:#fff;padding:12px 18px;border-radius:10px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:50}
+.toast.mal{background:var(--rojo)}
+td input[type=checkbox]{width:auto}
+.mods label{display:inline-flex;gap:4px;align-items:center;margin-right:10px;font-size:12px;white-space:nowrap}
+.admt td{vertical-align:top}
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <div class="lcard">
+    <div class="marca">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 55 13v17c0 14-9.5 25-23 30C18.5 55 9 44 9 30V13z" fill="#1f8f5f" stroke="#7fe0b4" stroke-width="2.5"/><path d="M27 15h10v12h12v10H37v12H27V37H15V27h12z" fill="#fff"/></svg>
+      <div><div class="t1">Seguridad <span>e Higiene</span></div><div class="t2">Acceso al panel EHS</div></div>
+    </div>
+    <form id="fLogin" class="f">
+      <div id="lNombreW" hidden><label>Nombre completo</label><input id="lNombre" autocomplete="name"></div>
+      <label>Correo</label><input id="lCorreo" type="email" autocomplete="username" required>
+      <label>Contraseña</label><input id="lClave" type="password" autocomplete="current-password" required minlength="8">
+      <button class="btn pri" id="btnEntrar" type="submit">Entrar</button>
+      <button class="btn" id="btnAlterna" type="button" style="background:#fff">Crear cuenta</button>
+      <div class="lmsg" id="lMsg"></div>
+    </form>
+  </div>
+</div>
+<div id="app" hidden>
+<header>
+  <div class="marca">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 55 13v17c0 14-9.5 25-23 30C18.5 55 9 44 9 30V13z" fill="#1f8f5f" stroke="#7fe0b4" stroke-width="2.5"/><path d="M27 15h10v12h12v10H37v12H27V37H15V27h12z" fill="#fff"/></svg>
+    <div><div class="t1">Seguridad <span>e Higiene</span></div><div class="t2">Panel ejecutivo EHS</div></div>
+  </div>
+  <div class="sp"></div>
+  <div class="usr" id="usuario"></div>
+  <button class="btn" id="btnSalir">Salir</button>
+</header>
+<div class="tabs" id="tabs"></div>
+<main id="main"></main>
+</div>
+<div id="pendiente" class="login" hidden>
+  <div class="lcard"><div class="marca"><div><div class="t1">Cuenta en revisión</div><div class="t2">Seguridad e Higiene</div></div></div>
+    <p style="font-size:14px;line-height:1.5">Tu cuenta ya fue creada. Un administrador debe activarla y asignarte empresa y permisos. Cuando lo haga, entra de nuevo.</p>
+    <button class="btn" id="btnSalir2">Salir</button></div>
+</div>
+
+<script>
+const MESES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const COL = ['#0777a9','#8fd3fe','#2e9e6b','#e0a100','#d64545','#7a5cc7','#9ca3af','#14b8a6','#f97316','#64748b'];
+
+/* ---------- utilidades ---------- */
+const $ = s => document.querySelector(s);
+const norm = s => String(s ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ');
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const num = s => { const n = parseFloat(String(s ?? '').replace(/[$,\s]/g,'')); return isNaN(n) ? 0 : n; };
+const fmt = (n, d=0) => n.toLocaleString('es-MX', { minimumFractionDigits: d, maximumFractionDigits: d });
+const mesKey = d => d.getFullYear()*100 + d.getMonth();
+const mesTxt = k => MESES[k%100] + ' ' + String(Math.floor(k/100)).slice(2);
+function cuenta(arr, fn){ const m=new Map(); arr.forEach(x=>{const k=fn(x); if(k!=null&&k!=='') m.set(k,(m.get(k)||0)+1);}); return [...m].sort((a,b)=>b[1]-a[1]); }
+function suma(arr, fn, val){ const m=new Map(); arr.forEach(x=>{const k=fn(x); if(k!=null&&k!=='') m.set(k,(m.get(k)||0)+val(x));}); return [...m].sort((a,b)=>b[1]-a[1]); }
+const topN = (lst, n) => { if (lst.length<=n) return lst; const r=lst.slice(0,n-1); r.push(['Otros', lst.slice(n-1).reduce((s,x)=>s+x[1],0)]); return r; };
+
+const SUPABASE_URL = 'https://xzwlbrirzfogbqhywtvj.supabase.co';      // <-- Supabase > boton Connect > Project URL
+const SUPABASE_ANON_KEY = 'sb_publishable_tCmUG5g7RZbqPPFD3G4U7w_jLrsu01G';               // <-- Settings > API Keys: "publishable" (sb_publishable_...) o "anon public"; nunca la secret
+const CONFIGURADO = !SUPABASE_URL.includes('TU-PROYECTO') && !SUPABASE_ANON_KEY.includes('TU_ANON');
+const sb = CONFIGURADO ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { db: { schema: 'ehs' }, auth: { storageKey: 'ehs-sesion' } }) : null;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let perfil = null, CATS = {}, PLANTILLA = {}, EMPRESAS = [{ nombre: 'EHS' }];
+let estado = { emp: 0, mod: 'accidentes', planta: '', mes: '' };
+const cache = {};
+const ITEMS_AUD = ['No mochilas o bolsos en áreas de producción','No portar o usar celular','No audífonos o bocinas','No botellas de refrescos o alimentos','Personal operando con EPP','Uso adecuado de botellas para químicos','Basura en general: papeles, merma, etc.','EPP sin usar colgado o tirado; debe estar resguardado en casillero','No guardar herramienta al final de la jornada','Acumulación excesiva de polvo en piso, bandas o maquinaria'];
+
+function toast(txt, mal){ const t=document.createElement('div'); t.className='toast'+(mal?' mal':''); t.textContent=txt; document.body.appendChild(t); setTimeout(()=>t.remove(), 3500); }
+const dia = s => { const [y,m,d] = String(s).slice(0,10).split('-').map(Number); return new Date(y, m-1, d); };
+const horaN = h => h ? +String(h).slice(0,2) : null;
+
+/* ---------- lectura de datos (vistas sin nombres) ---------- */
+async function traerTodo(vista){
+  let out = [], i = 0;
+  for (;;){
+    const { data, error } = await sb.from(vista).select('*').order('id', { ascending: true }).range(i, i + 999);
+    if (error) throw new Error(error.message);
+    out = out.concat(data); if (data.length < 1000) break; i += 1000;
+  }
+  return out;
+}
+const MAPA = {
+  accidentes: { vista:'v_accidentes', fn: r => { const f = dia(r.fecha); return { fecha:f, mes:mesKey(f), hora:horaN(r.hora), planta:r.empresa, gen:r.genero||'Sin dato', tipo:r.tipo_atencion||'Otros',
+      cond:r.condicion, area:r.area, zona:r.zona_cuerpo, les:r.tipo_lesion, donde:r.donde_atendio, prob:r.probable, epp:r.epp===true?'Sí':r.epp===false?'No':null, costo:+r.costo||0 }; } },
+  residuos: { vista:'v_residuos', fn: r => { const f = dia(r.fecha); return { fecha:f, mes:mesKey(f), area:(r.area||'').toUpperCase(), res:r.residuo, rec:r.recipiente||'', kg:+r.peso_kg||0, planta:r.empresa }; } },
+  bitacora: { vista:'v_bitacora', fn: r => { const f = dia(r.fecha); return { fecha:f, mes:mesKey(f), hora:horaN(r.hora), planta:r.empresa, trab:r.trabajador, area:r.area, mot:r.motivo, med:r.medicamento||null, can:r.canalizacion, vis:0, niv:r.nivel_seguimiento }; } },
+  auditoria: { vista:'v_auditorias', fn: r => { const f = dia(r.fecha); return { fecha:f, mes:mesKey(f), planta:r.empresa, area:r.area_linea||'', dep:r.departamento||'',
+      it:[r.p1,r.p2,r.p3,r.p4,r.p5,r.p6,r.p7,r.p8,r.p9,r.p10].map(v=>v==null?null:+v), pts:+r.puntos_obtenidos||0, apl:+r.puntos_aplicables||0, ok:!!r.aprobado }; } }
+};
+async function datos(mod, forzar){
+  if (cache[mod] && !forzar) return cache[mod];
+  const m = MAPA[mod]; const filas = await traerTodo(m.vista);
+  return cache[mod] = filas.map(m.fn);
+}
+async function cargarPlantilla(){
+  PLANTILLA = {};
+  const filas = await traerTodo('v_plantilla');
+  filas.forEach(r => { PLANTILLA[r.empresa] = (PLANTILLA[r.empresa]||0) + 1; });
+}
+
+/* ---------- filtros ---------- */
+function barraFiltros(arr, conPlanta){
+  const meses = [...new Set(arr.map(x=>x.mes))].sort();
+  const plantas = [...new Set(arr.map(x=>x.planta).filter(Boolean))].sort();
+  return `<div class="bar">
+    ${conPlanta && plantas.length>0 ? `<label>Planta</label><select id="fPlanta"><option value="">Todas</option>${plantas.map(p=>`<option ${p===estado.planta?'selected':''}>${esc(p)}</option>`).join('')}</select>` : ''}
+    <label>Mes</label><select id="fMes"><option value="">Todos</option>${meses.map(m=>`<option value="${m}" ${String(m)===estado.mes?'selected':''}>${mesTxt(m)}</option>`).join('')}</select>
+    <span class="sp"></span><button class="btn" id="btnRec">Actualizar</button>
+  </div>`;
+}
+function filtrar(arr){ return arr.filter(x => (!estado.planta || x.planta===estado.planta) && (!estado.mes || String(x.mes)===estado.mes)); }
+function enlazar(){
+  const p=$('#fPlanta'), m=$('#fMes');
+  if (p) p.onchange = () => { estado.planta=p.value; pintar(); };
+  if (m) m.onchange = () => { estado.mes=m.value; pintar(); };
+  $('#btnRec').onclick = () => pintar(true);
+}
+
+/* ---------- gráficas ---------- */
+const charts = [];
+function limpiar(){ charts.splice(0).forEach(c=>c.destroy()); }
+function chart(id, tipo, labels, sets, opts={}){
+  const c = new Chart($('#'+id), { type: tipo, data: { labels, datasets: sets }, options: Object.assign({
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ display: sets.length>1 || tipo==='doughnut', position:'bottom', labels:{boxWidth:12} } },
+    scales: tipo==='doughnut' ? {} : { x:{ grid:{display:false}, stacked:!!opts.stack }, y:{ beginAtZero:true, stacked:!!opts.stack } } }, opts.o||{}) });
+  charts.push(c); return c;
+}
+const barras = (id, lst, color=COL[0], horiz=false, etiqueta='') =>
+  chart(id,'bar',lst.map(x=>x[0]),[{ label:etiqueta, data:lst.map(x=>x[1]), backgroundColor:color, borderRadius:4 }], horiz?{o:{indexAxis:'y',scales:{x:{beginAtZero:true},y:{grid:{display:false}}}}}:{});
+const dona = (id, lst) =>
+  chart(id,'doughnut',lst.map(x=>x[0]),[{ data:lst.map(x=>x[1]), backgroundColor:lst.map((_,i)=>COL[i%COL.length]) }]);
+const kpi = (v,l,c='') => `<div class="kpi ${c}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+const card = (id,t,w2) => `<div class="card ${w2?'w2':''}"><h3>${t}</h3><div class="ch"><canvas id="${id}"></canvas></div></div>`;
+
+/* ---------- figura humana: zonas del cuerpo ---------- */
+function humano(el, lista){
+  const m = new Map(lista), tot = lista.reduce((s,x)=>s+x[1],0), max = Math.max(1, ...lista.map(x=>x[1]));
+  const col = z => { const n = m.get(z)||0; return n ? `rgba(214,69,69,${(0.18+0.82*n/max).toFixed(2)})` : '#e5e7eb'; };
+  const tip = z => `<title>${z}: ${m.get(z)||0}</title>`;
+  const P = (z, d, extra='') => `<path d="${d}" fill="${col(z)}" stroke="#9aa3ad" stroke-width="1.2" ${extra}>${tip(z)}</path>`;
+  const E = (z, cx, cy, rx, ry) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${col(z)}" stroke="#9aa3ad" stroke-width="1.2">${tip(z)}</ellipse>`;
+  const cuerpo = (atras) =>
+    `<ellipse cx="100" cy="38" rx="23" ry="26" fill="${col('Cabeza / cuello')}" stroke="#9aa3ad" stroke-width="1.2">${tip('Cabeza / cuello')}</ellipse>` +
+    P('Cabeza / cuello','M91 60 L109 60 L110 76 L90 76 Z') +
+    (atras ? '' : E('Ojos',90,34,5,3) + E('Ojos',110,34,5,3)) +
+    P(atras ? 'Espalda' : 'Tronco','M64 78 Q100 70 136 78 L131 192 L69 192 Z') +
+    P('Extremidad superior','M62 80 L44 86 L36 152 L51 156 L62 112 Z') + P('Extremidad superior','M138 80 L156 86 L164 152 L149 156 L138 112 Z') +
+    E('Mano / dedos',41,170,9,15) + E('Mano / dedos',159,170,9,15) +
+    P('Extremidad inferior','M70 194 L98 194 L95 336 L77 336 Z') + P('Extremidad inferior','M102 194 L130 194 L123 336 L105 336 Z') +
+    E('Pie',85,350,14,9) + E('Pie',115,350,14,9);
+  const svg = `<svg viewBox="0 0 440 390" style="width:100%;max-width:470px" role="img" aria-label="Figura humana con las zonas del cuerpo coloreadas según el número de accidentes">
+    <g>${cuerpo(false)}<text x="100" y="384" text-anchor="middle" font-size="12" fill="#6b7280">Frente</text></g>
+    <g transform="translate(240,0)">${cuerpo(true)}<text x="100" y="384" text-anchor="middle" font-size="12" fill="#6b7280">Espalda</text></g></svg>`;
+  const filas = lista.map(([z,n]) => `<tr><td><span class="sw" style="background:${col(z)}"></span>${esc(z)}</td><td style="text-align:right"><b>${fmt(n)}</b></td><td style="text-align:right;color:#6b7280">${fmt(n/tot*100)}%</td></tr>`).join('');
+  el.innerHTML = svg + `<div><table style="min-width:260px"><thead><tr><th>Zona</th><th style="text-align:right">Accidentes</th><th style="text-align:right">%</th></tr></thead><tbody>${filas}</tbody></table></div>`;
+}
+
+/* ---------- medidor de residuos acumulados ---------- */
+function medidor(el, kg){
+  const clave = 'capKg_' + EMPRESAS[estado.emp].nombre;
+  let cap = 0; try { cap = +localStorage.getItem(clave) || 0; } catch(e){}
+  if (!cap) cap = +EMPRESAS[estado.emp].capacidadKg || 0;
+  const auto = !cap;
+  if (auto){ const e = Math.pow(10, Math.max(1, Math.floor(Math.log10(Math.max(kg,1))))); cap = Math.ceil(kg*1.25/e)*e || 100; }
+  const f = Math.max(0, Math.min(1, kg/cap));
+  const cx=150, cy=140, r=112;
+  const pt = (a, rr=r) => [cx - rr*Math.cos(Math.PI*a), cy - rr*Math.sin(Math.PI*a)].map(v=>v.toFixed(1)).join(' ');
+  const arco = (a,b,c) => `<path d="M${pt(a)} A${r} ${r} 0 0 1 ${pt(b)}" fill="none" stroke="${c}" stroke-width="22"/>`;
+  const color = f<0.6 ? '#2e9e6b' : f<0.85 ? '#e0a100' : '#d64545';
+  const estado_ = f<0.6 ? 'Nivel normal' : f<0.85 ? 'Nivel alto' : 'Nivel crítico';
+  el.innerHTML = `<svg viewBox="0 0 300 175" style="width:100%;max-width:420px" role="img" aria-label="Medidor: ${fmt(kg,1)} kg de residuos de una escala de ${fmt(cap)} kg">
+      ${arco(0,0.6,'#2e9e6b')}${arco(0.6,0.85,'#e0a100')}${arco(0.85,1,'#d64545')}
+      <line x1="${cx}" y1="${cy}" x2="${pt(f,r-30).split(' ')[0]}" y2="${pt(f,r-30).split(' ')[1]}" stroke="#0d0d0f" stroke-width="4" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="9" fill="#0d0d0f"/>
+      <text x="${cx-r}" y="${cy+20}" text-anchor="middle" font-size="11" fill="#6b7280">0</text>
+      <text x="${cx+r}" y="${cy+20}" text-anchor="middle" font-size="11" fill="#6b7280">${fmt(cap)}</text>
+      <text x="${cx}" y="${cy+34}" text-anchor="middle" font-size="24" font-weight="700" fill="${color}">${fmt(kg,1)} kg</text></svg>
+    <div style="font-size:13px;color:#6b7280;margin-top:2px">${estado_} · ${fmt(f*100)}% de ${fmt(cap)} kg${auto ? ' (escala automática)' : ''}</div>
+    <div style="margin-top:10px;font-size:13px"><label>Capacidad máxima de almacén (kg) </label><input id="capKg" type="number" min="1" value="${auto?'':cap}" placeholder="ej. 5000" style="width:110px;padding:5px 8px;border:1px solid #e5e7eb;border-radius:8px"></div>`;
+  $('#capKg').onchange = e => { try { localStorage.setItem(clave, String(+e.target.value||'')); } catch(err){} medidor(el, kg); };
+}
+
+function vistaAccidentes(all){
+  const d = filtrar(all);
+  const acc = d.filter(x=>x.tipo==='Accidente');
+  const incap = d.filter(x=>x.prob==='Incapacidad').length;
+  const conEpp = acc.filter(x=>x.epp), pctEpp = conEpp.length ? conEpp.filter(x=>x.epp==='Sí').length/conEpp.length*100 : 0;
+  const costo = d.reduce((s,x)=>s+x.costo,0);
+  const meses = [...new Set(all.map(x=>x.mes))].sort();
+  const tipos = ['Accidente','Malestar / enfermedad','Incidente','Otros'];
+  const hrs = Array.from({length:24},(_,h)=>h);
+
+  $('#main').innerHTML = barraFiltros(all,true) +
+   `<div class="kpis">
+      ${kpi(fmt(d.length),'Atenciones')}
+      ${kpi(fmt(acc.length),'Accidentes','r')}
+      ${kpi(fmt(d.length-acc.length),'Malestares, enfermedades y otros','a')}
+      ${kpi(fmt(incap),'Con incapacidad','r')}
+      ${kpi(fmt(pctEpp)+'%','Accidentes con EPP','g')}
+      ${kpi('$'+fmt(costo),'Costo en implementos')}
+    </div>
+    <div class="grid">
+      ${card('c1','Atenciones por mes',true)}
+      ${card('c2','Tipo de atención')}
+      ${card('c3','Planta')}
+      ${card('c4','Área (accidentes)')}
+      <div class="card w2"><h3>Zonas del cuerpo con más accidentes</h3><div id="humano" class="humano"></div></div>
+      ${card('c6','Tipo de lesión')}
+      ${card('c7','Hora del evento')}
+      ${card('c12','Accidentes por cada 100 empleados (por planta)')}
+      ${card('c8','Accidentes: ¿contaba con EPP?')}
+      ${card('c9','Condición')}
+      ${card('c10','Dónde se atendió')}
+      ${card('c11','Género')}
+    </div>`;
+  enlazar();
+  const porMes = t => meses.map(m => d.filter(x=>x.mes===m && x.tipo===t).length);
+  chart('c1','bar',meses.map(mesTxt), tipos.map((t,i)=>({label:t,data:porMes(t),backgroundColor:[COL[0],COL[3],COL[4],COL[6]][i],borderRadius:2})), {stack:true});
+  dona('c2', cuenta(d,x=>x.tipo));
+  dona('c3', cuenta(d,x=>x.planta));
+  barras('c4', topN(cuenta(acc,x=>x.area),10), COL[4], true, 'Accidentes');
+  humano($('#humano'), cuenta(acc,x=>x.zona));
+  barras('c6', topN(cuenta(acc,x=>x.les),9), COL[3], true, 'Accidentes');
+  chart('c7','bar',hrs.map(h=>h+':00'),[{label:'Eventos',data:hrs.map(h=>d.filter(x=>x.hora===h).length),backgroundColor:COL[0],borderRadius:2}]);
+  (function(){
+    const lst = Object.keys(PLANTILLA).map(p => { const a = acc.filter(x=>x.planta===p).length; return [p+' ('+PLANTILLA[p]+' emp.)', +(a/PLANTILLA[p]*100).toFixed(1)]; }).sort((a,b)=>b[1]-a[1]);
+    barras('c12', lst, COL[4], true, 'Accidentes por 100 empleados');
+  })();
+  dona('c8', cuenta(acc,x=>x.epp));
+  dona('c9', cuenta(d,x=>x.cond));
+  dona('c10', cuenta(d,x=>x.donde));
+  dona('c11', cuenta(d,x=>x.gen));
+}
+
+function vistaAuditoria(all){
+  const d = filtrar(all);
+  const n = d.length, ok = d.filter(x=>x.ok).length;
+  const pts = d.reduce((s,x)=>s+x.pts,0), apl = d.reduce((s,x)=>s+x.apl,0);
+  const meses = [...new Set(all.map(x=>x.mes))].sort();
+  const pctOk = lst => lst.length ? lst.filter(x=>x.ok).length/lst.length*100 : 0;
+  const incumpl = ITEMS_AUD.map((nom,i)=>{ const v=d.map(x=>x.it[i]).filter(x=>x!==null); return [nom, v.length ? v.filter(x=>x===0).length/v.length*100 : 0]; }).sort((a,b)=>b[1]-a[1]);
+  const porGrupo = fn => { const m=new Map(); d.forEach(x=>{const k=fn(x); if(!k) return; if(!m.has(k)) m.set(k,[]); m.get(k).push(x);}); return [...m].filter(([,l])=>l.length>=5).map(([k,l])=>[k+' ('+l.length+')', pctOk(l)]).sort((a,b)=>a[1]-b[1]); };
+  $('#main').innerHTML = barraFiltros(all,true).replace('<label>Planta</label>','<label>Empresa</label>') +
+   `<div class="kpis">
+      ${kpi(fmt(n),'Auditorías')}
+      ${kpi(fmt(pctOk(d))+'%','Aprobadas','g')}
+      ${kpi(fmt(n-ok),'No aprobadas','r')}
+      ${kpi(fmt(apl?pts/apl*100:0)+'%','Calificación promedio','a')}
+    </div>
+    <div class="grid">
+      ${card('a1','Puntos con más incumplimiento (% de auditorías)',true)}
+      ${card('a2','Aprobación por área / línea (%)')}
+      ${card('a3','Aprobación por departamento (%)')}
+      ${card('a4','Calificación promedio por mes (%)')}
+      ${card('a5','Aprobación por empresa (%)')}
+    </div>`;
+  enlazar();
+  barras('a1', incumpl.map(x=>[x[0], +x[1].toFixed(1)]), COL[4], true, '% no cumple');
+  barras('a2', porGrupo(x=>x.area).slice(0,12).map(x=>[x[0],+x[1].toFixed(1)]), COL[2], true, '% aprobado');
+  barras('a3', porGrupo(x=>x.dep).slice(0,12).map(x=>[x[0],+x[1].toFixed(1)]), COL[0], true, '% aprobado');
+  barras('a4', meses.map(m=>{ const l=all.filter(x=>x.mes===m && (!estado.planta||x.planta===estado.planta)); const a=l.reduce((s,x)=>s+x.apl,0); return [mesTxt(m), a ? +(l.reduce((s,x)=>s+x.pts,0)/a*100).toFixed(1) : 0]; }), COL[0], false, '%');
+  barras('a5', [...new Set(all.map(x=>x.planta))].map(e=>[e, +pctOk(all.filter(x=>x.planta===e && (!estado.mes||String(x.mes)===estado.mes))).toFixed(1)]), COL[0], false, '% aprobado');
+}
+
+function vistaResiduos(all){
+  const d = filtrar(all);
+  const kg = d.reduce((s,x)=>s+x.kg,0);
+  const porRes = suma(d,x=>x.res,x=>x.kg), porArea = suma(d,x=>x.area,x=>x.kg);
+  const dias = [...new Set(d.map(x=>+x.fecha))].sort((a,b)=>a-b);
+  const meses = [...new Set(all.map(x=>x.mes))].sort();
+  $('#main').innerHTML = barraFiltros(all,false) +
+   `<div class="kpis">
+      ${kpi(fmt(d.length),'Registros')}
+      ${kpi(fmt(kg,1)+' kg','Peso neto total','a')}
+      ${kpi(porRes[0]?esc(porRes[0][0]):'—','Residuo con más peso')}
+      ${kpi(porArea[0]?esc(porArea[0][0]):'—','Área con más peso')}
+    </div>
+    <div class="grid">
+      <div class="card"><h3>Residuos acumulados</h3><div id="medidor" style="text-align:center"></div></div>
+      ${card('r1','Kg por mes')}
+      ${card('r2','Kg por residuo')}
+      ${card('r3','Kg por área')}
+      ${card('r4','Kg por día de ingreso',true)}
+      <div class="card w2"><h3>Registros</h3><div class="tw"><table><thead><tr><th>Fecha</th><th>Área</th><th>Residuo</th><th>Recipiente</th><th>Kg</th></tr></thead><tbody>
+        ${[...d].sort((a,b)=>b.fecha-a.fecha).map(x=>`<tr><td>${x.fecha.toLocaleDateString('es-MX')}</td><td>${esc(x.area)}</td><td>${esc(x.res)}</td><td>${esc(x.rec)}</td><td>${fmt(x.kg,1)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    </div>`;
+  enlazar();
+  medidor($('#medidor'), kg);
+  barras('r1', meses.map(m=>[mesTxt(m), all.filter(x=>x.mes===m).reduce((s,x)=>s+x.kg,0)]), COL[0], false, 'Kg');
+  barras('r2', porRes, COL[3], true, 'Kg');
+  barras('r3', porArea, COL[0], true, 'Kg');
+  chart('r4','bar',dias.map(t=>new Date(t).toLocaleDateString('es-MX',{day:'2-digit',month:'short'})),
+    [{label:'Kg',data:dias.map(t=>d.filter(x=>+x.fecha===t).reduce((s,x)=>s+x.kg,0)),backgroundColor:COL[1],borderRadius:3}]);
+}
+
+function vistaBitacora(all){
+  const d = filtrar(all);
+  const trabs = new Set(d.map(x=>x.trab).filter(Boolean));
+  const conMed = d.filter(x=>x.med).length;
+  const seg = d.filter(x=>x.niv && x.niv!=='Ordinario').length;
+  const meses = [...new Set(all.map(x=>x.mes))].sort();
+  const dias = [...new Set(d.map(x=>+x.fecha))].sort((a,b)=>a-b);
+  const hrs = Array.from({length:24},(_,h)=>h);
+  $('#main').innerHTML = barraFiltros(all,false) +
+   `<div class="kpis">
+      ${kpi(fmt(d.length),'Atenciones')}
+      ${kpi(fmt(trabs.size),'Trabajadores atendidos','g')}
+      ${kpi(fmt(conMed),'Con medicamento','a')}
+      ${kpi(fmt(seg),'Con seguimiento especial','r')}
+    </div>
+    <div class="grid">
+      ${card('b1','Atenciones por día',true)}
+      ${card('b2','Motivo de atención')}
+      ${card('b3','Área')}
+      ${card('b4','Medicamento')}
+      ${card('b5','Atención / canalización')}
+      ${card('b6','Nivel de seguimiento')}
+      ${card('b7','Hora de atención')}
+      ${card('b8','Atenciones por mes')}
+    </div>`;
+  enlazar();
+  chart('b1','bar',dias.map(t=>new Date(t).toLocaleDateString('es-MX',{day:'2-digit',month:'short'})),[{label:'Atenciones',data:dias.map(t=>d.filter(x=>+x.fecha===t).length),backgroundColor:COL[0],borderRadius:3}]);
+  barras('b2', topN(cuenta(d,x=>x.mot),9), COL[3], true, 'Atenciones');
+  barras('b3', topN(cuenta(d,x=>x.area),9), COL[0], true, 'Atenciones');
+  barras('b4', topN(cuenta(d,x=>x.med),9), COL[4], true, 'Atenciones');
+  dona('b5', cuenta(d,x=>x.can));
+  dona('b6', cuenta(d,x=>x.niv));
+  chart('b7','bar',hrs.map(h=>h+':00'),[{label:'Atenciones',data:hrs.map(h=>d.filter(x=>x.hora===h).length),backgroundColor:COL[0],borderRadius:2}]);
+  barras('b8', meses.map(m=>[mesTxt(m), all.filter(x=>x.mes===m).length]), COL[0], false, 'Atenciones');
+}
+
+
+/* ---------- captura (formularios) ---------- */
+const CAMPOS = {
+  accidentes: { tabla:'accidentes', titulo:'Registro de accidentes', lista:['fecha','nombre','tipo_atencion','area','zona_cuerpo'], campos:[
+    ['fecha','Fecha del evento','date',1],['hora','Hora','time'],['nombre','Nombre del trabajador','text',1],['nomina','Número de nómina','text'],['edad','Edad','number'],['genero','Género','cat:genero'],
+    ['supervisor','Supervisor','text'],['area','Área / línea','text'],['departamento','Departamento','text'],['tipo_atencion','Tipo de atención','cat:tipo_atencion',1],['condicion','Condición','cat:condicion'],
+    ['actividad','Actividad que realizaba','text'],['zona_cuerpo','Zona del cuerpo','cat:zona_cuerpo'],['tipo_lesion','Tipo de lesión','cat:tipo_lesion'],['tipo_enfermedad','Enfermedad previa','text'],
+    ['donde_atendio','Dónde se atendió','cat:donde_atendio'],['probable','Resultado probable','cat:probable'],['epp','¿Contaba con EPP?','epp'],['atendio','Atendió','text'],
+    ['tiempo_atencion','Tiempo de atención','cat:tiempo_atencion'],['costo','Costo en implementos ($)','number'],['descripcion','Descripción del evento','area','fw']] },
+  bitacora: { tabla:'bitacora_enfermeria', titulo:'Bitácora de enfermería', lista:['fecha','nombre','area','motivo','medicamento'], campos:[
+    ['fecha','Fecha','date',1],['hora','Hora','time'],['nomina','Número de nómina','text'],['nombre','Nombre del trabajador','text',1],['area','Área','text'],['motivo','Motivo de atención','text',1],
+    ['medicamento','Medicamento','text'],['dosis','Dosis / cantidad','text'],['canalizacion','Atención / canalización','cat:canalizacion'],['firma','Firma / referencia','text'],
+    ['responsable','Responsable','text'],['nivel_seguimiento','Nivel de seguimiento','cat:nivel_seguimiento']] },
+  residuos: { tabla:'residuos', titulo:'Residuos peligrosos y merma', lista:['fecha','area','residuo','peso_kg'], campos:[
+    ['fecha','Fecha de ingreso','date',1],['area','Área / línea','text',1],['residuo','Residuo (nombre)','text',1],['recipiente','Cantidad y tipo de recipiente','text'],['peso_kg','Peso neto (kg)','number',1],
+    ['etiqueta_ok','Etiqueta y cierre OK','bool'],['entrego','Entregó (nombre)','text'],['recibio','Recibió (nombre)','text'],['observaciones','Observaciones','area','fw']] },
+  auditorias: { tabla:'auditorias', titulo:'Auditoría de orden y limpieza', lista:['fecha','area_linea','departamento','aprobado'], campos:[
+    ['fecha','Fecha de la auditoría','date',1],['auditor','Auditor','text'],['gerente','Gerente','text'],['jefe_linea','Jefe de línea / coordinador','text'],['area_linea','Área / línea auditada','text',1],
+    ['departamento','Departamento evaluado','text'],['__items','','items'],['observaciones','Observaciones generales','area','fw']] },
+  empleados: { tabla:'empleados', titulo:'Plantilla de empleados', lista:['nomina','nombre','area','puesto'], campos:[
+    ['nomina','Número de nómina','text'],['nombre','Nombre completo','text',1],['area','Área','text'],['departamento','Departamento','text'],['puesto','Puesto','text'],['turno','Turno','text'],
+    ['fecha_ingreso','Fecha de ingreso','date'],['epp_entregado','EPP entregado','bool']] }
+};
+let capMod = null;
+const puedeVer = k => perfil.rol==='admin' || perfil.modulos.includes(k);
+
+async function cargarCatalogos(){
+  const { data, error } = await sb.from('catalogos').select('tipo,valor,orden').eq('activo', true).order('orden');
+  if (error) throw new Error(error.message);
+  CATS = {}; data.forEach(r => (CATS[r.tipo] = CATS[r.tipo] || []).push(r.valor));
+}
+function campoHTML(c){
+  const [k, et, tipo, req, extra] = c; const id = 'f_' + k, rq = req ? ' req' : '';
+  if (tipo === 'items') return `<div class="fw"><label>Puntos de revisión</label><div class="aud">${ITEMS_AUD.map((t,i)=>`<div>${i+1}. ${esc(t)}</div><div class="opc">
+      ${[['1','Cumple'],['0','No cumple'],['','N/A']].map(([v,tx])=>`<label><input type="radio" name="p${i+1}" value="${v}" ${v==='1'?'checked':''}>${tx}</label>`).join('')}</div>`).join('')}</div></div>`;
+  const fw = extra === 'fw' ? ' class="fw"' : '';
+  if (tipo === 'area') return `<div${fw}><label>${esc(et)}</label><textarea id="${id}"></textarea></div>`;
+  if (tipo === 'bool') return `<div><label class="chk"><input type="checkbox" id="${id}" ${k==='etiqueta_ok'?'checked':''}>${esc(et)}</label></div>`;
+  if (tipo === 'epp') return `<div><label>${esc(et)}</label><select id="${id}"><option value="">No aplica</option><option value="1">Sí</option><option value="0">No</option></select></div>`;
+  if (tipo.startsWith('cat:')) return `<div><label class="${rq}">${esc(et)}</label><select id="${id}"><option value=""></option>${(CATS[tipo.slice(4)]||[]).map(v=>`<option>${esc(v)}</option>`).join('')}</select></div>`;
+  const a = new Date(), hoy = a.getFullYear() + '-' + String(a.getMonth()+1).padStart(2,'0') + '-' + String(a.getDate()).padStart(2,'0');  // fecha local, no UTC
+  const val = tipo==='date' && k==='fecha' ? ` value="${hoy}"` : '';
+  const step = tipo==='number' ? ' step="any"' : '';
+  return `<div><label class="${rq.trim()}">${esc(et)}</label><input id="${id}" type="${tipo}"${val}${step}></div>`;
+}
+async function vistaCaptura(){
+  const mods = Object.keys(CAMPOS).filter(puedeVer);
+  if (!mods.length){ $('#main').innerHTML = '<div class="msg">Tu usuario no tiene permiso de captura.</div>'; return; }
+  if (!capMod || !mods.includes(capMod)) capMod = mods[0];
+  const def = CAMPOS[capMod], emps = perfil.empresas;
+  $('#main').innerHTML = `<div class="pills">${mods.map(k=>`<button class="pill ${k===capMod?'on':''}" data-k="${k}">${esc(CAMPOS[k].titulo)}</button>`).join('')}</div>
+    <div class="card"><h3>${esc(def.titulo)} · nuevo registro</h3><div>
+      <form id="formCap" class="form">
+        <div><label class="req">Empresa / planta</label><select id="f_empresa">${emps.map(e=>`<option value="${e.id}">${esc(e.nombre)}</option>`).join('')}</select></div>
+        ${def.campos.map(campoHTML).join('')}
+        <div class="fw" style="margin-top:12px"><button class="btn verde" type="submit">Guardar registro</button></div>
+      </form></div></div>
+    <div class="card" style="margin-top:16px"><h3>Mis últimos registros</h3><div id="ultimos" class="tw"><div class="msg">Cargando…</div></div></div>`;
+  document.querySelectorAll('.pill').forEach(b => b.onclick = () => { capMod = b.dataset.k; vistaCaptura(); });
+  $('#formCap').onsubmit = guardarRegistro;
+  listarUltimos(def);
+}
+async function guardarRegistro(ev){
+  ev.preventDefault();
+  const def = CAMPOS[capMod], fila = { empresa_id: +$('#f_empresa').value };
+  for (const c of def.campos){
+    const [k, et, tipo, req] = c;
+    if (tipo === 'items') continue;
+    const el = $('#f_' + k); let v;
+    if (tipo === 'bool') v = el.checked;
+    else if (tipo === 'epp') v = el.value === '' ? null : el.value === '1';
+    else { v = el.value.trim(); if (v === '') v = null; else if (tipo === 'number') v = +v; }
+    if (req && (v === null || v === '')) { toast('Falta: ' + et, true); el.focus(); return; }
+    fila[k] = v;
+  }
+  if (capMod === 'auditorias'){
+    let pts = 0, apl = 0;
+    for (let i = 1; i <= 10; i++){ const r = document.querySelector(`input[name=p${i}]:checked`).value; fila['p'+i] = r === '' ? null : +r; if (r !== ''){ apl++; pts += +r; } }
+    fila.puntos_obtenidos = pts; fila.puntos_aplicables = apl; fila.aprobado = apl > 0 && pts / apl >= 0.8;
+  }
+  const b = ev.submitter; if (b) b.disabled = true;
+  const { error } = await sb.from(def.tabla).insert(fila);
+  if (b) b.disabled = false;
+  if (error){ toast('No se pudo guardar: ' + error.message, true); return; }
+  toast('Registro guardado');
+  Object.keys(cache).forEach(k => delete cache[k]);
+  if (capMod === 'empleados') await cargarPlantilla();
+  vistaCaptura();
+}
+async function listarUltimos(def){
+  const { data, error } = await sb.from(def.tabla).select('*').order('created_at', { ascending: false }).limit(10);
+  const el = $('#ultimos'); if (!el) return;
+  if (error){ el.innerHTML = `<div class="msg err">${esc(error.message)}</div>`; return; }
+  if (!data.length){ el.innerHTML = '<div class="msg">Sin registros todavía.</div>'; return; }
+  const fm = (k, v) => k === 'aprobado' ? (v ? 'Aprobada' : 'No aprobada') : v == null ? '' : String(v);
+  el.innerHTML = `<table><thead><tr>${def.lista.map(k=>`<th>${esc(k.replace('_',' '))}</th>`).join('')}${perfil.rol==='admin'?'<th></th>':''}</tr></thead><tbody>
+    ${data.map(r=>`<tr>${def.lista.map(k=>`<td>${esc(fm(k, r[k]))}</td>`).join('')}${perfil.rol==='admin'?`<td><button class="btn peq" data-del="${r.id}">Eliminar</button></td>`:''}</tr>`).join('')}</tbody></table>`;
+  el.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!confirm('¿Eliminar este registro? No se puede deshacer.')) return;
+    const { error } = await sb.from(def.tabla).delete().eq('id', b.dataset.del);
+    if (error) toast(error.message, true); else { Object.keys(cache).forEach(k => delete cache[k]); toast('Eliminado'); listarUltimos(def); }
+  });
+}
+
+/* ---------- administración de usuarios ---------- */
+const MODS_ADM = [['accidentes','Accidentes'],['bitacora','Bitácora'],['residuos','Residuos'],['auditorias','Auditorías'],['empleados','Plantilla']];
+async function vistaUsuarios(){
+  $('#main').innerHTML = '<div class="msg">Cargando…</div>';
+  const [a, b, c] = await Promise.all([sb.from('perfiles').select('*').order('created_at'), sb.from('perfil_empresas').select('*'), sb.from('empresas').select('*').order('id')]);
+  if (a.error || b.error || c.error){ $('#main').innerHTML = `<div class="msg err">${esc((a.error||b.error||c.error).message)}</div>`; return; }
+  const asig = {}; b.data.forEach(r => (asig[r.user_id] = asig[r.user_id] || []).push(r.empresa_id));
+  $('#main').innerHTML = `<div class="card w2"><h3>Usuarios y permisos</h3><div class="tw" style="max-height:none"><table class="admt"><thead><tr>
+      <th>Usuario</th><th>Activo</th><th>Rol</th><th>Puede capturar en</th><th>Ve datos personales</th><th>Empresas</th><th></th></tr></thead><tbody>
+    ${a.data.map(p => `<tr data-u="${p.user_id}">
+      <td><b>${esc(p.nombre||'')}</b><br><span style="color:#64748b">${esc(p.email||'')}</span></td>
+      <td><input type="checkbox" class="u-act" ${p.activo?'checked':''}></td>
+      <td><select class="u-rol">${['admin','enfermeria','capturista','consulta'].map(r=>`<option ${r===p.rol?'selected':''}>${r}</option>`).join('')}</select></td>
+      <td class="mods">${MODS_ADM.map(([k,t])=>`<label><input type="checkbox" class="u-mod" value="${k}" ${(p.modulos||[]).includes(k)?'checked':''}>${t}</label>`).join('')}</td>
+      <td><input type="checkbox" class="u-per" ${p.ve_personales?'checked':''}></td>
+      <td class="mods">${c.data.map(e=>`<label><input type="checkbox" class="u-emp" value="${e.id}" ${(asig[p.user_id]||[]).includes(e.id)?'checked':''}>${esc(e.codigo)}</label>`).join('')}</td>
+      <td><button class="btn peq pri u-gua">Guardar</button></td></tr>`).join('')}
+    </tbody></table></div></div>
+    <p style="font-size:12px;color:#64748b;margin-top:10px">Un usuario nuevo queda inactivo hasta que lo actives aquí. El administrador ve todas las empresas sin necesidad de asignarlas.</p>`;
+  document.querySelectorAll('.u-gua').forEach(btn => btn.onclick = async () => {
+    const tr = btn.closest('tr'), id = tr.dataset.u;
+    const mods = [...tr.querySelectorAll('.u-mod:checked')].map(x=>x.value), emps = [...tr.querySelectorAll('.u-emp:checked')].map(x=>+x.value);
+    const r1 = await sb.from('perfiles').update({ activo: tr.querySelector('.u-act').checked, rol: tr.querySelector('.u-rol').value, modulos: mods, ve_personales: tr.querySelector('.u-per').checked }).eq('user_id', id);
+    if (r1.error){ toast(r1.error.message, true); return; }
+    const r2 = await sb.from('perfil_empresas').delete().eq('user_id', id);
+    if (r2.error){ toast(r2.error.message, true); return; }
+    if (emps.length){ const r3 = await sb.from('perfil_empresas').insert(emps.map(e => ({ user_id: id, empresa_id: e }))); if (r3.error){ toast(r3.error.message, true); return; } }
+    toast('Permisos guardados');
+  });
+}
+
+
+/* ---------- navegación ---------- */
+function tabsDisponibles(){
+  const t = [['accidentes','Registro de accidentes'],['residuos','Residuos peligrosos y merma'],['bitacora','Bitácora de enfermería'],['auditoria','Orden y limpieza']];
+  if (Object.keys(CAMPOS).some(puedeVer)) t.push(['captura','Captura de datos']);
+  if (perfil.rol === 'admin') t.push(['usuarios','Usuarios y permisos']);
+  return t;
+}
+async function pintar(forzar){
+  limpiar();
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === estado.mod));
+  if (estado.mod === 'captura') return vistaCaptura();
+  if (estado.mod === 'usuarios') return vistaUsuarios();
+  if (!cache[estado.mod] || forzar) $('#main').innerHTML = '<div class="msg">Cargando…</div>';
+  try {
+    const arr = await datos(estado.mod, forzar);
+    if (!arr.length){ $('#main').innerHTML = '<div class="msg">Todavía no hay registros para mostrar.</div>'; return; }
+    ({ auditoria: vistaAuditoria, accidentes: vistaAccidentes, residuos: vistaResiduos, bitacora: vistaBitacora })[estado.mod](arr);
+  } catch (e) { $('#main').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+function mostrar(cual){ ['login','app','pendiente'].forEach(id => $('#'+id).hidden = id !== cual); }
+
+async function entrarApp(){
+  const { data, error } = await sb.rpc('mi_perfil');
+  if (error || !data){ await sb.auth.signOut(); mostrar('login'); $('#lMsg').className='lmsg mal'; $('#lMsg').textContent = error ? error.message : 'No se encontró tu perfil.'; return; }
+  perfil = data;
+  if (!perfil.activo){ mostrar('pendiente'); return; }
+  EMPRESAS = [{ nombre: 'EHS-' + perfil.empresas.map(e=>e.codigo).join('+') }];
+  $('#usuario').innerHTML = `<b>${esc(perfil.nombre)}</b><span>${esc(perfil.rol)} · ${esc(perfil.empresas.map(e=>e.nombre).join(', ')||'sin empresa')}</span>`;
+  $('#tabs').innerHTML = tabsDisponibles().map(([k,n]) => `<button class="tab" data-k="${k}">${esc(n)}</button>`).join('');
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { estado.mod = b.dataset.k; estado.planta = ''; estado.mes = ''; pintar(); });
+  mostrar('app'); $('#main').innerHTML = '<div class="msg">Cargando…</div>';
+  try { await Promise.all([cargarCatalogos(), cargarPlantilla()]); } catch (e) { toast(e.message, true); }
+  estado.mod = 'accidentes'; pintar();
+}
+async function salir(){ await sb.auth.signOut(); Object.keys(cache).forEach(k=>delete cache[k]); perfil = null; mostrar('login'); }
+
+/* ---------- login ---------- */
+let modoRegistro = false;
+function modoLogin(reg){
+  modoRegistro = reg;
+  $('#lNombreW').hidden = !reg; $('#btnEntrar').textContent = reg ? 'Crear cuenta' : 'Entrar';
+  $('#btnAlterna').textContent = reg ? 'Ya tengo cuenta' : 'Crear cuenta'; $('#lMsg').textContent = '';
+}
+(async function arranque(){
+  $('#btnSalir').onclick = salir; $('#btnSalir2').onclick = salir;
+  $('#btnAlterna').onclick = () => modoLogin(!modoRegistro);
+  if (!CONFIGURADO){ mostrar('login'); $('#lMsg').className='lmsg mal'; $('#lMsg').textContent = 'Falta configurar SUPABASE_URL y SUPABASE_ANON_KEY al inicio del script.'; $('#btnEntrar').disabled = true; return; }
+  $('#fLogin').onsubmit = async ev => {
+    ev.preventDefault(); const m = $('#lMsg'); m.className = 'lmsg'; m.textContent = 'Un momento…';
+    const correo = $('#lCorreo').value.trim(), clave = $('#lClave').value;
+    if (modoRegistro){
+      const { data, error } = await sb.auth.signUp({ email: correo, password: clave, options: { data: { nombre: $('#lNombre').value.trim() || correo } } });
+      if (error){ m.className = 'lmsg mal'; m.textContent = error.message; return; }
+      if (data.session){ entrarApp(); return; }
+      m.className = 'lmsg ok'; m.textContent = 'Cuenta creada. Revisa tu correo para confirmarla; después un administrador debe activarla.'; modoLogin(false); return;
+    }
+    const { error } = await sb.auth.signInWithPassword({ email: correo, password: clave });
+    if (error){ m.className = 'lmsg mal'; m.textContent = error.message.includes('Invalid') ? 'Correo o contraseña incorrectos.' : error.message; return; }
+    m.textContent = ''; entrarApp();
+  };
+  const { data } = await sb.auth.getSession();
+  if (data.session) entrarApp(); else mostrar('login');
+})();
+
+</script>
+</body>
+</html>
