@@ -83,7 +83,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .errbox{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:12px;margin:12px 0}
 .errbox code{background:rgba(0,0,0,.2);padding:1px 5px;border-radius:4px}
 #print-sheet{display:none}
-.nmc{cursor:pointer}.nmc:hover b{text-decoration:underline}.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.gal .g{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px}.gal img,.fimg{width:100%;background:#fff;border-radius:6px;object-fit:contain;max-height:260px}.fimg{max-height:420px;margin-bottom:8px}
+.nmc{cursor:pointer}.nmc:hover b{text-decoration:underline}.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.gal .g{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px}.gal img,.fimg{width:100%;background:#fff;border-radius:6px;object-fit:contain;max-height:260px}.fimg{max-height:420px;margin-bottom:8px}.fimg.prin{max-height:75vh;margin:10px 0 0}
 .etq{width:4in;height:2in;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:.08in .12in;gap:2px;font-family:Arial,sans-serif;background:#fff;color:#000;border:1px dashed #bbb;page-break-after:always;text-align:center}
 .etq .r{font-size:10px;font-weight:600}.etq .pr{font-size:12px;font-weight:800;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.u .up{font-size:11.5px;color:var(--c1);font-weight:600;margin:1px 0 2px}.etq .i{font-size:20px;font-weight:900;letter-spacing:2px}.etq .nm{font-size:13px;font-weight:700}.etq svg{max-width:3.6in;height:.7in}
 @media print{.top,.tabs,.bar,.scan,.btn,#modal,#toast{display:none!important}}
@@ -272,6 +272,7 @@ async function parseSTEP(ab,occt,archivo){
   const arreglaRaro=n=>{const c=n.replace(/[^\x20-\x7E\u00A0-\u017F]/g,'').replace(/\s+/g,' ').trim();return nomArch&&nrmN(c)===nrmN(nomArch)?nomArch:(c.length>=3?c:(nomArch||n))};
   if(nomArch)muebles.forEach(m=>{if(raro(m.nombre))m.nombre=arreglaRaro(m.nombre)});
   if(!muebles.length)muebles.push({nombre:'Modelo',partes:meshes.map((m,i)=>({idx:i,nodo:res.root})),nodo:res.root});
+  ponPrincipal(R,muebles,meshes,arreglaRaro,raro(nomArch)?arreglaRaro(nomArch):nomArch);
   /* agrupar muebles repetidos (misma base y misma firma de piezas) */
   const grupos={};
   muebles.forEach(m=>{
@@ -651,7 +652,7 @@ async function guardaCambiosIng(b){
   const D=ING&&ING.destino;if(!D)return;const pid=D.id,txt=b.textContent;b.disabled=true;b.textContent='Revisando…';
   try{
     await get(TAB_ING+'?select=proyecto_id&limit=1').catch(e=>{throw new Error(errTablas(e)?'Falta crear la tabla '+TAB_ING+' en Supabase (corre el SQL nuevo). No se cambió nada.':e.message)});
-    const [mu,un,pz,ma,im]=await Promise.all([getAll('proy_muebles?proyecto_id=eq.'+pid+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+pid+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+pid+'&select=id,mueble_id&order=id'),getAll('proy_materiales?proyecto_id=eq.'+pid+'&select=id&order=id'),getAll('proy_imagenes?proyecto_id=eq.'+pid+'&select=id,hoja,mueble_id&order=id').catch(()=>null)]);
+    const [mu,un,pz,ma,im]=await Promise.all([getAll('proy_muebles?proyecto_id=eq.'+pid+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+pid+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+pid+'&select=id,mueble_id&order=id'),getAll('proy_materiales?proyecto_id=eq.'+pid+'&select=id&order=id'),getAll('proy_imagenes?proyecto_id=eq.'+pid+'&select=id,nombre,hoja,mueble_id&order=id').catch(()=>null)]);
     let pf=null;try{pf=await getAll('proy_pzfis?proyecto_id=eq.'+pid+'&order=codigo')}catch(e){if(!errTablas(e))throw e}
     const bl=calcBlq(mu,un,pf),fij=new Set(mu.filter(m=>bl[m.nombre]).map(m=>m.id)),nvo=Object.keys(bl).filter(n=>!blqIng(n)),lib=x=>!fij.has(x.mueble_id);
     if(nvo.length)throw new Error('mientras editabas ya empezó: '+nvo.join(', ')+'. No se guardó nada; vuelve a abrir el proyecto para ver su candado.');
@@ -679,8 +680,8 @@ async function guardaCambiosIng(b){
     await delIds('proy_piezas',pz.filter(lib).map(z=>z.id));await delIds('proy_materiales',ma.map(z=>z.id));
     await delIds('proy_unidades',unX.map(u=>u.id));await delIds('proy_muebles',muX.map(m=>m.id));
     let av='';
-    if(im){const st=ING.d.origen==='STEP',imgs=st?dibujosStep(ING.d.piezas,ING.d.muebles,ING.fr):ING.imgs||[];
-      if(imgs.length)try{await ins('proy_imagenes',filasImg(pid,imgs,R.mu.map(m=>Object.assign({},m,{id:id[m.id]})),d.bloques||[]).filter(lib));await delIds('proy_imagenes',im.filter(lib).filter(i=>st?i.hoja==='STEP':i.hoja!=null).map(i=>i.id))}catch(e){av=' Los dibujos no se actualizaron: '+e.message}}
+    if(im){const st=ING.d.origen==='STEP',imgs=st?conPrincipal(ING.d,dibujosStep(ING.d.piezas,ING.d.muebles,ING.fr)):ING.imgs||[],np=imgs.some(i=>i.hoja==='PRINCIPAL');
+      if(imgs.length)try{await ins('proy_imagenes',filasImg(pid,imgs,R.mu.map(m=>Object.assign({},m,{id:id[m.id]})),d.bloques||[]).filter(lib));await delIds('proy_imagenes',im.filter(lib).filter(i=>i.hoja!=='PRINCIPAL'&&(st?i.hoja==='STEP':i.hoja!=null)).map(i=>i.id));if(np)await bajaPrincipal(im)}catch(e){av=' Los dibujos no se actualizaron: '+e.message}}
     await guardaIng(pid,ING.archivo);await patch('proy_proyectos','id=eq.'+pid,{archivo:ING.archivo,actualizado:new Date().toISOString()});
     ING.sucio=false;toast('Ingeniería guardada en '+D.nombre+'.'+av,av?7000:2500);return abrir(pid,'corte')
   }catch(e){b.disabled=false;b.textContent=txt;alert('No se terminó de guardar: '+e.message+'\n\nTus cambios siguen en pantalla; vuelve a intentar.')}}
@@ -776,7 +777,7 @@ function datosIng(){const d=ING.d,r=reqIng();
   const mats=r.mat.map(x=>({seccion:'MADERA',descripcion:'TABLERO '+x.nombre+' '+(+x.hw).toFixed(2)+' M X '+(+x.hh).toFixed(2)+' M ('+x.cod+')',unidad:'PIEZA',cantidad:x.hojas})).concat(r.can.map(x=>({seccion:'MADERA',descripcion:nomCintilla(x.cod)+' ('+x.cod+')',unidad:'ML',cantidad:Math.ceil(x.m*x.mer)})),herTot().lista.map(x=>({seccion:'HERRAJES',descripcion:x.nombre+' ('+x.cod+')',unidad:x.unidad||'PIEZA',cantidad:x.cant})),d.materiales.filter(m=>m.fijo||!/^(MELAMINA|CANTO|MADERA)/.test(m.seccion||'')));
   return Object.assign({},d,{piezas,materiales:mats})}
 function creaDesdeIng(){
-  if(!ING)return;const d=datosIng();dlgNuevo();NP.ing=true;NP.parsed=d;NP.archivo=ING.archivo;NP.imgs=ING.d.origen==='STEP'?dibujosStep(ING.d.piezas,ING.d.muebles,ING.fr):ING.imgs||[];$('#npv').innerHTML=previewHtml(d,NP.imgs);
+  if(!ING)return;const d=datosIng();dlgNuevo();NP.ing=true;NP.parsed=d;NP.archivo=ING.archivo;NP.imgs=ING.d.origen==='STEP'?conPrincipal(ING.d,dibujosStep(ING.d.piezas,ING.d.muebles,ING.fr)):ING.imgs||[];$('#npv').innerHTML=previewHtml(d,NP.imgs);
   $('#npn').value=d.nombre||ING.archivo.replace(/\.(xlsx?|step|stp|dxf)$/i,'').replace(/^Desglose\s*-\s*/i,'');$('#npgo').disabled=false}
 async function comparaIng(){
   const pid=$('#ing-cmp').value,out=$('#ing-cmpout');if(!pid)return;out.innerHTML='<p class="muted">Comparando…</p>';
@@ -922,7 +923,7 @@ async function cargaOcct(){
   window.__occt=await window.occtimportjs({locateFile:n=>'https://cdn.jsdelivr.net/npm/occt-import-js@0.0.23/dist/'+n});return window.__occt}
 async function leeCualquiera(file){
   const ext=(file.name.split('.').pop()||'').toLowerCase(),ab=await file.arrayBuffer();
-  if(ext==='step'||ext==='stp'){const d=await parseSTEP(ab,await cargaOcct(),file.name);return{d,imgs:dibujosStep(d.piezas,d.muebles,{})}}
+  if(ext==='step'||ext==='stp'){const d=await parseSTEP(ab,await cargaOcct(),file.name);return{d,imgs:conPrincipal(d,dibujosStep(d.piezas,d.muebles,{}))}}
   if(ext==='dxf'){const d=parseDXF(new TextDecoder('utf-8').decode(ab));return{d,imgs:[]}}
   const wb=XLSX.read(ab,{type:'array'});const d=parseDesglose(wb);let imgs=[];
   try{const bl=d.bloques||[];imgs=(await extraeImagenes(ab)).filter(i=>!(i.fila!=null&&i.fila<=1&&!bl.some(b=>b.hoja===i.hoja)))}catch(e){imgs=[]}
@@ -975,7 +976,7 @@ async function npgo(){
       const {p,muebles,unidades}=CUR,carry={};let mx=0;unidades.forEach(u=>{const m=muebles.find(x=>x.id===u.mueble_id);if(m)carry[m.nombre+'|'+u.num]={codigo:u.codigo,etapa:u.etapa,fechas:u.fechas};const n=parseInt(String(u.codigo).split('-').pop(),10);if(n>mx)mx=n});
       await del('proy_piezas','proyecto_id=eq.'+p.id);await del('proy_materiales','proyecto_id=eq.'+p.id);await del('proy_muebles','proyecto_id=eq.'+p.id);
       const cpz={};(CUR.pf||[]).forEach(x=>{if(x.cortada)cpz[x.codigo]={cortada:x.cortada,usuario:x.usuario}});
-      const R=filasDesde(d,p.id,carry,p.codigo,mx);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);if(NP.imgs&&NP.imgs.length&&CUR.img!==null)try{await del('proy_imagenes','proyecto_id=eq.'+p.id+(d.origen==='STEP'?'&hoja=eq.STEP':'&hoja=not.is.null'));await ins('proy_imagenes',filasImg(p.id,NP.imgs,R.mu,d.bloques||[]))}catch(e){}
+      const R=filasDesde(d,p.id,carry,p.codigo,mx);await ins('proy_muebles',R.mu);await ins('proy_unidades',R.un);await ins('proy_piezas',R.pz);await ins('proy_materiales',R.ma);if(NP.imgs&&NP.imgs.length&&CUR.img!==null)try{await del('proy_imagenes','proyecto_id=eq.'+p.id+(d.origen==='STEP'?'&hoja=eq.STEP':'&hoja=not.is.null&hoja=neq.PRINCIPAL'));await ins('proy_imagenes',filasImg(p.id,NP.imgs,R.mu,d.bloques||[]));if(NP.imgs.some(i=>i.hoja==='PRINCIPAL'))await bajaPrincipal(CUR.img)}catch(e){}
       if(CUR.pf!==null)try{await ins('proy_pzfis',filasPzFis(p.id,R.un,R.pz,cpz))}catch(e){}
       await patch('proy_proyectos','id=eq.'+p.id,{archivo:NP.archivo,actualizado:new Date().toISOString()});
       try{await del(TAB_ING,'proyecto_id=eq.'+p.id)}catch(e){}if(ING&&ING.destino&&ING.destino.id===p.id)ING=null;
@@ -999,7 +1000,7 @@ async function abrir(id,tab){
   try{const [p,mu,un,pz,ma]=await Promise.all([get('proy_proyectos?id=eq.'+id),getAll('proy_muebles?proyecto_id=eq.'+id+'&order=item'),getAll('proy_unidades?proyecto_id=eq.'+id+'&order=codigo'),getAll('proy_piezas?proyecto_id=eq.'+id),getAll('proy_materiales?proyecto_id=eq.'+id)]);
     if(!p||!p[0]){toast('No existe ese proyecto');return home()}
     let pf=null;try{pf=await getAll('proy_pzfis?proyecto_id=eq.'+id+'&order=codigo')}catch(e){pf=null}
-    let im=[];try{im=await getAll('proy_imagenes?proyecto_id=eq.'+id+'&select=id,mueble_id,nombre,ancho,alto')}catch(e){im=null}
+    let im=[];try{im=await getAll('proy_imagenes?proyecto_id=eq.'+id+'&select=id,mueble_id,nombre,hoja,ancho,alto')}catch(e){im=null}
     await cargaCat();
     CUR={p:p[0],muebles:mu,unidades:un,piezas:pz,mats:ma,pf:pf,img:im,eventos:null};ST.tab=tab||ST.tab||'tablero';location.hash='#/p/'+id;pintaProy()}
   catch(e){mostrarError(e)}}
@@ -1230,13 +1231,14 @@ async function guardaNombre(mid){
 /* Pestaña Dibujos */
 async function vDibujos(){
   if(CUR.img===null)return $('#tabbody').innerHTML='<div class="errbox">Falta crear la tabla de dibujos en Supabase (<code>proy_imagenes</code>). Corre el SQL nuevo y recarga.</div>';
-  const im=CUR.img;let h='<div class="bar"><button class="btn pri" id="subeimg">+ Agregar dibujo</button><input type="file" id="fimg" accept="image/*" hidden><button class="btn" id="substep">📐 Sacar dibujos de un STEP</button><input type="file" id="fstep" accept=".step,.stp" hidden><span class="muted">Los dibujos del Excel se cargan solos y se ligan al mueble donde estaban. Aquí puedes cambiarlos de mueble, quitarlos o agregar otros.</span></div>';
-  if(!im.length)h+='<div class="empty">Este proyecto no tiene dibujos.</div>';
+  const pri=CUR.img.find(i=>i.hoja==='PRINCIPAL'),im=CUR.img.filter(i=>i!==pri);let h='<div class="box" id="dprin"><h2>Dibujo principal</h2>'+(pri?'<p class="muted">Cargando…</p>':'<div class="muted">Todavía no está. Usa <b>📐 Sacar dibujos de un STEP</b> con el archivo del proyecto completo, o agrega una imagen y toca <b>Poner como principal</b>.</div>')+'</div><h2 style="margin:14px 0 6px">Dibujos por mueble</h2><div class="bar"><button class="btn pri" id="subeimg">+ Agregar dibujo</button><input type="file" id="fimg" accept="image/*" hidden><button class="btn" id="substep">📐 Sacar dibujos de un STEP</button><input type="file" id="fstep" accept=".step,.stp" hidden><span class="muted">Los dibujos del Excel se cargan solos y se ligan al mueble donde estaban. Aquí puedes cambiarlos de mueble, quitarlos o agregar otros.</span></div>';
+  if(!im.length)h+='<div class="empty">Este proyecto no tiene dibujos por mueble.</div>';
   else{h+='<div class="gal" id="gal"></div>'}
   $('#tabbody').innerHTML=h;$('#subeimg').onclick=()=>$('#fimg').click();$('#fimg').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const r=await reduce(f,900);await ins('proy_imagenes',[{id:uuid(),proyecto_id:CUR.p.id,mueble_id:null,nombre:f.name,ancho:r.w,alto:r.h,data:r.data}]);toast('Dibujo agregado');abrir(CUR.p.id,'dibujos')}catch(er){alert(er.message)}};
   $('#substep').onclick=()=>$('#fstep').click();$('#fstep').onchange=e=>dibujosDesdeStep(e.target.files[0]);
+  if(pri)dataImg(pri.id).then(s=>{const e=$('#dprin');if(e)e.innerHTML='<div style="display:flex;align-items:center;gap:8px"><h2 style="flex:1;margin:0">Dibujo principal</h2><button class="btn sm bad" data-act="delimg" data-id="'+pri.id+'">Quitar</button></div><img class="fimg prin" title="Toca para ver en grande, bajar o imprimir" data-n="'+esc('Dibujo principal '+CUR.p.nombre)+'" src="'+s+'" alt="Dibujo principal de '+esc(CUR.p.nombre)+'">'});
   const gal=$('#gal');if(!gal)return;
-  for(const i of im){const d=document.createElement('div');d.className='g';d.innerHTML='<img alt="" data-n="'+esc(i.nombre||'dibujo')+'" src="'+(await dataImg(i.id))+'"><div class="muted" style="font-size:12px;margin:4px 0">'+esc(i.nombre||'')+'</div><select data-img="'+i.id+'" style="width:100%;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)"><option value="">Proyecto en general</option>'+CUR.muebles.map(m=>'<option value="'+m.id+'"'+(i.mueble_id===m.id?' selected':'')+'>'+esc(mt(m))+'</option>').join('')+'</select><button class="btn sm bad" style="margin-top:6px" data-act="delimg" data-id="'+i.id+'">Quitar</button>';gal.appendChild(d)}
+  for(const i of im){const d=document.createElement('div');d.className='g';d.innerHTML='<img alt="" data-n="'+esc(i.nombre||'dibujo')+'" src="'+(await dataImg(i.id))+'"><div class="muted" style="font-size:12px;margin:4px 0">'+esc(i.nombre||'')+'</div><select data-img="'+i.id+'" style="width:100%;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--surface2)"><option value="">Proyecto en general</option>'+CUR.muebles.map(m=>'<option value="'+m.id+'"'+(i.mueble_id===m.id?' selected':'')+'>'+esc(mt(m))+'</option>').join('')+'</select>'+(i.mueble_id?'':'<button class="btn sm" style="margin:6px 6px 0 0" data-act="hacepri" data-id="'+i.id+'">Poner como principal</button>')+'<button class="btn sm bad" style="margin-top:6px" data-act="delimg" data-id="'+i.id+'">Quitar</button>';gal.appendChild(d)}
   gal.querySelectorAll('select[data-img]').forEach(s=>s.onchange=async e=>{try{await patch('proy_imagenes','id=eq.'+e.target.dataset.img,{mueble_id:e.target.value||null});CUR.img.find(x=>x.id===e.target.dataset.img).mueble_id=e.target.value||null;toast('Listo')}catch(er){alert(er.message)}})}
 
 /* ---------- eventos ---------- */
@@ -1269,6 +1271,7 @@ document.addEventListener('click',async ev=>{
     if(a==='xlproy')return excelProy();
     if(a==='ficha')return dlgFicha(id);
     if(a==='gnom')return guardaNombre(id);
+    if(a==='hacepri')return hacePrincipal(id);
     if(a==='delimg'){if(!await autoriza(CUR.p,'Quitar dibujo',[((CUR.img||[]).find(x=>x.id===id)||{}).nombre]))return;await del('proy_imagenes','id=eq.'+id);CUR.img=CUR.img.filter(x=>x.id!==id);return vDibujos()}
     if(a==='etq')return imprimeEtq(v);
     if(a==='etqp')return imprimePz(v);
@@ -1364,6 +1367,54 @@ function excelLM(){const C=LM.calc,wb=XLSX.utils.book_new(),oc=l=>l.map(o=>o.o+'
   const s1=XLSX.utils.aoa_to_sheet(a),s2=XLSX.utils.aoa_to_sheet(b);s1['!cols']=[13,46,8,12,14,16,40,14,50].map(w=>({wch:w}));s2['!cols']=[34,10,18,12,12,15,46,8,12,12,12,36,14].map(w=>({wch:w}));
   XLSX.utils.book_append_sheet(wb,s1,'Total');XLSX.utils.book_append_sheet(wb,s2,'Por proyecto');if(window.__noDescarga)return wb;XLSX.writeFile(wb,'Lista de materiales '+hoy()+'.xlsx')}
 
+/* ===================== Dibujo principal: el proyecto completo armado, con las mallas del STEP ===================== */
+const COL_P={mueble:[226,190,142],cuarzo:[236,236,232],aparato:[168,176,186],otro:[132,136,142]};
+/* pinta las mallas en vista ortogonal con profundidad real; der/arr = ejes de la pantalla, vis = hacia quien mira */
+function rasteriza(partes,der,arr,vis,W,H){
+  const S=2,w=W*S,h=H*S,pt=(p,i,v)=>p[i]*v[0]+p[i+1]*v[1]+p[i+2]*v[2];let a=1e9,b=-1e9,c=1e9,d=-1e9;
+  partes.forEach(q=>{const p=q.p;for(let i=0;i<p.length;i+=3){const x=pt(p,i,der),y=pt(p,i,arr);if(x<a)a=x;if(x>b)b=x;if(y<c)c=y;if(y>d)d=y}});
+  const e=Math.min((w-8)/((b-a)||1),(h-8)/((d-c)||1)),ox=(w-(b-a)*e)/2,oy=(h-(d-c)*e)/2;
+  const zb=new Float32Array(w*h).fill(-1e9),id=new Int32Array(w*h),nm=new Float32Array(w*h*3);
+  partes.forEach((q,qi)=>{const p=q.p,ix=q.i;for(let t=0;t<ix.length;t+=3){const i=ix[t]*3,j=ix[t+1]*3,k=ix[t+2]*3;
+    const ux=p[j]-p[i],uy=p[j+1]-p[i+1],uz=p[j+2]-p[i+2],vx=p[k]-p[i],vy=p[k+1]-p[i+1],vz=p[k+2]-p[i+2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const nl=Math.hypot(nx,ny,nz);if(!nl)continue;
+    let n0=(nx*der[0]+ny*der[1]+nz*der[2])/nl,n1=(nx*arr[0]+ny*arr[1]+nz*arr[2])/nl,n2=(nx*vis[0]+ny*vis[1]+nz*vis[2])/nl;if(n2<0){n0=-n0;n1=-n1;n2=-n2}if(n2<1e-4)continue;
+    const X=[i,j,k].map(m=>ox+(pt(p,m,der)-a)*e),Y=[i,j,k].map(m=>h-oy-(pt(p,m,arr)-c)*e),Z=[i,j,k].map(m=>pt(p,m,vis));
+    const D=(X[1]-X[0])*(Y[2]-Y[0])-(X[2]-X[0])*(Y[1]-Y[0]);if(Math.abs(D)<1e-9)continue;
+    const x0=Math.max(0,Math.floor(Math.min(...X))),x1=Math.min(w-1,Math.ceil(Math.max(...X))),y0=Math.max(0,Math.floor(Math.min(...Y))),y1=Math.min(h-1,Math.ceil(Math.max(...Y)));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const l1=((x-X[0])*(Y[2]-Y[0])-(X[2]-X[0])*(y-Y[0]))/D,l2=((X[1]-X[0])*(y-Y[0])-(x-X[0])*(Y[1]-Y[0]))/D;if(l1<-1e-6||l2<-1e-6||l1+l2>1+1e-6)continue;
+      const z=Z[0]+l1*(Z[1]-Z[0])+l2*(Z[2]-Z[0]),o=y*w+x;if(z>zb[o]+.05){zb[o]=z;id[o]=qi+1;nm[o*3]=n0;nm[o*3+1]=n1;nm[o*3+2]=n2}}}});
+  /* cuánto se ve de las cubiertas (caras de cuarzo hacia arriba) */
+  let cub=0;for(let o=0;o<w*h;o++)if(id[o]&&partes[id[o]-1].col===COL_P.cuarzo&&nm[o*3+1]*arr[1]+nm[o*3+2]*vis[1]>.98)cub++;
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d'),im=g.createImageData(w,h),px=im.data;
+  const borde=(o,q)=>{if(id[o]!==id[q])return true;if(!id[o])return false;return nm[o*3]*nm[q*3]+nm[o*3+1]*nm[q*3+1]+nm[o*3+2]*nm[q*3+2]<.8||Math.abs(zb[o]-zb[q])>12/e+Math.abs(1/Math.max(.05,nm[o*3+2]))*4/e};
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const o=y*w+x,r=o*4;px[r+3]=255;const l=(x+1<w&&borde(o,o+1))||(y+1<h&&borde(o,o+w));
+    if(l){px[r]=72;px[r+1]=54;px[r+2]=34;continue}if(!id[o]){px[r]=px[r+1]=px[r+2]=255;continue}
+    const s=Math.min(1.08,.62+.18*nm[o*3+2]+.34*Math.max(0,nm[o*3+1])+.12*Math.max(0,-nm[o*3])),q=partes[id[o]-1].col;px[r]=Math.min(255,q[0]*s);px[r+1]=Math.min(255,q[1]*s);px[r+2]=Math.min(255,q[2]*s)}
+  g.putImageData(im,0,0);return{cv,W,H,w:(b-a)*e/S,h:(d-c)*e/S,ox:ox/S,oy:oy/S,mm:[b-a,d-c],cub}}
+function dibujaPrincipal(partes,titulo){
+  if(!partes.length)return null;const cv=document.createElement('canvas');cv.width=2000;cv.height=1500;const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,2000,1500);
+  const ej=a=>{const r=a*Math.PI/180,b=24*Math.PI/180,vis=[Math.sin(r)*Math.cos(b),Math.sin(b),Math.cos(r)*Math.cos(b)],der=[Math.cos(r),0,-Math.sin(r)];return[der,[-Math.sin(r)*Math.sin(b),Math.cos(b),-Math.cos(r)*Math.sin(b)],vis]};
+  const pon=(v,x,y,w,h)=>{const r=rasteriza(partes,v[0],v[1],v[2],w,h);c.drawImage(r.cv,x,y,w,h);return r},tx=(t,x,y)=>{c.fillStyle='#111';c.font='bold 22px sans-serif';c.textAlign='center';c.fillText(t,x,y)};
+  /* la vista grande es desde donde más se ve la cubierta (sin cubierta, desde el frente derecho); la chica, el otro lado */
+  const lados=[32,-32,148,-148].map(a=>{const v=ej(a);return{a,n:rasteriza(partes,v[0],v[1],v[2],330,240).cub}}).sort((x,y)=>y.n-x.n);
+  pon(ej(lados[0].a),20,95,1960,800);
+  const cota=(r,x,y)=>{const x0=x+r.ox,x1=x0+r.w,y0=y+r.oy,y1=y0+r.h;c.strokeStyle=c.fillStyle='#1d4ed8';c.lineWidth=1.5;c.beginPath();c.moveTo(x0,y1+16);c.lineTo(x1,y1+16);c.moveTo(x0,y1+9);c.lineTo(x0,y1+23);c.moveTo(x1,y1+9);c.lineTo(x1,y1+23);c.moveTo(x0-16,y0);c.lineTo(x0-16,y1);c.moveTo(x0-23,y0);c.lineTo(x0-9,y0);c.moveTo(x0-23,y1);c.lineTo(x0-9,y1);c.stroke();
+    c.font='20px sans-serif';c.textAlign='center';c.fillText(Math.round(r.mm[0])+' mm',(x0+x1)/2,y1+40);c.save();c.translate(x0-25,(y0+y1)/2);c.rotate(-Math.PI/2);c.fillText(Math.round(r.mm[1])+' mm',0,0);c.restore()};
+  c.strokeStyle='#ddd';c.lineWidth=1;c.beginPath();c.moveTo(20,915);c.lineTo(1980,915);c.stroke();
+  tx('Frente',345,945);const f=pon([[1,0,0],[0,1,0],[0,0,1]],70,965,560,480);cota(f,70,965);
+  tx('Planta (desde arriba; el frente abajo)',1000,945);const p=pon([[1,0,0],[0,0,-1],[0,1,0]],730,965,560,480);cota(p,730,965);
+  tx('Desde el otro lado',1655,945);pon(ej(-lados[0].a),1350,965,610,500);
+  c.textAlign='left';c.fillStyle='#111';c.font='bold 38px sans-serif';c.fillText(titulo,30,48);c.font='22px sans-serif';c.fillStyle='#555';c.fillText('Dibujo principal · ancho '+Math.round(f.mm[0])+' × alto '+Math.round(f.mm[1])+' × fondo '+Math.round(p.mm[1])+' mm (todo el conjunto)',30,80);
+  return{nombre:'Dibujo principal',hoja:'PRINCIPAL',mueble:null,hash:null,ancho:2000,alto:1500,data:cv.toDataURL('image/jpeg',.85)}}
+/* se guarda fuera de los datos (no enumerable): no va en la ingeniería guardada, solo en los dibujos del proyecto */
+function ponPrincipal(R,muebles,meshes,arregla,titulo){let img=null;try{const L=[];muebles.forEach(m=>{if(/^Espacio/i.test(m.nombre))return;m.partes.forEach(q=>{const mm=meshes[q.idx];let n=baseNombre(mm.name||q.nodo.name);if(raro(n))n=arregla(n);if(/^Espacio/i.test(n)||!mm.index||!mm.attributes.position.array.length)return;
+    L.push({p:mm.attributes.position.array,i:mm.index.array,col:COL_P[esCuarzo(n)?'cuarzo':esAparato(n)||esAparato(m.nombre)?'aparato':esHerraje(n)?'otro':'mueble']})})});img=dibujaPrincipal(L,titulo||'Proyecto')}catch(e){R.avisos.push('No se pudo armar el dibujo principal: '+e.message)}
+  Object.defineProperty(R,'principal',{value:img,enumerable:false,writable:true})}
+const conPrincipal=(d,imgs)=>d&&d.principal?[d.principal].concat(imgs):imgs;
+/* al llegar uno nuevo: el anterior generado se borra; el que subió una persona se conserva en la galería */
+async function bajaPrincipal(L){const v=(L||[]).filter(i=>i.hoja==='PRINCIPAL');await delIds('proy_imagenes',v.filter(i=>i.nombre==='Dibujo principal').map(i=>i.id));for(const i of v)if(i.nombre!=='Dibujo principal')await patch('proy_imagenes','id=eq.'+i.id,{hoja:null})}
+async function hacePrincipal(id){try{const v=(CUR.img||[]).filter(i=>i.hoja==='PRINCIPAL');await patch('proy_imagenes','id=eq.'+id,{hoja:'PRINCIPAL',mueble_id:null});for(const x of v)if(x.id!==id)await patch('proy_imagenes','id=eq.'+x.id,{hoja:null});toast('Quedó como dibujo principal');return abrir(CUR.p.id,'dibujos')}catch(e){alert(e.message)}}
+
 /* ===================== Dibujo de cada mueble (JPG) a partir de la geometría del STEP ===================== */
 function cajasDe(piezas,nombre,fr){
   const f=fr.eje,s=fr.sig,u=f===1?2:1,r=3-f-u,rs=permSig(u,f,r)*s,L=[];
@@ -1434,10 +1485,11 @@ async function dibujosDesdeStep(file){
     if(CUR.muebles.length===1&&r.d.muebles.length===1){const n=CUR.muebles[0].nombre,v=r.d.muebles[0].nombre;r.d.muebles[0].nombre=n;r.d.piezas.forEach(z=>{if(z.mueble===v)z.mueble=n})}
     const porNom={};CUR.muebles.forEach(m=>porNom[nrm(m.nombre)]=m.id);
     const todos=dibujosStep(r.d.piezas,r.d.muebles,{}),im=todos.filter(i=>porNom[nrm(i.mueble)]);
-    if(!im.length)throw new Error('Ningún mueble del archivo se llama igual que los de este proyecto');
+    if(!im.length&&!r.d.principal)throw new Error('Ningún mueble del archivo se llama igual que los de este proyecto');
+    if(r.d.principal){const i=r.d.principal;await ins('proy_imagenes',[{id:uuid(),proyecto_id:CUR.p.id,mueble_id:null,nombre:i.nombre,hoja:i.hoja,ancho:i.ancho,alto:i.alto,data:i.data}]);await bajaPrincipal(CUR.img)}
     for(const i of im){const mid=porNom[nrm(i.mueble)];await del('proy_imagenes','proyecto_id=eq.'+CUR.p.id+'&mueble_id=eq.'+mid+'&hoja=eq.STEP');
       await ins('proy_imagenes',[{id:uuid(),proyecto_id:CUR.p.id,mueble_id:mid,nombre:i.nombre,hoja:'STEP',ancho:i.ancho,alto:i.alto,data:i.data}])}
-    toast(im.length+' dibujo(s) guardados'+(todos.length>im.length?' · '+(todos.length-im.length)+' sin mueble con ese nombre':''));abrir(CUR.p.id,'dibujos')
+    toast((r.d.principal?'Dibujo principal y ':'')+im.length+' dibujo(s) guardados'+(todos.length>im.length?' · '+(todos.length-im.length)+' sin mueble con ese nombre':''));abrir(CUR.p.id,'dibujos')
   }catch(e){alert(e.message)}}
 /* ver en grande, bajar o imprimir (guardar como PDF) */
 function verImg(src,nombre){
