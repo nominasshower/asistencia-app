@@ -101,6 +101,21 @@ button.kpi:focus-visible,.det .btn:focus-visible{outline:3px solid var(--azul2);
 .det .cuerpo{overflow:auto;padding:0 20px 16px}
 .det td{white-space:nowrap}.det td.n,.det th.n{text-align:right}
 @media(prefers-reduced-motion:reduce){button.kpi{transition:none}button.kpi:hover{transform:none}}
+.femps{margin-bottom:16px}
+.femps>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.femp{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:12px;background:#fff;padding:12px 14px;font:inherit;color:var(--ink);text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:box-shadow .12s}
+.femp:hover{box-shadow:0 6px 16px rgba(11,37,64,.16)}
+.femp:focus-visible{outline:3px solid var(--azul2);outline-offset:2px}
+.femp[aria-pressed=true]{border-color:var(--c);box-shadow:0 0 0 2px var(--c)}
+.femp .fn{font-size:13px;font-weight:700}
+.femp .fk{font-size:24px;font-weight:800;line-height:1.1}.femp .fk small{font-size:14px;font-weight:600}
+.femp .fb{height:6px;border-radius:3px;background:#e2e8f0;overflow:hidden}.femp .fb i{display:block;height:100%;background:var(--c)}
+.femp .fp{font-size:12px;color:var(--mut)}
+.grid.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.grid.dos td.n,.grid.dos th.n{text-align:right}
+.grid.dos tfoot td{font-weight:800;border-top:2px solid var(--navy);position:sticky;bottom:0;background:#fff}
+@media(max-width:900px){.grid.dos{grid-template-columns:minmax(0,1fr)}}
+.kpi .v .txt{display:block;font-size:26px;letter-spacing:0;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -198,9 +213,9 @@ async function cargarPlantilla(){
 }
 
 /* ---------- filtros ---------- */
-function barraFiltros(arr, conPlanta){
+function barraFiltros(arr, conPlanta, lista){
   const meses = [...new Set(arr.map(x=>x.mes))].sort();
-  const plantas = [...new Set(arr.map(x=>x.planta).filter(Boolean))].sort();
+  const plantas = lista || [...new Set(arr.map(x=>x.planta).filter(Boolean))].sort();
   return `<div class="bar">
     ${conPlanta && plantas.length>0 ? `<label>Planta</label><select id="fPlanta"><option value="">Todas</option>${plantas.map(p=>`<option ${p===estado.planta?'selected':''}>${esc(p)}</option>`).join('')}</select>` : ''}
     <label>Mes</label><select id="fMes"><option value="">Todos</option>${meses.map(m=>`<option value="${m}" ${String(m)===estado.mes?'selected':''}>${mesTxt(m)}</option>`).join('')}</select>
@@ -258,7 +273,7 @@ function humano(el, lista){
 
 /* ---------- medidor de residuos acumulados ---------- */
 function medidor(el, kg){
-  const clave = 'capKg_' + EMPRESAS[estado.emp].nombre;
+  const clave = 'capKg_' + EMPRESAS[estado.emp].nombre + (estado.planta ? '_' + estado.planta : '');
   let cap = 0; try { cap = +localStorage.getItem(clave) || 0; } catch(e){}
   if (!cap) cap = +EMPRESAS[estado.emp].capacidadKg || 0;
   const auto = !cap;
@@ -269,7 +284,7 @@ function medidor(el, kg){
   const arco = (a,b,c) => `<path d="M${pt(a)} A${r} ${r} 0 0 1 ${pt(b)}" fill="none" stroke="${c}" stroke-width="22"/>`;
   const color = f<0.6 ? '#2e9e6b' : f<0.85 ? '#e0a100' : '#d64545';
   const estado_ = f<0.6 ? 'Nivel normal' : f<0.85 ? 'Nivel alto' : 'Nivel crítico';
-  el.innerHTML = `<svg viewBox="0 0 300 175" style="width:100%;max-width:420px" role="img" aria-label="Medidor: ${fmt(kg,1)} kg de residuos de una escala de ${fmt(cap)} kg">
+  el.innerHTML = `<svg viewBox="0 0 300 184" style="width:100%;max-width:420px" role="img" aria-label="Medidor: ${fmt(kg,1)} kg de residuos de una escala de ${fmt(cap)} kg">
       ${arco(0,0.6,'#2e9e6b')}${arco(0.6,0.85,'#e0a100')}${arco(0.85,1,'#d64545')}
       <line x1="${cx}" y1="${cy}" x2="${pt(f,r-30).split(' ')[0]}" y2="${pt(f,r-30).split(' ')[1]}" stroke="#0d0d0f" stroke-width="4" stroke-linecap="round"/>
       <circle cx="${cx}" cy="${cy}" r="9" fill="#0d0d0f"/>
@@ -363,36 +378,49 @@ function vistaAuditoria(all){
   barras('a5', [...new Set(all.map(x=>x.planta))].map(e=>[e, +pctOk(all.filter(x=>x.planta===e && (!estado.mes||String(x.mes)===estado.mes))).toFixed(1)]), COL[0], false, '% aprobado');
 }
 
+const COL_EMP = [COL[0], COL[2], COL[3], COL[5], COL[7], COL[8]];   // color fijo por empresa, en el orden de la lista
 function vistaResiduos(all){
-  const d = filtrar(all);
-  const kg = d.reduce((s,x)=>s+x.kg,0);
+  const kgDe = lst => lst.reduce((s,x)=>s+x.kg,0);
+  const d = filtrar(all), kg = kgDe(d);
+  const delMes = all.filter(x => !estado.mes || String(x.mes)===estado.mes), kgMes = kgDe(delMes);   // los totales por empresa no cambian al elegir una
+  const emps = perfil.empresas.map((e,i) => { const l = delMes.filter(x=>x.planta===e.codigo), k = kgDe(l); return { cod:e.codigo, nom:e.nombre, kg:k, n:l.length, pct: kgMes ? k/kgMes*100 : 0, col:COL_EMP[i%COL_EMP.length] }; });
   const porRes = suma(d,x=>x.res,x=>x.kg), porArea = suma(d,x=>x.area,x=>x.kg);
   const dias = [...new Set(d.map(x=>+x.fecha))].sort((a,b)=>a-b);
   const meses = [...new Set(all.map(x=>x.mes))].sort();
-  $('#main').innerHTML = barraFiltros(all,false) +
+  const ficha = (cod, nom, k, n, pct, col) => `<button type="button" class="femp" data-emp="${esc(cod)}" aria-pressed="${estado.planta===cod}" style="--c:${col}">
+      <span class="fn">${esc(nom)}</span><span class="fk">${fmt(k,1)} <small>kg</small></span>
+      <span class="fb"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i></span><span class="fp">${fmt(n)} ${n===1?'registro':'registros'} · ${fmt(pct)}%</span></button>`;
+  const elegida = emps.find(e=>e.cod===estado.planta);
+  $('#main').innerHTML = barraFiltros(all,true,emps.map(e=>e.cod)).replace('<label>Planta</label>','<label>Empresa</label>') +
    `<div class="kpis">
       ${kpi(fmt(d.length),'Registros')}
       ${kpi(fmt(kg,1)+' kg','Peso neto total','a')}
-      ${kpi(porRes[0]?esc(porRes[0][0]):'—','Residuo con más peso')}
-      ${kpi(porArea[0]?esc(porArea[0][0]):'—','Área con más peso')}
+      ${kpi(porRes[0]?`<span class="txt">${esc(porRes[0][0])}</span>`:'—','Residuo con más peso')}
+      ${kpi(porArea[0]?`<span class="txt">${esc(porArea[0][0])}</span>`:'—','Área con más peso')}
     </div>
-    <div class="grid">
-      <div class="card"><h3>Residuos acumulados</h3><div id="medidor" style="text-align:center"></div></div>
-      ${card('r1','Kg por mes')}
+    <div class="card femps"><h3>Total por empresa${estado.mes ? ' · '+mesTxt(+estado.mes) : ''}</h3><div>
+      ${emps.length>1 ? ficha('', 'Todas', kgMes, delMes.length, kgMes?100:0, '#0b2540') : ''}${emps.map(e=>ficha(e.cod,e.nom,e.kg,e.n,e.pct,e.col)).join('')}
+    </div></div>` + (d.length ? `
+    <div class="grid dos">
+      <div class="card"><h3>Residuos acumulados · ${esc(elegida ? elegida.nom : 'todas las empresas')}</h3><div id="medidor" style="text-align:center"></div></div>
+      ${card('r1','Kg por mes y empresa')}
       ${card('r2','Kg por residuo')}
       ${card('r3','Kg por área')}
       ${card('r4','Kg por día de ingreso',true)}
-      <div class="card w2"><h3>Registros</h3><div class="tw"><table><thead><tr><th>Fecha</th><th>Área</th><th>Residuo</th><th>Recipiente</th><th>Kg</th></tr></thead><tbody>
-        ${[...d].sort((a,b)=>b.fecha-a.fecha).map(x=>`<tr><td>${x.fecha.toLocaleDateString('es-MX')}</td><td>${esc(x.area)}</td><td>${esc(x.res)}</td><td>${esc(x.rec)}</td><td>${fmt(x.kg,1)}</td></tr>`).join('')}
-      </tbody></table></div></div>
-    </div>`;
+      <div class="card w2"><h3>Registros</h3><div class="tw"><table><thead><tr><th>Fecha</th><th>Empresa</th><th>Área</th><th>Residuo</th><th>Recipiente</th><th class="n">Kg</th></tr></thead><tbody>
+        ${[...d].sort((a,b)=>b.fecha-a.fecha).map(x=>`<tr><td>${x.fecha.toLocaleDateString('es-MX')}</td><td>${esc(x.planta)}</td><td>${esc(x.area)}</td><td>${esc(x.res)}</td><td>${esc(x.rec)}</td><td class="n">${fmt(x.kg,1)}</td></tr>`).join('')}
+      </tbody><tfoot><tr><td colspan="5">Total</td><td class="n">${fmt(kg,1)}</td></tr></tfoot></table></div></div>
+    </div>` : `<div class="msg">No hay residuos registrados${elegida ? ' de '+esc(elegida.nom) : ''}${estado.mes ? ' en '+mesTxt(+estado.mes) : ''}.</div>`);
   enlazar();
+  document.querySelectorAll('.femp').forEach(b => b.onclick = () => { estado.planta = b.dataset.emp; pintar(); });
+  if (!d.length) return;
   medidor($('#medidor'), kg);
-  barras('r1', meses.map(m=>[mesTxt(m), all.filter(x=>x.mes===m).reduce((s,x)=>s+x.kg,0)]), COL[0], false, 'Kg');
+  chart('r1','bar', meses.map(mesTxt), emps.filter(e => all.some(x=>x.planta===e.cod) && (!estado.planta || estado.planta===e.cod))
+    .map(e => ({ label:e.cod, data:meses.map(m=>kgDe(all.filter(x=>x.mes===m && x.planta===e.cod))), backgroundColor:e.col, borderRadius:3, maxBarThickness:90 })), { stack:true });
   barras('r2', porRes, COL[3], true, 'Kg');
   barras('r3', porArea, COL[0], true, 'Kg');
   chart('r4','bar',dias.map(t=>new Date(t).toLocaleDateString('es-MX',{day:'2-digit',month:'short'})),
-    [{label:'Kg',data:dias.map(t=>d.filter(x=>+x.fecha===t).reduce((s,x)=>s+x.kg,0)),backgroundColor:COL[1],borderRadius:3}]);
+    [{label:'Kg',data:dias.map(t=>kgDe(d.filter(x=>+x.fecha===t))),backgroundColor:COL[1],borderRadius:3,maxBarThickness:90}]);
 }
 
 function vistaBitacora(all){
@@ -610,7 +638,7 @@ const fHora = x => String(x.raw.hora || '').slice(0, 5);
 const calif = x => x.apl ? x.pts / x.apl * 100 : null;
 const COLS = {   // [encabezado, valor, es número]
   accidentes: [['Fecha',fFecha],['Hora',fHora],['Planta',x=>x.planta],['Área',x=>x.area],['Tipo de atención',x=>x.tipo],['Condición',x=>x.cond],['Zona del cuerpo',x=>x.zona],['Lesión',x=>x.les],['Se atendió en',x=>x.donde],['Resultado probable',x=>x.prob],['EPP',x=>x.epp],['Género',x=>x.gen],['Costo',x=>x.costo?'$'+fmt(x.costo):'',1]],
-  residuos: [['Fecha',fFecha],['Planta',x=>x.planta],['Área',x=>x.area],['Residuo',x=>x.res],['Recipiente',x=>x.rec],['Kg',x=>fmt(x.kg,1),1]],
+  residuos: [['Fecha',fFecha],['Empresa',x=>x.planta],['Área',x=>x.area],['Residuo',x=>x.res],['Recipiente',x=>x.rec],['Kg',x=>fmt(x.kg,1),1]],
   bitacora: [['Fecha',fFecha],['Hora',fHora],['Planta',x=>x.planta],['Área',x=>x.area],['Motivo',x=>x.mot],['Medicamento',x=>x.med],['Atención / canalización',x=>x.can],['Seguimiento',x=>x.niv]],
   auditoria: [['Fecha',fFecha],['Empresa',x=>x.planta],['Área / línea',x=>x.area],['Departamento',x=>x.dep],['Calificación',x=>calif(x)==null?'':fmt(calif(x))+'%',1],['Resultado',x=>x.ok?'Aprobada':'No aprobada'],['No cumple en',x=>x.it.map((v,i)=>v===0?ITEMS_AUD[i]:null).filter(Boolean).join(' · ')]]
 };
@@ -633,7 +661,7 @@ const soloAcc = fn => (x, t) => esAcc(x) && fn(x, t);
 const GRAFICAS = {   // base: 'planta' ignora el filtro de mes, 'mes' ignora el de planta (igual que la gráfica)
   c1:{f:(x,t)=>porMesTxt(x,t)&&x.tipo===t.serie}, c2:{f:igual(x=>x.tipo)}, c3:{f:igual(x=>x.planta)}, c4:{f:soloAcc(conOtros(x=>x.area))}, c6:{f:soloAcc(conOtros(x=>x.les))}, c7:{f:porHora},
   c12:{f:soloAcc((x,t)=>x.planta===sinNum(t.et))}, c8:{f:soloAcc(igual(x=>x.epp))}, c9:{f:igual(x=>x.cond)}, c10:{f:igual(x=>x.donde)}, c11:{f:igual(x=>x.gen)},
-  r1:{f:porMesTxt,base:'planta'}, r2:{f:igual(x=>x.res)}, r3:{f:igual(x=>x.area)}, r4:{f:porDia},
+  r1:{f:(x,t)=>porMesTxt(x,t)&&x.planta===t.serie,base:'planta'}, r2:{f:igual(x=>x.res)}, r3:{f:igual(x=>x.area)}, r4:{f:porDia},
   b1:{f:porDia}, b2:{f:conOtros(x=>x.mot)}, b3:{f:conOtros(x=>x.area)}, b4:{f:conOtros(x=>x.med)}, b5:{f:igual(x=>x.can)}, b6:{f:igual(x=>x.niv)}, b7:{f:porHora}, b8:{f:porMesTxt,base:'planta'},
   a1:{f:(x,t)=>x.it[ITEMS_AUD.indexOf(t.et)]===0}, a2:{f:(x,t)=>x.area===sinNum(t.et)}, a3:{f:(x,t)=>x.dep===sinNum(t.et)}, a4:{f:porMesTxt,base:'planta'}, a5:{f:igual(x=>x.planta),base:'mes'}
 };
