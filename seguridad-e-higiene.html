@@ -101,8 +101,10 @@ button.kpi:focus-visible,.det .btn:focus-visible{outline:3px solid var(--azul2);
 .det .cuerpo{overflow:auto;padding:0 20px 16px}
 .det td{white-space:nowrap}.det td.n,.det th.n{text-align:right}
 @media(prefers-reduced-motion:reduce){button.kpi{transition:none}button.kpi:hover{transform:none}}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}   /* en celular no se sale de la pantalla */
+.card{min-width:0}
 .femps{margin-bottom:16px}
-.femps>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.femps>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .femp{border:1px solid var(--line);border-top:5px solid var(--c);border-radius:12px;background:#fff;padding:12px 14px;font:inherit;color:var(--ink);text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:box-shadow .12s}
 .femp:hover{box-shadow:0 6px 16px rgba(11,37,64,.16)}
 .femp:focus-visible{outline:3px solid var(--azul2);outline-offset:2px}
@@ -175,7 +177,7 @@ const sb = CONFIGURADO ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, 
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let perfil = null, CATS = {}, PLANTILLA = {}, EMPRESAS = [{ nombre: 'EHS' }];
-let estado = { emp: 0, mod: 'accidentes', planta: '', mes: '' };
+let estado = { emp: 0, mod: 'accidentes', planta: '', anio: '', mes: '' };
 const cache = {};
 const ITEMS_AUD = ['No mochilas o bolsos en áreas de producción','No portar o usar celular','No audífonos o bocinas','No botellas de refrescos o alimentos','Personal operando con EPP','Uso adecuado de botellas para químicos','Basura en general: papeles, merma, etc.','EPP sin usar colgado o tirado; debe estar resguardado en casillero','No guardar herramienta al final de la jornada','Acumulación excesiva de polvo en piso, bandas o maquinaria'];
 
@@ -213,19 +215,25 @@ async function cargarPlantilla(){
 }
 
 /* ---------- filtros ---------- */
+const anioDe = x => String(x.fecha.getFullYear());
+const delAnio = arr => arr.filter(x => !estado.anio || anioDe(x)===estado.anio);   // el año se aplica antes de pintar: tarjetas, gráficas, meses y detalle
+const enPeriodo = () => estado.mes ? ' en '+mesTxt(+estado.mes) : estado.anio ? ' en '+estado.anio : '';
 function barraFiltros(arr, conPlanta, lista){
   const meses = [...new Set(arr.map(x=>x.mes))].sort();
+  const anios = [...new Set((cache[estado.mod]||[]).map(anioDe))].sort().reverse();
   const plantas = lista || [...new Set(arr.map(x=>x.planta).filter(Boolean))].sort();
   return `<div class="bar">
     ${conPlanta && plantas.length>0 ? `<label>Planta</label><select id="fPlanta"><option value="">Todas</option>${plantas.map(p=>`<option ${p===estado.planta?'selected':''}>${esc(p)}</option>`).join('')}</select>` : ''}
+    ${anios.length>1 ? `<label>Año</label><select id="fAnio"><option value="">Todos</option>${anios.map(a=>`<option ${a===estado.anio?'selected':''}>${a}</option>`).join('')}</select>` : ''}
     <label>Mes</label><select id="fMes"><option value="">Todos</option>${meses.map(m=>`<option value="${m}" ${String(m)===estado.mes?'selected':''}>${mesTxt(m)}</option>`).join('')}</select>
     <span class="pista">Toca una tarjeta o una gráfica para ver sus registros</span><span class="sp"></span><button class="btn" id="btnRec">Actualizar</button>
   </div>`;
 }
 function filtrar(arr){ return arr.filter(x => (!estado.planta || x.planta===estado.planta) && (!estado.mes || String(x.mes)===estado.mes)); }
 function enlazar(){
-  const p=$('#fPlanta'), m=$('#fMes');
+  const p=$('#fPlanta'), a=$('#fAnio'), m=$('#fMes');
   if (p) p.onchange = () => { estado.planta=p.value; pintar(); };
+  if (a) a.onchange = () => { estado.anio=a.value; if (a.value && !estado.mes.startsWith(a.value)) estado.mes=''; pintar(); };
   if (m) m.onchange = () => { estado.mes=m.value; pintar(); };
   $('#btnRec').onclick = () => pintar(true);
 }
@@ -306,30 +314,32 @@ function vistaAccidentes(all){
   const tipos = ['Accidente','Malestar / enfermedad','Incidente','Otros'];
   const hrs = Array.from({length:24},(_,h)=>h);
 
-  $('#main').innerHTML = barraFiltros(all,true) +
+  $('#main').innerHTML = barraEmpresa(all) +
    `<div class="kpis">
       ${kpi(fmt(d.length),'Atenciones')}
       ${kpi(fmt(acc.length),'Accidentes','r')}
       ${kpi(fmt(d.length-acc.length),'Malestares, enfermedades y otros','a')}
       ${kpi(fmt(incap),'Con incapacidad','r')}
       ${kpi(fmt(pctEpp)+'%','Accidentes con EPP','g')}
-      ${kpi('$'+fmt(costo),'Costo en implementos')}
+      ${kpi(costo ? '$'+fmt(costo) : '—','Costo en implementos')}
     </div>
+    ${totalEmpresas(all, l => l.length, 'atenciones', 0, l => { const n = l.filter(x=>x.tipo==='Accidente').length; return fmt(n)+(n===1?' accidente':' accidentes'); })}
     <div class="grid">
       ${card('c1','Atenciones por mes',true)}
       ${card('c2','Tipo de atención')}
-      ${card('c3','Planta')}
+      ${card('c3','Empresa')}
       ${card('c4','Área (accidentes)')}
       <div class="card w2"><h3>Zonas del cuerpo con más accidentes</h3><div id="humano" class="humano"></div></div>
       ${card('c6','Tipo de lesión')}
       ${card('c7','Hora del evento')}
-      ${card('c12','Accidentes por cada 100 empleados (por planta)')}
+      ${card('c12','Accidentes por cada 100 empleados (por empresa)')}
       ${card('c8','Accidentes: ¿contaba con EPP?')}
       ${card('c9','Condición')}
       ${card('c10','Dónde se atendió')}
       ${card('c11','Género')}
     </div>`;
-  enlazar();
+  enlazar(); ligarEmpresas();
+  if (!d.length){ $('#main .grid').outerHTML = sinRegistros('atenciones'); return; }
   const porMes = t => meses.map(m => d.filter(x=>x.mes===m && x.tipo===t).length);
   chart('c1','bar',meses.map(mesTxt), tipos.map((t,i)=>({label:t,data:porMes(t),backgroundColor:[COL[0],COL[3],COL[4],COL[6]][i],borderRadius:2})), {stack:true});
   dona('c2', cuenta(d,x=>x.tipo));
@@ -381,15 +391,15 @@ function vistaAuditoria(all){
 const COL_EMP = [COL[0], COL[2], COL[3], COL[5], COL[7], COL[8]];   // color fijo por empresa, en el orden de la lista
 const nomEmpresa = () => (perfil.empresas.find(e=>e.codigo===estado.planta)||{}).nombre;
 const barraEmpresa = all => barraFiltros(all,true,perfil.empresas.map(e=>e.codigo)).replace('<label>Planta</label>','<label>Empresa</label>');
-const sinRegistros = que => `<div class="msg">No hay ${que}${nomEmpresa() ? ' de '+esc(nomEmpresa()) : ''}${estado.mes ? ' en '+mesTxt(+estado.mes) : ''}.</div>`;
+const sinRegistros = que => `<div class="msg">No hay ${que}${nomEmpresa() ? ' de '+esc(nomEmpresa()) : ''}${enPeriodo()}.</div>`;
 function totalEmpresas(all, val, unidad, dec, texto){   // cuadros tocables; respetan el mes, no la empresa elegida
   const delMes = all.filter(x => !estado.mes || String(x.mes)===estado.mes), total = val(delMes);
   const ficha = (cod, nom, lst, col) => { const v = val(lst), pct = total ? v/total*100 : 0;
     return `<button type="button" class="femp" data-emp="${esc(cod)}" aria-pressed="${estado.planta===cod}" style="--c:${col}">
       <span class="fn">${esc(nom)}</span><span class="fk">${fmt(v,dec)} <small>${unidad}</small></span>
-      <span class="fb"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i></span><span class="fp">${texto(lst)} · ${fmt(pct)}%</span></button>`; };
+      <span class="fb"><i style="width:${Math.min(100,pct).toFixed(1)}%"></i></span><span class="fp">${texto(lst)}${cod ? ' · '+fmt(pct)+'% del total' : ''}</span></button>`; };
   const E = perfil.empresas;
-  return `<div class="card femps"><h3>Total por empresa${estado.mes ? ' · '+mesTxt(+estado.mes) : ''}</h3><div>
+  return `<div class="card femps"><h3>Total por empresa${enPeriodo().replace(' en ',' · ')}</h3><div>
       ${E.length>1 ? ficha('', 'Todas', delMes, '#0b2540') : ''}${E.map((e,i)=>ficha(e.codigo, e.nombre, delMes.filter(x=>x.planta===e.codigo), COL_EMP[i%COL_EMP.length])).join('')}
     </div></div>`;
 }
@@ -648,7 +658,7 @@ const fFecha = x => x.fecha.toLocaleDateString('es-MX', { day:'2-digit', month:'
 const fHora = x => String(x.raw.hora || '').slice(0, 5);
 const calif = x => x.apl ? x.pts / x.apl * 100 : null;
 const COLS = {   // [encabezado, valor, es número]
-  accidentes: [['Fecha',fFecha],['Hora',fHora],['Planta',x=>x.planta],['Área',x=>x.area],['Tipo de atención',x=>x.tipo],['Condición',x=>x.cond],['Zona del cuerpo',x=>x.zona],['Lesión',x=>x.les],['Se atendió en',x=>x.donde],['Resultado probable',x=>x.prob],['EPP',x=>x.epp],['Género',x=>x.gen],['Costo',x=>x.costo?'$'+fmt(x.costo):'',1]],
+  accidentes: [['Fecha',fFecha],['Hora',fHora],['Empresa',x=>x.planta],['Área',x=>x.area],['Tipo de atención',x=>x.tipo],['Condición',x=>x.cond],['Zona del cuerpo',x=>x.zona],['Lesión',x=>x.les],['Se atendió en',x=>x.donde],['Resultado probable',x=>x.prob],['EPP',x=>x.epp],['Género',x=>x.gen],['Costo',x=>x.costo?'$'+fmt(x.costo):'',1]],
   residuos: [['Fecha',fFecha],['Empresa',x=>x.planta],['Área',x=>x.area],['Residuo',x=>x.res],['Recipiente',x=>x.rec],['Kg',x=>fmt(x.kg,1),1]],
   bitacora: [['Fecha',fFecha],['Hora',fHora],['Empresa',x=>x.planta],['Área',x=>x.area],['Motivo',x=>x.mot],['Medicamento',x=>x.med],['Atención / canalización',x=>x.can],['Seguimiento',x=>x.niv]],
   auditoria: [['Fecha',fFecha],['Empresa',x=>x.planta],['Área / línea',x=>x.area],['Departamento',x=>x.dep],['Calificación',x=>calif(x)==null?'':fmt(calif(x))+'%',1],['Resultado',x=>x.ok?'Aprobada':'No aprobada'],['No cumple en',x=>x.it.map((v,i)=>v===0?ITEMS_AUD[i]:null).filter(Boolean).join(' · ')]]
@@ -677,7 +687,7 @@ const GRAFICAS = {   // base: 'planta' ignora el filtro de mes, 'mes' ignora el 
   a1:{f:(x,t)=>x.it[ITEMS_AUD.indexOf(t.et)]===0}, a2:{f:(x,t)=>x.area===sinNum(t.et)}, a3:{f:(x,t)=>x.dep===sinNum(t.et)}, a4:{f:porMesTxt,base:'planta'}, a5:{f:igual(x=>x.planta),base:'mes'}
 };
 function baseDetalle(cual){
-  return (cache[estado.mod] || []).filter(x => (cual==='mes' || !estado.planta || x.planta===estado.planta) && (cual==='planta' || !estado.mes || String(x.mes)===estado.mes));
+  return delAnio(cache[estado.mod] || []).filter(x => (cual==='mes' || !estado.planta || x.planta===estado.planta) && (cual==='planta' || !estado.mes || String(x.mes)===estado.mes));
 }
 function filasGrafica(id, serieI, i){
   const g = GRAFICAS[id], c = charts.find(x => x.canvas.id === id), d = baseDetalle(g.base);
@@ -690,7 +700,7 @@ function filasTarjeta(i){
 }
 function abrirDetalle(titulo, filas, base){
   const cols = COLS[estado.mod], cerrado = document.querySelector('dialog.det'); if (cerrado) cerrado.remove();
-  const filtros = [base!=='mes' && estado.planta, base!=='planta' && estado.mes && mesTxt(+estado.mes)].filter(Boolean).join(' · ');
+  const filtros = [base!=='mes' && estado.planta, (base!=='planta' && estado.mes && mesTxt(+estado.mes)) || estado.anio].filter(Boolean).join(' · ');
   const w = document.createElement('dialog'); w.className = 'det'; w.setAttribute('aria-label', titulo);
   w.innerHTML = `<header><div><h2>${esc(titulo)}</h2><p>${fmt(filas.length)} ${filas.length===1?'registro':'registros'}${filtros?' · '+esc(filtros):''}</p></div><div class="sp"></div><button class="btn" type="button">Cerrar</button></header>
     <div class="cuerpo">${filas.length ? `<table><thead><tr>${cols.map(c=>`<th class="${c[2]?'n':''}">${c[0]}</th>`).join('')}</tr></thead><tbody>${
@@ -732,7 +742,7 @@ async function pintar(forzar){
   try {
     const arr = await datos(estado.mod, forzar);
     if (!arr.length){ $('#main').innerHTML = '<div class="msg">Todavía no hay registros para mostrar.</div>'; return; }
-    ({ auditoria: vistaAuditoria, accidentes: vistaAccidentes, residuos: vistaResiduos, bitacora: vistaBitacora })[estado.mod](arr);
+    ({ auditoria: vistaAuditoria, accidentes: vistaAccidentes, residuos: vistaResiduos, bitacora: vistaBitacora })[estado.mod](delAnio(arr));
   } catch (e) { $('#main').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
 }
 function mostrar(cual){ ['login','app','pendiente'].forEach(id => $('#'+id).hidden = id !== cual); }
@@ -745,7 +755,7 @@ async function entrarApp(){
   EMPRESAS = [{ nombre: 'EHS-' + perfil.empresas.map(e=>e.codigo).join('+') }];
   $('#usuario').innerHTML = `<b>${esc(perfil.nombre)}</b><span>${esc(perfil.rol)} · ${esc(perfil.empresas.map(e=>e.nombre).join(', ')||'sin empresa')}</span>`;
   $('#tabs').innerHTML = tabsDisponibles().map(([k,n]) => `<button class="tab" data-k="${k}">${esc(n)}</button>`).join('');
-  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { estado.mod = b.dataset.k; estado.planta = ''; estado.mes = ''; pintar(); });
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { estado.mod = b.dataset.k; estado.planta = ''; estado.anio = ''; estado.mes = ''; pintar(); });
   mostrar('app'); $('#main').innerHTML = '<div class="msg">Cargando…</div>';
   try { await Promise.all([cargarCatalogos(), cargarPlantilla()]); } catch (e) { toast(e.message, true); }
   estado.mod = 'accidentes'; pintar();
