@@ -140,19 +140,31 @@ function buscaHoja(wb,re){return wb.SheetNames.find(s=>re.test(nrm(s)))}
 function serialAFecha(v){if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);if(d&&d.y>2000)return d.y+'-'+String(d.m).padStart(2,'0')+'-'+String(d.d).padStart(2,'0')}return null}
 function colDe(fila,re){return fila.findIndex(c=>isStr(c)&&re.test(nrm(c)))}
 
+/* lista de muebles del Excel: sin columna de cantidad cada renglón es una pieza; los iguales se juntan y los del mismo nombre con otra medida se distinguen */
+function juntaLista(L){const out=[],K={},N={};L.forEach(m=>{const k=[m.tipo,m.nombre,m.material,m.ancho,m.alto,m.prof].map(nrm).join('|'),g=K[k];if(g&&m.sinQ){g.cantidad++;Object.keys(m.mat).forEach(h=>g.mat[h]=(g.mat[h]||0)+m.mat[h]);return}if(m.sinQ)m.cantidad=1;m.base=m.nombre;K[k]=m;out.push(m)});
+  out.forEach(m=>(N[nrm(m.nombre)]=N[nrm(m.nombre)]||[]).push(m));Object.values(N).filter(g=>g.length>1&&g.some(m=>m.sinQ)).forEach(g=>{const w=g.map(m=>m.anchoL);if(w.every(x=>x!=null)&&new Set(w).size===w.length)g.forEach(m=>m.nombre+=' '+m.anchoL);else g.forEach((m,i)=>{if(i)m.nombre+=' ('+(i+1)+')'})});return out}
+/* cada bloque de piezas con su mueble: primero el nombre igual, luego el parecido y al final las medidas; dos bloques con el mismo título son dos muebles */
+function enlazaBloques(out){const sg=s=>nrm(s).split(' ').map(w=>w.length>3&&w.endsWith('S')?w.slice(0,-1):w).join(' '),B=[],I={},usa=new Set,T={};
+  out.piezas.forEach(p=>{const k=p.hoja+'|'+p.bfila;if(!I[k])B.push(I[k]={b:sg(p.bloque),n:p.bloque,pz:[],m:null});I[k].pz.push(p);p.mueble=null});
+  const M=out.muebles.filter(m=>m.tipo!=null).map(m=>({m,n:sg(m.base||m.nombre)})),libre=()=>M.filter(x=>!usa.has(x.m)),pon=(b,m)=>{b.m=m;usa.add(m)};
+  const med=(b,m)=>[[m.ancho,30],[m.alto,15],[m.prof,15]].reduce((s,[v,q])=>s+(v&&b.pz.some(p=>[p.ancho,p.alto].some(x=>Math.abs(x-v)<=3||Math.abs(x-(v-q))<=3))?1:0),0);
+  B.forEach(b=>{const c=libre().filter(x=>x.n===b.b).map(x=>({x,s:med(b,x.m)})).sort((p,q)=>q.s-p.s)[0];if(c)pon(b,c.x.m)});
+  B.filter(b=>!b.m).forEach(b=>{if(M.some(x=>x.n===b.b))return;const L=libre(),lar=f=>L.filter(f).sort((p,q)=>q.n.length-p.n.length)[0],c=lar(x=>b.b.startsWith(x.n+' '))||lar(x=>x.n.startsWith(b.b+' '))||lar(x=>b.b.startsWith(x.n)||x.n.startsWith(b.b));if(c)pon(b,c.m)});
+  B.filter(b=>!b.m).forEach(b=>{const c=libre().filter(x=>x.m.sinQ&&med(b,x.m)===3);if(c.length===1)pon(b,c[0].m)});
+  const ya=new Set(out.muebles.map(m=>nrm(m.nombre)));B.forEach(b=>{if(b.m){b.pz.forEach(p=>p.mueble=b.m.nombre);return}let n=b.n,k=2;while(ya.has(nrm(n)))n=b.n+' ('+(k++)+')';ya.add(nrm(n));b.pz.forEach(p=>p.alta=n)})}
 function parseDesglose(wb){
   const out={nombre:null,fecha:null,solicitante:null,muebles:[],piezas:[],materiales:[],avisos:[]};
   /* 1. Muebles: hoja "Desglose de Gabinetes" */
   const hG=buscaHoja(wb,/^DESGLOSE DE GABINETES/)||buscaHoja(wb,/GABINETES/);
   if(hG){
     const R=hojaFilas(wb,hG);let hi=R.findIndex(r=>colDe(r,/^ITEM$/)>=0&&colDe(r,/^NOMBRE$/)>=0);
-    if(hi>=0){const H=R[hi],cT=colDe(H,/^TIPO$/),cN=colDe(H,/^NOMBRE$/),cQ=colDe(H,/CANTIDAD/),cC=colDe(H,/^COLOR$/),cD=colDe(H,/^DESGLOSE$/);
+    if(hi>=0){const H=R[hi],cT=colDe(H,/^TIPO$/),cN=colDe(H,/^NOMBRE$/),cQ=colDe(H,/CANTIDAD/),cC=colDe(H,/^COLOR$/),cD=colDe(H,/^DESGLOSE$/),cW=colDe(H,/^ANCHO/),cH=colDe(H,/^(ALTO|ALTURA)/),cF=colDe(H,/^PROFUND/),pulg=cH>=0&&Math.max(0,...R.slice(hi+1).map(r=>nnum(r[cH])||0))<130?25.4:1,md=(r,c)=>{const v=c>=0?nnum(r[c]):null;return v?Math.round(v*pulg*100)/100:null};
       const cMat=[];H.forEach((h,i)=>{if(isStr(h)&&/MDP|MDF|TRIPLAY|CINTILLA|MELAM|LAMINAD|CUARZO|FOIL/.test(nrm(h)))cMat.push([i,String(h).trim()])});
       for(let i=hi+1;i<R.length;i++){const r=R[i];if(isStr(r[cN])===false){if(r.some(c=>nrm(c)==='TOTAL'))break;continue}
         const mat={};cMat.forEach(([c,h])=>{const v=nnum(r[c]);if(v)mat[h]=v});
         const des=r[cD];
-        out.muebles.push({item:nnum(r[0>=0?colDe(H,/^ITEM$/):0]),tipo:isStr(r[cT])?String(r[cT]).trim():'Otro',nombre:String(r[cN]).trim(),cantidad:nnum(r[cQ]),material:isStr(r[cC])?String(r[cC]).trim():null,desglose:des==null?null:String(des).trim(),mat,ancho:null,alto:null,prof:null,lista_corte:null});
-      }}
+        out.muebles.push({item:nnum(r[0>=0?colDe(H,/^ITEM$/):0]),tipo:isStr(r[cT])?String(r[cT]).trim():'Otro',nombre:String(r[cN]).trim(),cantidad:nnum(r[cQ]),material:isStr(r[cC])?String(r[cC]).trim():null,desglose:des==null?null:String(des).trim(),mat,ancho:md(r,cW),alto:md(r,cH),prof:md(r,cF),lista_corte:null,sinQ:cQ<0,anchoL:cW>=0?nnum(r[cW]):null});
+      }out.muebles=juntaLista(out.muebles)}
   }
   /* 2. Medidas y "lista de corte": hoja2 con Tipo/Nombre/Cantidad/Ancho/Alto */
   for(const n of wb.SheetNames){const R=hojaFilas(wb,n);const hi=R.findIndex(r=>colDe(r,/^TIPO$/)>=0&&colDe(r,/^NOMBRE$/)>=0&&colDe(r,/^ANCHO$/)>=0&&colDe(r,/^ALTO$/)>=0&&colDe(r,/^CANTIDAD$/)>=0);
@@ -173,17 +185,16 @@ function parseDesglose(wb){
         const a=nnum(r[cols.a]),l=nnum(r[cols.l]),q=nnum(r[cols.q]);if(a==null||l==null||!q)continue;
         out.piezas.push({bloque:cur.bloque,hoja:cur.hoja,bfila:cur.fila,qtyMueble:cur.qty,componente:String(comp).trim(),material:isStr(r[cols.m])?String(r[cols.m]).trim():null,espesor:nnum(r[cols.e]),ancho:a,alto:l,cant:q,total:cols.t>=0&&nnum(r[cols.t])!=null?nnum(r[cols.t]):q*cur.qty})}}}
   /* enlazar bloque -> mueble */
-  const sg=s=>nrm(s).split(' ').map(w=>w.length>3&&w.endsWith('S')?w.slice(0,-1):w).join(' ');const MN=out.muebles.map(m=>[sg(m.nombre),m]);
-  out.piezas.forEach(p=>{const b=sg(p.bloque);let best=null,bl=0;MN.forEach(([n,m])=>{if(n.length>bl&&(b===n||b.startsWith(n+' ')||n.startsWith(b+' ')||b.startsWith(n)||n.startsWith(b))&&(m.tipo!=null)){best=m;bl=n.length}});p.mueble=best?best.nombre:null});
+  enlazaBloques(out);
   /* altas automáticas: bloques de piezas que no están en la lista de muebles (o no hay lista) */
   const tipoHoja=n=>{const s=nrm(n);return /BASE/.test(s)?'Base':/WALL/.test(s)?'Wall':/ACCES/.test(s)?'Accesorio':/ZOCLO/.test(s)?'Zoclo':/^(DESPIESE|HOJA|SHEET|PENDIENTES|PIEZAS)/.test(s)?'Mueble':String(n).trim()};
-  const nuevos={};out.piezas.filter(z=>!z.mueble).forEach(z=>{const k=nrm(z.bloque);(nuevos[k]=nuevos[k]||{b:z.bloque,hoja:z.hoja,qty:z.qtyMueble,pz:[]}).pz.push(z)});
+  const nuevos={};out.piezas.filter(z=>!z.mueble).forEach(z=>{const k=nrm(z.alta);(nuevos[k]=nuevos[k]||{b:z.alta,hoja:z.hoja,qty:z.qtyMueble,pz:[]}).pz.push(z)});
   out.altas=[];
   Object.values(nuevos).forEach(g=>{const cnt={};g.pz.forEach(z=>{if(z.material)cnt[z.material]=(cnt[z.material]||0)+z.ancho*z.alto*z.total});
     const mat=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||(g.pz.find(z=>z.material)||{}).material||null;
     const m={item:null,tipo:tipoHoja(g.hoja),nombre:g.b,cantidad:g.qty||1,material:mat,desglose:null,mat:{},ancho:null,alto:null,prof:null,lista_corte:true,auto:true};
     out.muebles.push(m);out.altas.push(m.nombre);g.pz.forEach(z=>z.mueble=m.nombre)});
-  const BL={};out.piezas.forEach(z=>{if(z.mueble)BL[z.hoja+'|'+z.bfila]={hoja:z.hoja,fila:z.bfila,mueble:z.mueble}});out.bloques=Object.values(BL);
+  out.muebles.forEach(m=>{delete m.sinQ;delete m.anchoL;delete m.base});const BL={};out.piezas.forEach(z=>{delete z.alta;if(z.mueble)BL[z.hoja+'|'+z.bfila]={hoja:z.hoja,fila:z.bfila,mueble:z.mueble}});out.bloques=Object.values(BL);
   /* 4. Requisición */
   const hR=buscaHoja(wb,/REQUISICION/);
   if(hR){const R=hojaFilas(wb,hR);let seccion=null;
@@ -278,7 +289,8 @@ async function parseSTEP(ab,occt,archivo){
   const grupos={},lista=[],firma=m=>m.nombre+'|'+m.filas.map(f=>(f.propio?f.nombre:'')+f.dims.map(x=>Math.round(x*2)/2).join('x')).sort().join(';'),SOLIDO=/^(Saliente|Cortar|Redondeo|Boss|Cut|Extru|Matriz|S[oó]lido|Solid|Body|Simetr|Chaf|Fillet)/i;
   muebles.forEach(m=>{
     m.filas=m.partes.map(p=>{const mm=meshes[p.idx],d=dimsMesh(mm);if(!d)return null;let nb=nomDe(mm.name||p.nodo.name);if(raro(nb))nb=arreglaRaro(nb);
-      const propio=!!(m.sueltas||(mm.name&&nb!==m.nombre&&nb!==nomArch&&!SOLIDO.test(mm.name)&&m.partes.length>1));return{nombre:nb,propio,sh:shakerDe(mm,d),dims:d.dims,aabb:d.aabb,mn:d.mn,mx:d.mx,rot:d.rot}}).filter(Boolean);
+      const propio=!!(m.sueltas||(mm.name&&nb!==m.nombre&&nb!==nomArch&&!SOLIDO.test(mm.name)&&m.partes.length>1));return{nombre:nb,propio,sh:shakerDe(mm,d),mar:marcoDe(mm,d),cm:conMarco(mm,d),cb:cubbyDe(mm,d),dims:d.dims,aabb:d.aabb,mn:d.mn,mx:d.mx,rot:d.rot}}).filter(Boolean);
+    m.filas=juntaMarcos(m.filas);
     const pt=m.sueltas?null:parteIsla(m.filas,m.nombre);if(pt)lista.push(...pt);else lista.push(m)});
   lista.forEach(m=>{m.firma=firma(m);const g=grupos[m.firma]=grupos[m.firma]||{m:m,cant:0};g.cant++});
   /* dos muebles distintos con el mismo nombre no se pueden mezclar */
@@ -288,13 +300,14 @@ async function parseSTEP(ab,occt,archivo){
     const tipoCaja=m.filas.reduce((a,f)=>{for(let k=0;k<3;k++)a[k]=Math.max(a[k],f.aabb[k]);return a},[0,0,0]);
     const ext={mn:[0,1,2].map(k=>Math.min(...m.filas.map(f=>f.mn[k]))),mx:[0,1,2].map(k=>Math.max(...m.filas.map(f=>f.mx[k])))};
     const mu=muebleDe(m.nombre,g.cant,{ancho:r1(ext.mx[0]-ext.mn[0])||null,alto:r1(ext.mx[1]-ext.mn[1])||null,prof:r1(ext.mx[2]-ext.mn[2])||null});
+    const patas=Math.max(0,...m.filas.filter(f=>!f.rot&&f.aabb[1]===f.dims[0]&&f.dims[0]>=300&&f.dims[1]>=30&&f.dims[1]<=70&&igual(f.dims[1],f.dims[2],1)).map(f=>f.dims[0]));if(patas)mu.patas=patas;
     const sinNombre=m.filas.every(f=>f.nombre===m.nombre||f.nombre===nomArch);let np=0;
     const cnt={};
     m.filas.forEach(f=>{
       if(/^Espacio/i.test(f.nombre)||/^Espacio/i.test(m.nombre))return; /* el modelo del cuarto, no se lista */
       if(esAparato(f.nombre)||esAparato(m.nombre)){const k='APARATOS Y OTROS (del modelo)|'+(esAparato(f.nombre)&&f.propio?f.nombre:m.nombre),vk=k+'|'+m.nombre;if(!visto[vk]){visto[vk]=1;otros[k]=(otros[k]||0)+g.cant}return}
       if(esCuarzo(f.nombre)){const k='CUARZO (del modelo)|'+f.nombre+' '+Math.round(f.dims[0])+' x '+Math.round(f.dims[1])+' x '+Math.round(f.dims[2])+' mm';otros[k]=(otros[k]||0)+g.cant;return}
-      if(!esTablero(f.dims)||(f.propio&&esHerraje(f.nombre))){const k=f.propio?f.nombre:nomSolido(m.nombre,f.dims);herr[k]=(herr[k]||0)+g.cant;return}
+      if(!esTablero(f.dims)||(f.propio&&esHerraje(f.nombre))){if(!f.propio&&!f.rot&&(f.ref||(f.dims[2]>=20&&f.dims[1]<=70)||(f.dims[2]>40&&f.dims[2]<=60&&f.dims[1]>=300)||(f.dims[0]<=70&&f.dims[1]>=30&&f.aabb[1]===f.dims[2])))(mu.barras=mu.barras||[]).push({mn:f.mn,mx:f.mx});const k=f.propio?f.nombre:nomSolido(m.nombre,f.dims,f.aabb[1]===f.dims[0]);herr[k]=(herr[k]||0)+g.cant;return}
       const k=(f.propio?f.nombre:'')+'|'+f.dims.map(x=>Math.round(x*5)/5).join('x');(cnt[k]=cnt[k]||{f:f,n:0,geo:[]}).n++;cnt[k].geo.push({mn:f.mn,mx:f.mx,rot:f.rot})});
     Object.values(cnt).forEach(c=>{const f=c.f,mat=materialDe(f.nombre);
       const comp=sinNombre?'Pieza '+String.fromCharCode(65+(np++%26))+(np>26?Math.ceil(np/26):''):f.nombre;
@@ -461,14 +474,19 @@ function esquina(geos){const B=geos.filter(g=>!g.rot).map(g=>({g,e:[0,1,2].map(k
   const lim=k=>[Math.min(...B.map(b=>b.g.mn[k])),Math.max(...B.map(b=>b.g.mx[k]))],lx=lim(0),lz=lim(2),me=(g,k)=>(g.mn[k]+g.mx[k])/2;
   /* el costado parado en X está en la punta del ala; la esquina del fondo queda del otro lado */
   return{lat:[c.a.g,c.b.g],E:Math.max(lx[1]-lx[0],lz[1]-lz[0]),cx:(lx[0]+lx[1])/2,cz:(lz[0]+lz[1])/2,ox:me(c.a.g,0)>(lx[0]+lx[1])/2?1:-1,oz:me(c.b.g,2)>(lz[0]+lz[1])/2?1:-1}}
+const libre=(p,P)=>p.t==='z'&&p.h>=100&&p.w>=100&&ladosLibres(p.g,P.filter(q=>q!==p).map(q=>q.g),.05).every(x=>x);
 const esZoclo=n=>/z[oó]clo/i.test(n||'')&&!/frente/i.test(n||'');
 /* frente del mueble: de los costados sale el eje; las puertas y frentes (o el fondo, si es abierto) dicen hacia dónde ve */
-function frenteAuto(geos0,nom){const geos=(geos0||[]).filter(g=>!g.rot),def={eje:2,sig:1};if(geos.length<3)return def;
+function frenteAuto(geos0,nom,patas){const geos=(geos0||[]).filter(g=>!g.rot),def={eje:2,sig:1};if(geos.length<3)return def;
   const q=esquina(geos);if(q){const a={eje:2,sig:q.oz},rs=permSig(1,2,0)*q.oz;return rs===q.ox?a:{eje:0,sig:q.ox}}
   const ex=k=>Math.max(...geos.map(g=>g.mx[k]))-Math.min(...geos.map(g=>g.mn[k]));if(esZoclo(nom)||ex(1)<130){return ex(0)>=ex(2)?def:{eje:0,sig:1}}
-  let m=null;[2,0].forEach(eje=>{const P=geos.map(verDe({eje,sig:1})),c=costados(P);if(c&&(!m||c.area>m.c.area*1.02))m={eje,P,c}});if(!m)return def;
+  let m=null;[2,0].forEach(eje=>{const P=geos.map(verDe({eje,sig:1})),c=costados(P);if(c&&(!m||c.area>m.c.area*1.02))m={eje,P,c}});
+  /* mueble abierto con patas: el frente es el lado largo; si las coronas no son del mismo grueso, la laminada (más gruesa) va al frente */
+  if(patas&&(!m||m.c.iz.h<.55*patas)){const eje=ex(0)>=ex(2)?2:0,P=geos.map(verDe({eje,sig:1})),an=eje===2?ex(0):ex(2),z=P.filter(p=>p.t==='z'&&p.w>.6*an).sort((a,b)=>a.z0-b.z0);return{eje,sig:z.length>1&&z[0].e>z[z.length-1].e+.4?-1:1}}
+  if(!m)return def;
   const lo=m.c.iz.z0,hi=m.c.iz.z1,F=m.P.filter(p=>p.t==='z');let v=0;
   F.forEach(p=>{const z=(p.z0+p.z1)/2,a=p.w*p.h;if(z>hi-1)v+=a;else if(z<lo+1)v-=a});
+  if(!v)F.filter(p=>libre(p,m.P)).forEach(p=>{v+=((p.z0+p.z1)/2>(lo+hi)/2?1:-1)*p.w*p.h});
   if(!v)F.forEach(p=>{if(p.w*p.h>.4*(m.c.de.x1-m.c.iz.x0)*m.c.iz.h)v+=((p.z0+p.z1)/2<(lo+hi)/2?1:-1)*p.w*p.h});
   if(!v)F.forEach(p=>{if(p.h<130)v+=((p.z0+p.z1)/2<(lo+hi)/2?1:-1)*p.w*p.h});
   return{eje:m.eje,sig:v<0?-1:1}}
@@ -476,7 +494,7 @@ function frenteAuto(geos0,nom){const geos=(geos0||[]).filter(g=>!g.rot),def={eje
 function cajones(P){const C=[];P.filter(p=>p.t==='y'&&p.w>60&&p.d>60).forEach(p=>{const cr=(a0,a1,b0,b1)=>Math.min(a1,b1)-Math.max(a0,b0),bajo=q=>q.h<=420&&q.h>=40&&q.y0<=p.y1+T1&&q.y1>=p.y1;
     const X=P.filter(q=>q.t==='x'&&bajo(q)&&cr(q.z0,q.z1,p.z0,p.z1)>p.d*.7),Z=P.filter(q=>q.t==='z'&&bajo(q)&&cr(q.x0,q.x1,p.x0,p.x1)>p.w*.7);
     const iz=X.find(q=>igual(q.x1,p.x0,3)),de=X.find(q=>igual(q.x0,p.x1,3)),at=Z.find(q=>igual(q.z1,p.z0,3)),fr=Z.find(q=>igual(q.z0,p.z1,3));
-    if(iz&&de&&at&&fr&&igual(iz.h,de.h)&&igual(iz.d,de.d)&&igual(at.h,fr.h)&&igual(iz.h,fr.h,20))C.push({p,L:[iz,de],T:[at,fr],h:iz.h,x0:iz.x0,x1:de.x1,y0:Math.min(iz.y0,p.y0),y1:iz.y1,yc:(iz.y0+iz.y1)/2})});return C}
+    if(iz&&de&&at&&fr&&igual(iz.h,de.h)&&igual(iz.d,de.d)&&igual(at.h,fr.h,20)&&igual(iz.h,at.h,20)&&igual(iz.h,fr.h,20))C.push({p,L:[iz,de],T:[at,fr],h:iz.h,x0:iz.x0,x1:de.x1,y0:Math.min(iz.y0,p.y0),y1:iz.y1,yc:(iz.y0+iz.y1)/2})});return C}
 /* lados que se ven: llevan cintilla; el lado que topa con otra pieza no lleva */
 function ladosLibres(g,otros,mn){const {t,w,l}=ejesPz(g),toca=(a,sg,b)=>{const c=sg>0?g.mx[a]:g.mn[a],T=[];
     otros.forEach(q=>{if(q===g)return;const k=sg>0?q.mn[a]:q.mx[a];if(!igual(k,c,1))return;const ot=Math.min(q.mx[t],g.mx[t])-Math.max(q.mn[t],g.mn[t]);if(ot<.3*(g.mx[t]-g.mn[t]))return;const a0=Math.max(q.mn[b],g.mn[b]),a1=Math.min(q.mx[b],g.mx[b]);if(a1>a0)T.push([a0,a1])});
@@ -485,9 +503,10 @@ function ladosLibres(g,otros,mn){const {t,w,l}=ejesPz(g),toca=(a,sg,b)=>{const c
 const kGeo=g=>g.mn.join()+'|'+g.mx.join();
 /* nombre, lados con cintilla y sentido (ancho/alto) de cada pieza de un mueble, como en los Excel de desglose.
    v = 1 cuando en el Excel el ANCHO es la medida larga (puertas y frentes acostados, entrepaños más hondos que anchos…) */
-function patronMu(geos,fr,nom){const q0=esquina(geos),R=new Map,V=verDe(fr),P=geos.filter(g=>!g.rot).map(V),pon=(p,n,o)=>R.set(kGeo(p.g),Object.assign({n},o||{}));if(!P.length)return R;
-  const area=p=>p.w*p.h*p.d/p.e,fin=()=>{P.forEach(p=>{const k=kGeo(p.g),r=R.get(k);if(!r)return;if(!r.l){r.l=ladosLibres(p.g,P.filter(q=>q!==p&&!(R.get(kGeo(q.g))||{}).frente).map(q=>q.g),q0?.25:.6);if(/^(PEINE|GOLA|DIVISOR V)/.test(r.n)){r.l[2]=r.l[3]=0;if(/^(GOLA HOR|DIVISOR V)/.test(r.n)||(p.t==='y'&&/^PEINE (SUP|CAJ)/.test(r.n)))r.l[0]=r.l[1]=1}}
-      const tira=/PEINE|GOLA|TESTERO|CARGADOR|DIVISOR V|REFUERZO/.test(r.n)||r.z||(p.t==='x'&&Math.min(p.d,p.h)<170),an=tira?null:p.t==='x'?p.d:p.t==='y'?p.d:p.w,al=tira?null:p.t==='x'?p.h:p.t==='y'?p.w:p.h;r.v=an!=null&&an>al+.05?1:0});return R};
+function patronMu(geos,fr,nom,patas){const q0=esquina(geos),R=new Map,V=verDe(fr),P=geos.filter(g=>!g.rot).map(V),pon=(p,n,o)=>R.set(kGeo(p.g),Object.assign({n},o||{}));if(!P.length)return R;
+  const c0=costados(P),area=p=>p.w*p.h*p.d/p.e,fin=()=>{P.forEach(p=>{const k=kGeo(p.g),r=R.get(k);if(!r)return;if(!r.l){r.l=ladosLibres(p.g,P.filter(q=>q!==p&&!(R.get(kGeo(q.g))||{}).frente).map(q=>q.g),q0?.25:.6);if(/^(PEINE|GOLA|DIVISOR V)/.test(r.n)&&!/CUBBY/.test(r.n)){r.l[2]=r.l[3]=0;if(/^(GOLA HOR|DIVISOR V)/.test(r.n)||(p.t==='y'&&/^PEINE (SUP|CAJ)/.test(r.n)))r.l[0]=r.l[1]=1}}
+      if(/^PISO( Y TECHO)?$/.test(r.n)&&c0&&p.w>c0.de.x0-c0.iz.x1+4&&p.w<c0.de.x1-c0.iz.x0-4){const {w,l}=ejesPz(p.g),ex=p.g.mx[w]-p.g.mn[w],q=igual(ex,p.w,.1)?0:2;r.l=r.l.slice();r.l[q]=r.l[q+1]=0}
+      const tira=/PEINE|GOLA|TESTERO|CARGADOR|DIVISOR V|REFUERZO|CORONA|VISTA|TIPOUT (L|F)|MARIMBA/.test(r.n)&&!/CUBBY/.test(r.n)||r.z||(p.t==='x'&&Math.min(p.d,p.h)<170),an=tira?null:p.t==='x'?p.d:p.t==='y'?p.d:p.w,al=tira?null:p.t==='x'?p.h:p.t==='y'?p.w:p.h;r.v=an!=null&&an>al+.05?1:0});return R};
   if(esZoclo(nom)){const x0=Math.min(...P.map(p=>p.x0)),x1=Math.max(...P.map(p=>p.x1));P.forEach(p=>pon(p,p.t==='x'?(igual(p.x0,x0,20)||igual(p.x1,x1,20)?'LATERALES':'LATERAL INTERIOR'):p.t==='z'?'FRENTE Y FONDO':'PEINES HORIZONTALES',{l:[0,0,0,0],z:1}));return fin()}
   const pisoTecho=L=>{const de=n=>L.filter(p=>(R.get(kGeo(p.g))||{}).n===n),pi=de('PISO'),te=de('TECHO');if(pi.length===1&&te.length===1&&igual(pi[0].w,te[0].w)&&igual(pi[0].d,te[0].d))pi.concat(te).forEach(p=>R.get(kGeo(p.g)).n='PISO Y TECHO')};
   const Y0=Math.min(...P.map(p=>p.y0)),Y1=Math.max(...P.map(p=>p.y1));
@@ -500,13 +519,34 @@ function patronMu(geos,fr,nom){const q0=esquina(geos),R=new Map,V=verDe(fr),P=ge
       if(p.t==='y'){if(Math.min(p.w,p.d)<=45)return pon(p,'GOLA HORIZONTAL');if(Math.min(p.w,p.d)<170)return pon(p,'PEINE');if(igual(p.y0,yP,2))return pon(p,'PISO');if(p.y1>=Math.max(...q.lat.map(g=>g.mx[1]))-2)return pon(p,'TECHO');return pon(p,ladosLibres(p.g,P.filter(z=>z!==p).map(z=>z.g)).every(x=>x)?'ENTREPAÑO MÓVIL':'ENTREPAÑO FIJO')}
       if(p.h<=85)return pon(p,'GOLA VERTICAL');if(p.h<170)return pon(p,'PEINE');if(la2>=.75*q.E)return pon(p,'FONDO '+lado(p)+'O');
       pon(p,'PUERTA '+lado(p)+'A',{l:[1,1,1,1],frente:1})});pisoTecho(P);return fin()}
-  const c=costados(P);if(!c){if(/filler/i.test(nom||''))P.forEach(p=>pon(p,'PIEZA FILLER'));return fin()}
+  const c=c0;
+  /* vanity abierto con patas: corona arriba, repisa abajo y, si trae, cubby */
+  if(patas&&(!c||c.iz.h<.55*patas)){const ex=(k,f)=>f(...P.map(p=>p[k])),x0=ex('x0',Math.min),x1=ex('x1',Math.max),ancho=x1-x0,zz=P.filter(p=>p.t==='z'&&p.w>.6*ancho&&p.y1>Y1-60).sort((a,b)=>a.z0-b.z0);
+    if(zz.length>=2){const at=zz[0],de=zz[zz.length-1],h=de.h,par=igual(at.w,de.w)&&igual(at.h,de.h)&&igual(at.e,de.e,.3),L2=[1,1,0,0],X=P.filter(p=>p.t==='x'),cx0=Math.min(...X.map(p=>p.x0)),cx1=Math.max(...X.map(p=>p.x1));pon(at,par?'CORONA FRONTAL Y POSTERIOR':'CORONA POSTERIOR',{l:L2});pon(de,par?'CORONA FRONTAL Y POSTERIOR':'CORONA FRONTAL',{l:L2});
+      const cu=X.filter(p=>p.h>h+60),ci=cu.length>1?[Math.min(...cu.map(p=>p.x0)),Math.max(...cu.map(p=>p.x1)),Math.min(...cu.map(p=>p.y0)),Math.max(...cu.map(p=>p.y1))]:null,en=p=>ci&&(p.x0+p.x1)/2>ci[0]&&(p.x0+p.x1)/2<ci[1]&&p.y0>=ci[2]-2&&p.y1<=ci[3]+2;
+      P.forEach(p=>{if(R.has(kGeo(p.g)))return;if(p.t==='x'){if(ci&&cu.includes(p)&&(igual(p.x0,ci[0],1)||igual(p.x1,ci[1],1)))return pon(p,'LATERALES CUBBY',{l:[1,1,1,1]});if(en(p))return pon(p,'DIVISOR VERTICAL CUBBY');return pon(p,igual(p.x0,cx0,3)||igual(p.x1,cx1,3)?'CORONAS LATERALES':'DIVISOR VERTICAL',{l:L2})}
+        if(p.t==='y'){if(en(p))return pon(p,p.y0<ci[2]+3||p.y1>ci[3]-3?'PISO Y TECHO CUBBY':'DIVISOR HORIZONTAL CUBBY');if(Math.max(p.w,p.d)<=200)return pon(p,'BASE 5TA. PATA',{l:[0,0,0,0]});return pon(p,p.d<170?'PEINES HORIZONTALES':'PISO')}
+        pon(p,p.w<200?'PEINE VERTICAL':'DIVISOR')});return fin()}}
+  if(!c){if(/filler/i.test(nom||''))P.forEach(p=>pon(p,'PIEZA FILLER'));return fin()}
   const li=c.iz,ld=c.de,W=ld.x0-li.x1,zf=li.z1,zb=li.z0,D=li.d,top=li.y1,C=cajones(P),dentro=new Set;
   const tam=[...new Set(C.map(k=>Math.round(k.h)))].sort((a,b)=>a-b),nt=h=>tam.length<2?'':tam.length>3?'':' '+(tam.length===2?['CHICO','GRANDE']:['CHICO','MEDIANO','GRANDE'])[tam.indexOf(Math.round(h))];
   C.forEach(k=>{pon(k.p,'PISO CAJÓN',{l:[0,0,0,0]});k.L.forEach(p=>{pon(p,'TESTEROS LATERALES'+(nt(k.h)?nt(k.h)+'S':''),{caj:1});dentro.add(p)});k.T.forEach(p=>{pon(p,'TESTERO FRONTAL Y POSTERIOR'+nt(k.h),{caj:1});dentro.add(p)});dentro.add(k.p);
     /* arriba y abajo se ven; los extremos topan con el otro lado del cajón o quedan escondidos */
     k.L.concat(k.T).forEach(p=>{const {w,l}=ejesPz(p.g);R.get(kGeo(p.g)).l=w===1?[1,1,0,0]:l===1?[0,0,1,1]:[1,1,0,0]})});
-  const lib=P.filter(p=>!dentro.has(p)),fre=p=>p.t==='z'&&(p.z0+p.z1)/2>zf-1&&p.w>60,delante=p=>C.some(k=>k.yc>p.y0&&k.yc<p.y1&&Math.min(k.x1,p.x1)-Math.max(k.x0,p.x0)>.7*(k.x1-k.x0)&&p.w>=k.x1-k.x0-T1&&p.h>=k.h),met=lib.filter(p=>p.t==='z'&&!fre(p)&&p.z0>zb+D*.7&&delante(p)),enF=p=>fre(p)||met.includes(p)||(p.t==='z'&&met.some(q=>igual(q.z0,p.z0,1)&&igual(q.y0,p.y0,2)&&igual(q.h,p.h,2))),F=lib.filter(enF);carg(lib.filter(p=>!enF(p)&&p.t==='z'&&p.z1<zb+D*.5));
+  /* cajón con hueco para el desagüe: dos costados, dos costados internos, frente completo y piso partido */
+  P.filter(p=>p.t==='x'&&!dentro.has(p)&&p!==li&&p!==ld&&p.h<=350&&p.h>=60).forEach(a=>{if(dentro.has(a))return;const G=P.filter(q=>!dentro.has(q)&&q!==li&&q!==ld&&q.t!=='y'&&igual(q.h,a.h)&&igual(q.y0,a.y0,2)),X=G.filter(q=>q.t==='x').sort((p,q)=>p.x0-q.x0),Z=G.filter(q=>q.t==='z').sort((p,q)=>q.w-p.w);if(X.length<4||Z.length<3)return;const e0=X[0],e1=X[X.length-1];
+    if(!igual(e0.d,e1.d)||e0.x0-li.x1<8||ld.x0-e1.x1<8||Z[0].w<.8*(e1.x0-e0.x1))return;const F=P.filter(q=>q.t==='y'&&!dentro.has(q)&&q.x0>=e0.x0&&q.x1<=e1.x1&&q.y0>=a.y0-20&&q.y1<=a.y1&&q.d>100);if(!F.length)return;
+    const T=C.length?' '+(a.h<C[0].h?'CHICO':'GRANDE'):'',o={l:[1,1,0,0],caj:1};X.forEach(q=>{pon(q,q===e0||q===e1?'TESTEROS LATERALES'+(T?T+'S':''):'TESTEROS LATERALES INTERNOS',Object.assign({},o));dentro.add(q)});Z.forEach(q=>{pon(q,q===Z[0]?'TESTERO FRONTAL'+T:'TESTEROS POSTERIORES'+T,Object.assign({},o));dentro.add(q)});F.forEach(q=>{pon(q,'PISO CAJÓN'+T,{l:[0,0,0,0]});dentro.add(q)});
+    C.push({h:a.h,u:T,x0:e0.x0,x1:e1.x1,y0:a.y0,y1:a.y1,yc:(a.y0+a.y1)/2})});
+  const cu1=C.find(k=>k.u);if(cu1&&tam.length===1)C.filter(k=>k.p).forEach(k=>{const s=cu1.u===' CHICO'?' GRANDE':' CHICO';R.get(kGeo(k.p.g)).n='PISO CAJÓN'+s;k.L.forEach(p=>R.get(kGeo(p.g)).n='TESTEROS LATERALES'+s+'S');k.T.forEach(p=>R.get(kGeo(p.g)).n='TESTERO FRONTAL Y POSTERIOR'+s)});
+  /* tipout: charolas chicas de 11 mm detrás de un frente falso */
+  const tp=P.filter(p=>!dentro.has(p)&&p.e>=10&&p.e<=12.6&&Math.max(p.w,p.h,p.d)<=330&&Math.min(...[p.w,p.h,p.d].sort((a,b)=>a-b).slice(1))<=130&&(p.z0+p.z1)/2>zb+D*.6&&(p.y0+p.y1)/2>li.y0+li.h*.6);
+  if(tp.length>=5&&tp.some(p=>p.t==='y')&&tp.some(p=>p.t==='x')){const zm=(Math.min(...tp.map(p=>p.z0))+Math.max(...tp.map(p=>p.z1)))/2;tp.forEach(p=>{dentro.add(p);pon(p,p.t==='x'?'TIPOUT LATERALES':p.t==='y'?'TIPOUT PISO':(p.z0+p.z1)/2>zm?'TIPOUT FRENTE':'TIPOUT FONDO',{l:p.t==='x'?[1,0,1,0]:p.t==='y'?[0,0,0,0]:[1,1,0,0]})})}else tp.length=0;
+  /* vistas: marco pegado al canto de los costados */
+  const vv=P.filter(p=>!dentro.has(p)&&p.t==='z'&&(p.z0+p.z1)/2>zf-1&&p.w<=70&&p.h>.6*li.h);if(vv.length>=2){vv.forEach(p=>{pon(p,'VISTA VERTICAL',{l:[1,1,1,1],frente:1});dentro.add(p)});P.filter(p=>!dentro.has(p)&&p.t==='z'&&(p.z0+p.z1)/2>zf-1&&p.h<=60&&p.w>.6*W).forEach(p=>{pon(p,'VISTA HORIZONTAL',{l:[1,1,0,0],frente:1});dentro.add(p)})}
+  /* marimba: tiras acostadas iguales debajo del mueble */
+  const mb=P.filter(p=>!dentro.has(p)&&p.t==='y'&&p.d<130&&p.w>.8*W&&p.y1<=li.y0+2);if(mb.length>=4)mb.forEach(p=>{pon(p,'MARIMBA',{l:[1,1,0,0]});dentro.add(p)});
+  const lib=P.filter(p=>!dentro.has(p)),fre=p=>p.t==='z'&&(p.z0+p.z1)/2>zf-1&&p.w>60,delante=p=>C.some(k=>k.yc>p.y0&&k.yc<p.y1&&Math.min(k.x1,p.x1)-Math.max(k.x0,p.x0)>.7*(k.x1-k.x0)&&p.w>=k.x1-k.x0-T1&&p.h>=k.h),met=lib.filter(p=>p.t==='z'&&!fre(p)&&p.z0>zb+D*.7&&delante(p)),enF=p=>fre(p)||(libre(p,lib)&&(p.z0+p.z1)/2>zb+D*.6)||met.includes(p)||(p.t==='z'&&met.some(q=>igual(q.z0,p.z0,1)&&igual(q.y0,p.y0,2)&&igual(q.h,p.h,2))),F=lib.filter(enF);carg(lib.filter(p=>!enF(p)&&p.t==='z'&&p.z1<zb+D*.5));
   const fc=F.map(p=>{const tr=C.filter(k=>k.yc>p.y0&&k.yc<p.y1&&Math.min(k.x1,p.x1)-Math.max(k.x0,p.x0)>.4*(k.x1-k.x0));return{p,tr}}),frc=fc.filter(k=>k.tr.length===1&&k.p.h<480),altos=[...new Set(frc.map(k=>Math.round(k.p.h)))].sort((a,b)=>a-b);
   fc.forEach(({p,tr})=>{let n;if(p.e<10)return pon(p,'PANEL DE PUERTA',{l:[0,0,0,0],frente:1,del:1});if(frc.some(k=>k.p===p))n='FRENTE CAJÓN'+(altos.length<2||altos.length>3?'':' '+(altos.length===2?['CHICO','GRANDE']:['CHICO','MEDIANO','GRANDE'])[altos.indexOf(Math.round(p.h))]);else if(p.y1<=li.y0+2&&p.h<170)n='ZOCLO';else if(p.h<200)n=igual(p.h,p.w,1)||p.w>p.h?'FRENTE FIJO':'PUERTA';else n='PUERTA';pon(p,n,{l:[1,1,1,1],frente:1})});
   const pu=F.filter(p=>R.get(kGeo(p.g)).n==='PUERTA'),alt=pu.map(p=>(p.y0+p.y1)/2),mxA=Math.max(...alt),mnA=Math.min(...alt);if(pu.length&&mxA-mnA>150)pu.forEach((p,i)=>{const a=alt[i];R.get(kGeo(p.g)).n=a>(mxA+mnA)/2?'PUERTA SUPERIOR':'PUERTA INFERIOR'});
@@ -522,6 +562,11 @@ function patronMu(geos,fr,nom){const q0=esquina(geos),R=new Map,V=verDe(fr),P=ge
       return pon(p,p.y1>=top-40?'PEINE SUPERIOR FONDO':p.y0<=li.y0+20?'PEINE INFERIOR FONDO':'PEINE REFUERZO FONDO')}
     if(ade&&p.w<.9*W)return pon(p,p.w<110?'DIVISOR VERTICAL':'PANEL FIJO');
     pon(p,'FONDO')});
+  /* gola solo si trae su tira acostada; si no, es peine del frente */
+  const gh=lib.filter(p=>R.get(kGeo(p.g)).n==='GOLA HORIZONTAL');lib.forEach(p=>{const r=R.get(kGeo(p.g));if(r.n==='GOLA VERTICAL'&&!gh.some(q=>q.y0<=p.y1+25&&q.y1>=p.y0-25&&Math.abs((q.z0+q.z1)/2-(p.z0+p.z1)/2)<60)&&p.y1>=top-40)r.n='PEINE SUPERIOR FRENTE'});
+  /* con patas, las tiras angostas del frente y de los costados son peines */
+  if(patas)lib.forEach(p=>{const r=R.get(kGeo(p.g));if(p.t==='z'&&/^(FRENTE FIJO|ZOCLO)/.test(r.n)&&p.h<=75&&p.w>.8*W){r.n=p.y1>=top-40?'PEINE SUPERIOR FRENTE':p.y0<li.y0+60?'PEINE INFERIOR FRENTE':'PEINE FRONTAL';r.frente=0;r.l=null}else if(p.t==='x'&&p.h<=75&&p.d>.7*D)r.n='PEINE LATERAL'});
+  if(tp.length)lib.forEach(p=>{const r=R.get(kGeo(p.g));if(/^FRENTE FIJO/.test(r.n)&&tp.some(q=>(q.y0+q.y1)/2>p.y0&&(q.y0+q.y1)/2<p.y1))r.n='FRENTE TIPOUT'});
   /* tiras de arriba iguales adelante y atrás: un solo renglón, como en el Excel */
   const ps=lib.filter(p=>/^PEINE SUPERIOR/.test((R.get(kGeo(p.g))||{}).n||''));if(ps.length>1&&ps.every(p=>p.t===ps[0].t&&igual(area(p),area(ps[0]),200)))ps.forEach(p=>R.get(kGeo(p.g)).n='PEINE SUPERIOR');
   /* tiras de refuerzo del respaldo en muebles con techo */
@@ -529,9 +574,9 @@ function patronMu(geos,fr,nom){const q0=esquina(geos),R=new Map,V=verDe(fr),P=ge
   if(pu.length&&pu.every(p=>igual(p.h,pu[0].h)&&igual(p.w,pu[0].w)))pu.forEach(p=>R.get(kGeo(p.g)).n='PUERTA');
   pisoTecho(lib);
   return fin()}
-const PLU={'PUERTA':'PUERTAS','PUERTA SUPERIOR':'PUERTAS SUPERIORES','PUERTA INFERIOR':'PUERTAS INFERIORES','ENTREPAÑO FIJO':'ENTREPAÑOS FIJOS','ENTREPAÑO MÓVIL':'ENTREPAÑOS MÓVILES','PEINE SUPERIOR':'PEINES SUPERIORES','PEINE CAJÓN':'PEINES CAJÓN','PEINE REFUERZO FONDO':'PEINES REFUERZO FONDO','PEINE':'PEINES','DIVISOR VERTICAL':'DIVISORES VERTICALES','DIVISOR':'DIVISORES','DIVISIÓN':'DIVISIONES','PISO CAJÓN':'PISO CAJONES','FRENTE CAJÓN':'FRENTES CAJÓN','FRENTE CAJÓN CHICO':'FRENTES CAJÓN CHICOS','FRENTE CAJÓN MEDIANO':'FRENTES CAJÓN MEDIANOS','FRENTE CAJÓN GRANDE':'FRENTES CAJÓN GRANDES','FRENTE FIJO':'FRENTES FIJOS'};
+const PLU={'VISTA VERTICAL':'VISTAS VERTICALES','PEINE LATERAL':'PEINES LATERALES','PEINE INFERIOR FRENTE':'PEINES INFERIORES FRENTE','PEINE INFERIOR FONDO':'PEINES INFERIORES FONDO','VISTA HORIZONTAL':'VISTAS HORIZONTALES','TESTERO POSTERIOR':'TESTEROS POSTERIORES','FRENTE TIPOUT':'FRENTES TIPOUT','PEINE FRONTAL':'PEINES FRONTALES','PUERTA':'PUERTAS','PUERTA SUPERIOR':'PUERTAS SUPERIORES','PUERTA INFERIOR':'PUERTAS INFERIORES','ENTREPAÑO FIJO':'ENTREPAÑOS FIJOS','ENTREPAÑO MÓVIL':'ENTREPAÑOS MÓVILES','PEINE SUPERIOR':'PEINES SUPERIORES','PEINE CAJÓN':'PEINES CAJÓN','PEINE REFUERZO FONDO':'PEINES REFUERZO FONDO','PEINE':'PEINES','DIVISOR VERTICAL':'DIVISORES VERTICALES','DIVISOR':'DIVISORES','DIVISIÓN':'DIVISIONES','PISO CAJÓN':'PISO CAJONES','FRENTE CAJÓN':'FRENTES CAJÓN','FRENTE CAJÓN CHICO':'FRENTES CAJÓN CHICOS','FRENTE CAJÓN MEDIANO':'FRENTES CAJÓN MEDIANOS','FRENTE CAJÓN GRANDE':'FRENTES CAJÓN GRANDES','FRENTE FIJO':'FRENTES FIJOS'};
 const plural=(n,c)=>c>1&&PLU[n]||n;
-const ORD_PAT=['LATERALES','DIVISI','DIVISOR','PISO Y TECHO','PISO','TECHO','FONDO','PEINE SUPERIOR','PEINE INFERIOR','PEINE','ENTREPAÑO','PANEL FIJO','PANEL DE PUERTA','ZOCLO','GOLA','CARGADOR','TESTEROS LATERALES','TESTERO FRONTAL','PISO CAJ','FRENTE FIJO','FRENTES FIJOS','FRENTE CAJ','FRENTES CAJ','FONDO CAJ','PUERTA','FONDO PUERTA','SHAKER'];
+const ORD_PAT=['CORONA','LATERALES','LATERALES CUBBY','PISO Y TECHO CUBBY','DIVISOR VERTICAL CUBBY','DIVISOR HORIZONTAL CUBBY','VISTA','BASE 5TA','MARIMBA','TIPOUT','FRENTE TIPOUT','DIVISI','DIVISOR','PISO Y TECHO','PISO','TECHO','FONDO','PEINE SUPERIOR','PEINE INFERIOR','PEINE','ENTREPAÑO','PANEL FIJO','PANEL DE PUERTA','ZOCLO','GOLA','CARGADOR','TESTEROS LATERALES','TESTERO FRONTAL','PISO CAJ','FRENTE FIJO','FRENTES FIJOS','FRENTE CAJ','FRENTES CAJ','FONDO CAJ','PUERTA','FONDO PUERTA','SHAKER'];
 const ordPat=n=>{let b=99,l=0;ORD_PAT.forEach((x,i)=>{if(String(n||'').startsWith(x)&&x.length>l){b=i;l=x.length}});return b};
 /* piezas sueltas (paneles, zoclos, vistas): el nombre es el del dibujo; las tiras y vistas llevan cintilla solo en lo largo */
 function ladosSuelta(n,g){if(/triplay|poplar/i.test(n))return[0,0,0,0];const {w,l}=ejesPz(g),a=g.mx[w]-g.mn[w],b=g.mx[l]-g.mn[l];return /led|vista|zoclo/i.test(n)||a<.12*b?[1,1,0,0]:[1,1,1,1]}
@@ -542,6 +587,31 @@ function shakerDe(m,d){const a=m.attributes.position.array,t=[0,1,2].sort((x,y)=
   if(d.rot||d.aabb[t]<12||d.aabb[t]>25||Math.min(d.aabb[o[0]],d.aabb[o[1]])<120||a.length>1500)return null;const T=nv(t),U=nv(o[0]),V=nv(o[1]);
   if(T.length!==3||U.length!==4||V.length!==4)return null;const w=U[1];if(w<25||w>120||![U[3]-U[2],V[1],V[3]-V[2]].every(x=>igual(x,w,.6)))return null;
   const g=T[1],z=T[2]-T[1],atras=Math.max(g,z),marco=Math.min(g,z);return{t:r2c(atras),m:r2c(marco),w:r2c(w)}}
+/* marco shaker en sólido aparte: hoja delgada con hueco al centro */
+function marcoDe(m,d){const a=m.attributes.position.array,t=[0,1,2].sort((x,y)=>d.aabb[x]-d.aabb[y])[0],o=[0,1,2].filter(k=>k!==t),nv=k=>[...new Set(Array.from({length:a.length/3},(_,i)=>Math.round((a[i*3+k]-d.mn[k])*20)/20))].sort((x,y)=>x-y);
+  if(d.rot||d.aabb[t]<3||d.aabb[t]>8||Math.min(d.aabb[o[0]],d.aabb[o[1]])<120||a.length>1500)return null;const T=nv(t),U=nv(o[0]),V=nv(o[1]);if(T.length!==2||U.length!==4||V.length!==4)return null;const w=U[1];
+  return w>=20&&w<=120&&[U[3]-U[2],V[1],V[3]-V[2]].every(x=>igual(x,w,.6))?{t:0,m:r2c(T[1]),w:r2c(w)}:null}
+/* el marco shaker suelto se junta con su tablero de atrás; la repisa con marco de madera se separa en tablero y refuerzos */
+function juntaMarcos(F){const q=new Set,out=[];F.filter(f=>f.mar).forEach(m=>{const e=[0,1,2].map(k=>m.mx[k]-m.mn[k]),t=[0,1,2].sort((a,b)=>e[a]-e[b])[0],o=[0,1,2].filter(k=>k!==t);
+    const b=F.find(f=>f!==m&&!f.mar&&!f.rot&&!f.sh&&!q.has(f)&&o.every(k=>igual(f.mn[k],m.mn[k],1)&&igual(f.mx[k],m.mx[k],1))&&(igual(f.mx[t],m.mn[t],.3)||igual(f.mn[t],m.mx[t],.3)));if(!b)return;
+    b.sh={t:r2c(b.mx[t]-b.mn[t]),m:m.mar.m,w:m.mar.w};b.mn=b.mn.slice();b.mx=b.mx.slice();b.mn[t]=Math.min(b.mn[t],m.mn[t]);b.mx[t]=Math.max(b.mx[t],m.mx[t]);b.aabb=[0,1,2].map(k=>r2c(b.mx[k]-b.mn[k]));b.dims=b.aabb.slice().sort((x,y)=>y-x);q.add(m)});
+  F.forEach(f=>{if(q.has(f))return;if(f.cb){f.cb.forEach(([mn,mx])=>{const a=[0,1,2].map(k=>r2c(mx[k]-mn[k]));out.push(Object.assign({},f,{mn,mx,aabb:a,dims:a.slice().sort((p,r)=>r-p),cb:null}))});return}if(!f.cm){out.push(f);return}const c=f.cm,caja=(mn,mx,x)=>{const a=[0,1,2].map(k=>r2c(mx[k]-mn[k]));return Object.assign({},f,{mn,mx,aabb:a,dims:a.slice().sort((p,r)=>r-p),cm:null,sh:null,mar:null},x||{})},y0=f.mn[1],y1=r2c(f.mn[1]+c.alto),[x0,,z0]=f.mn,[x1,,z1]=f.mx,w=r2c(c.w||0);
+    if(c.solo){const Z=v=>r2c(z0+v);out.push(caja([x0,y1,Z(c.prof[0])],[x1,f.mx[1],Z(c.prof[1])]),caja([x0,y0,Z(c.solo[0])],[x1,y1,Z(c.solo[1])],{ref:1}));if(c.lip)out.push(caja([r2c(x0+c.lip[0]),y0,Z(c.lip[2])],[r2c(x0+c.lip[1]),f.mx[1],Z(c.lip[3])]));return}
+    out.push(caja([x0,y1,z0],f.mx.slice()));
+    out.push(caja([x0,y0,z0],[x1,y1,z0+w],{ref:1}),caja([x0,y0,z1-w],[x1,y1,z1],{ref:1}),caja([x0,y0,z0],[x0+w,y1,z1],{ref:1}),caja([x1-w,y0,z0],[x1,y1,z1],{ref:1}))});return out}
+/* cubby fundido en un solo sólido: caja abierta de frente y atrás con divisores en cruz */
+function cubbyDe(m,d){if(d.rot||d.aabb[1]<150||d.dims[2]<150)return null;const a=m.attributes.position.array;if(a.length>6000)return null;const nv=k=>[...new Set(Array.from({length:a.length/3},(_,i)=>Math.round((a[i*3+k]-d.mn[k])*20)/20))].sort((x,y)=>x-y).filter((x,i,q)=>!i||x-q[i-1]>.3),N=[nv(0),nv(1),nv(2)],z=N[0].length===2?0:N[2].length===2?2:-1;if(z<0)return null;
+  const x=2-z,X=N[x],Y=N[1],e=X[1],L=q=>q[q.length-1],caja=q=>q[1]>=10&&q[1]<=20&&igual(q[1],e,.6)&&igual(L(q)-q[q.length-2],e,.6)&&(q.length===4||q.length===6&&igual(q[3]-q[2],e,.6));if(!caja(X)||!caja(Y))return null;
+  const o=[],p=(x0,x1,y0,y1)=>{const mn=d.mn.slice(),mx=d.mx.slice();mn[x]=r2c(d.mn[x]+x0);mx[x]=r2c(d.mn[x]+x1);mn[1]=r2c(d.mn[1]+y0);mx[1]=r2c(d.mn[1]+y1);o.push([mn,mx])},W=L(X),H=L(Y);
+  p(0,e,0,H);p(W-e,W,0,H);p(e,W-e,0,e);p(e,W-e,H-e,H);if(X.length===6)p(X[2],X[3],e,H-e);if(Y.length===6)p(e,W-e,Y[2],Y[3]);return o}
+/* repisa con marco de madera por abajo, todo en un solo sólido: tablero completo + 2 refuerzos largos + 2 cortos */
+function conMarco(m,d){if(d.rot||d.aabb[1]<30||d.aabb[1]>45||Math.min(d.aabb[0],d.aabb[2])<250)return null;const a=m.attributes.position.array,nv=k=>[...new Set(Array.from({length:a.length/3},(_,i)=>Math.round((a[i*3+k]-d.mn[k])*100)/100))].sort((x,y)=>x-y).filter((x,i,q)=>!i||x-q[i-1]>.03),Y=nv(1),X=nv(0),Z=nv(2);
+  if(Y.length!==3)return null;
+  /* solo un refuerzo al frente (y, si trae, una vista angosta fundida adelante) */
+  const pts=Array.from({length:a.length/3},(_,i)=>[0,1,2].map(k=>Math.round((a[i*3+k]-d.mn[k])*100)/100)),xM=X[X.length-1],ext=pts.filter(p=>igual(p[0],X[0],.03)||igual(p[0],xM,.03)),zs=(L)=>L.map(p=>p[2]),ba=zs(ext.filter(p=>igual(p[1],0,.03))),al=zs(ext.filter(p=>igual(p[1],Y[2],.03)));
+  if(ba.length&&al.length){const b0=Math.min(...ba),b1=Math.max(...ba),t0=Math.min(...al),t1=Math.max(...al),h=Y[2]-Y[1];if(b1-b0>=30&&b1-b0<=60&&t1-t0>250&&h>=10&&h<=20&&(igual(b1,t1,.5)||igual(b0,t0,.5))){const mz=Z[Z.length-1],lip=mz-t1>5&&X.length===4?[X[1],X[2],t1,mz]:null;if(mz-t1<=5||lip)return{tab:r2c(h),alto:r2c(Y[1]),solo:[b0,b1],prof:[t0,t1],lip}}}
+  if(X.length<4||Z.length<4)return null;const w=X[1],lad=[X[X.length-1]-X[X.length-2],Z[1],Z[Z.length-1]-Z[Z.length-2]],ab=Y[1],ar=Y[2]-Y[1];
+  return w>=25&&w<=60&&lad.every(x=>igual(x,w,1))&&ab>=18&&ab<=26&&ar>=10&&ar<=20?{tab:r2c(ar),alto:r2c(ab),w}:null}
 /* muebles juntos en un solo componente (islas): cada piso con sus dos costados encima es un mueble; lo de abajo es el zoclo y lo demás, paneles */
 function parteIsla(filas,nom){const G=filas.map(f=>({f,g:f,e:[0,1,2].map(k=>f.mx[k]-f.mn[k])})).filter(b=>!b.f.rot),M=[];
   G.filter(b=>b.e[1]<=25&&b.e[1]>=10&&Math.min(b.e[0],b.e[2])>=250).forEach(p=>{for(const [x,z] of [[0,2],[2,0]]){const L=G.filter(b=>b.e[x]<=25&&b.e[1]>=400&&igual(b.g.mn[1],p.g.mx[1],1.5)&&b.g.mn[x]>=p.g.mn[x]-2&&b.g.mx[x]<=p.g.mx[x]+2&&igual(b.e[z],p.e[z],6)),a=L.find(b=>igual(b.g.mn[x],p.g.mn[x],2)),c=L.find(b=>igual(b.g.mx[x],p.g.mx[x],2));
@@ -552,8 +622,8 @@ function parteIsla(filas,nom){const G=filas.map(f=>({f,g:f,e:[0,1,2].map(k=>f.mx
   const out=S.map((x,i)=>({nombre:nom+' · Mueble',filas:x,modulo:true}));if(zo.length>=4)out.push({nombre:nom+' · Zoclo',filas:zo});else re.push(...zo);
   const an=re.filter(f=>!f.propio),pr=re.filter(f=>f.propio);if(an.length)out.push({nombre:nom+' · Estructura',filas:an});if(pr.length)out.push({nombre:nom+' · Paneles',filas:pr,sueltas:true});return out}
 /* ¿es tablero para cortar? las jaladeras, tubos, molduras y barrotes no */
-const esTablero=d=>d[0]>=100&&d[2]>=3&&d[2]<=40&&d[1]>=30&&d[1]>=2*d[2]&&(d[2]>=10||d[1]>=200);
-const nomSolido=(n,d)=>d[0]>=90&&d[0]<=420&&d[1]<=30&&d[2]<=20?'JALADERA '+Math.round(d[0])+' × '+Math.round(d[1])+' × '+Math.round(d[2]*10)/10+' mm':n+' · '+d.map(x=>Math.round(x*10)/10).join(' × ')+' mm';
+const esTablero=d=>!(d[2]>=20&&d[1]<=55)&&d[0]>=100&&d[2]>=3&&d[2]<=40&&d[1]>=30&&d[1]>=2*d[2]&&(d[2]>=10||d[1]>=200);
+const nomSolido=(n,d,vert)=>vert&&d[0]>=100&&igual(d[1],d[2],1)&&d[1]>=30&&d[1]<=70?'PATA '+Math.round(d[0]*10)/10+' × '+Math.round(d[1]*10)/10+' × '+Math.round(d[2]*10)/10+' mm':d[0]>=60&&d[2]>=20&&d[2]<=45&&d[1]>30&&d[1]<=55&&!igual(d[1],d[2],3)?'REFUERZO DE MADERA '+d.map(x=>Math.round(x*10)/10).join(' × ')+' mm':d[0]>=90&&d[0]<=420&&d[1]<=30&&d[2]<=20?'JALADERA '+Math.round(d[0])+' × '+Math.round(d[1])+' × '+Math.round(d[2]*10)/10+' mm':d[2]>40&&d[2]<=60&&d[1]>=300?'BASE DE MADERA '+d.map(x=>Math.round(x*10)/10).join(' × ')+' mm':n+' · '+d.map(x=>Math.round(x*10)/10).join(' × ')+' mm';
 /* acentos: SolidWorks los escribe en Latin-1 y el lector los rompe; se marcan antes de leer y se reponen después */
 function marcaAcentos(ab){const u=new Uint8Array(ab);let n=0;for(let i=0;i<u.length;i++)if(u[i]>127)n++;if(!n)return u;
   const utf=(()=>{try{new TextDecoder('utf-8',{fatal:true}).decode(u);return true}catch(e){return false}})(),H='0123456789ABCDEF',o=new Uint8Array(u.length+n*5);let j=0;
@@ -561,7 +631,7 @@ function marcaAcentos(ab){const u=new Uint8Array(ab);let n=0;for(let i=0;i<u.len
   return o.subarray(0,j)}
 const poneAcentos=s=>String(s||'').replace(/~x([0-9A-F]{2})~/g,(_,h)=>String.fromCharCode(parseInt(h,16)));
 /* quita del final el nombre del proyecto, que SolidWorks repite en cada componente */
-function sinProyecto(n,proy){const N=x=>x.normalize('NFD').replace(/[^a-z0-9]/gi,'').toLowerCase(),P=new Set(String(proy||'').split(/\s+/).map(N).filter(x=>x.length>1)),w=n.trim().split(/\s+/);let k=w.length;while(k>1&&P.has(N(w[k-1])))k--;return k<w.length&&/^(de|del|la|el|para)$/i.test(w[k-1])&&k>1?w.slice(0,k-1).join(' '):w.slice(0,k).join(' ')}
+function sinProyecto(n,proy){const N=x=>x.normalize('NFD').replace(/[^a-z0-9]/gi,'').toLowerCase(),P=new Set(String(proy||'').split(/\s+/).map(N).filter(x=>x.length>1)),w=n.trim().split(/\s+/);let k=w.length;if(w.map(N).join()===String(proy||'').trim().split(/\s+/).map(N).join())return n.trim();while(k>1&&P.has(N(w[k-1]))&&/[a-z]/i.test(w[k-1]))k--;return k<w.length&&/^(de|del|la|el|para)$/i.test(w[k-1])&&k>1?w.slice(0,k-1).join(' '):w.slice(0,k).join(' ')}
 const FRS=[[2,1,'+Z'],[2,-1,'−Z'],[0,1,'+X'],[0,-1,'−X'],[1,1,'+Y'],[1,-1,'−Y']];
 function ladosAuto(p){if(p.la)return p.la;if(!p.geo||!ING.fr[p.mueble])return[0,0,0,0];const fr=ING.fr[p.mueble],fx=ING.fx[p.mueble],c={};
   p.geo.forEach(g=>{const k=cantoLados(g,fx,fr).join('');c[k]=(c[k]||0)+1});const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return k.split('').map(Number)}
@@ -588,7 +658,7 @@ function filasShaker(z,b,viejo,man){const fr=ING.fr[b.mueble],f=fr.eje,s=fr.sig,
     mk('SHAKER VERTICAL'+(caj?' CAJÓN':'')+(tam?' '+tam:''),eu,sh.w,em,z.geo.flatMap(g=>{const m=marco(g);return[corta(m,r,g.mn[r],g.mn[r]+sh.w),corta(m,r,g.mx[r]-sh.w,g.mx[r])]}),q*2,{la:[0,0,0,0],men:[1,2],v:0}),
     mk('SHAKER HORIZONTAL'+(caj?' CAJÓN':'')+(tam?' '+tam:''),er-2*sh.w,sh.w,em,z.geo.flatMap(g=>{const m=corta(marco(g),r,g.mn[r]+sh.w,g.mx[r]-sh.w);return[corta(m,u,g.mn[u],g.mn[u]+sh.w),corta(m,u,g.mx[u]-sh.w,g.mx[u])]}),q*2,{la:[0,0,0,0],men:[1,0],v:0})]}
 function armaFilas(){ /* reparte las piezas por nombre y posición; conserva lo que ya se eligió */
-  const d=ING.d,viejo={},man={},fijas=(d.piezas||[]).filter(p=>blqIng(p.mueble));(d.piezas||[]).forEach(p=>{const k=p.mueble+'|'+p.alto+'|'+p.ancho+'|'+p.espesor;if(!viejo[k])viejo[k]={mcod:p.mcod,ccod:p.ccod,veta:p.veta,lados:p.lados};if(p.nomAuto&&p.componente!==p.nomAuto)man[p.mueble+'|'+k+'|'+p.nomAuto]=p.componente});const pm={};if(ING.pat)d.muebles.forEach(m=>{pm[m.nombre]=patronMu(ING.base.filter(b=>b.mueble===m.nombre&&b.geo&&!b.propio).flatMap(b=>b.geo),ING.fr[m.nombre]||{eje:2,sig:1},m.nombre)});
+  const d=ING.d,viejo={},man={},fijas=(d.piezas||[]).filter(p=>blqIng(p.mueble));(d.piezas||[]).forEach(p=>{const rn=p.ran?10:0,k=p.mueble+'|'+r2c(p.alto-rn)+'|'+r2c(p.ancho-rn)+'|'+p.espesor;if(!viejo[k])viejo[k]={mcod:p.mcod,ccod:p.ccod,veta:p.veta,lados:p.lados};if(p.nomAuto&&p.componente!==p.nomAuto)man[p.mueble+'|'+k+'|'+p.nomAuto]=p.componente});const pm={};if(ING.pat)d.muebles.forEach(m=>{pm[m.nombre]=patronMu(ING.base.filter(b=>b.mueble===m.nombre&&b.geo&&!b.propio).flatMap(b=>b.geo),ING.fr[m.nombre]||{eje:2,sig:1},m.nombre,m.patas)});
   const out=[];let letra=0;const G=[],niv={};
   ING.base.forEach(b=>{if(blqIng(b.mueble))return;if(!b.geo){G.push([b]);return}const fr=ING.fr[b.mueble],grp={};
     b.geo.forEach(g=>{const n=b.propio||(pm[b.mueble]&&(pm[b.mueble].get(kGeo(g))||{}).n)||nombraPz(g,b.mext,fr,ING.fx[b.mueble])||('PIEZA '+String.fromCharCode(65+(letra%26)));(grp[n]=grp[n]||[]).push(g);if(n.startsWith('PUERTA@'))(niv[b.mueble]=niv[b.mueble]||new Set).add(n)});letra++;G.push([b,grp])});
@@ -599,6 +669,8 @@ function armaFilas(){ /* reparte las piezas por nombre y posición; conserva lo 
       out.push(Object.assign({},b,{componente:man[b.mueble+'|'+k+'|'+n]||n,nomAuto:n,geo:grp[n],cant:grp[n].length,total:grp[n].length*(b.qtyMueble||1),mcod:o.mcod,ccod:o.ccod,veta:o.veta,lados:o.lados}));
       if(!ING.pat)return;const z=out[out.length-1],gs=grp[n],x=gs.map(g=>b.propio?{l:ladosSuelta(b.propio,g),v:voltSuelta(b.propio,g)}:(pm[b.mueble]&&pm[b.mueble].get(kGeo(g)))).filter(Boolean),mo=f=>{const c={};x.forEach(q=>{const k=f(q);c[k]=(c[k]||0)+1});return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]};
       if(x.length){z.la=mo(q=>(q.l||[0,0,0,0]).join('')).split('').map(Number);z.v=+mo(q=>q.v||0)||0}
+      /* fondo delgado de cajón: el dibujo lo trae a la medida interior; va metido en ranura, 5 mm más por lado */
+      if(/^PISO CAJ/.test(n)&&z.espesor<8){z.alto=r2c(z.alto+10);z.ancho=r2c(z.ancho+10);z.ran=1}
       if(b.sh&&/^(PUERTA|FRENTE)/.test(n)){out.pop();out.push(...filasShaker(z,b,viejo,man))}})});
   out.push(...fijas);out.sort((a,b)=>(a.mueble===b.mueble?0:a.mueble<b.mueble?-1:1)||(ING.pat?ordPat(a.nomAuto)-ordPat(b.nomAuto):(ORD_NOM.indexOf(a.nomAuto||'')+1||99)-(ORD_NOM.indexOf(b.nomAuto||'')+1||99))||(b.alto-a.alto));d.piezas=out}
 /* veta: en piezas paradas va vertical; en acostadas, de izquierda a derecha. Se expresa respecto a la pieza: a lo largo o a lo ancho */
@@ -619,7 +691,7 @@ function dirsPz(p){ /* nombre físico de cada lado de la pieza, visto de frente 
   return{n:[nm(w,-1),nm(w,1),nm(l,-1),nm(l,1)],u:us.slice(0,3).join(' | ')+(us.length>3?' …':'')}}
 const ladTxt=(l,p)=>{const n=p?dirsPz(p).n:['largo 1','largo 2','corto 1','corto 2'];return n.map((x,i)=>(i<2?'▬ ':'▮ ')+x).filter((x,i)=>l[i]).join(', ')};
 function calcFrentes(){ING.fr={};ING.fx={};ING.d.muebles.forEach(m=>{const geos=ING.d.piezas.filter(p=>p.mueble===m.nombre&&p.geo).flatMap(p=>p.geo);if(!geos.length)return;
-  const fr=ING.frMan&&ING.frMan[m.nombre]||(ING.pat?frenteAuto(geos,m.nombre):{eje:2,sig:1}); /* se detecta por los costados, puertas y fondo; se puede cambiar por mueble */ING.fr[m.nombre]=fr;if(ING.pat){if(!m.xyz)m.xyz=[m.ancho,m.alto,m.prof];const u=fr.eje===1?2:1,r=3-fr.eje-u;m.ancho=m.xyz[r];m.alto=m.xyz[u];m.prof=m.xyz[fr.eje]}ING.fx[m.nombre]=frenteDe(geos,fr)})}
+  const fr=ING.frMan&&ING.frMan[m.nombre]||(ING.pat?frenteAuto(geos,m.nombre,m.patas):{eje:2,sig:1}); /* se detecta por los costados, puertas y fondo; se puede cambiar por mueble */ING.fr[m.nombre]=fr;if(ING.pat){if(!m.xyz)m.xyz=[m.ancho,m.alto,m.prof];const u=fr.eje===1?2:1,r=3-fr.eje-u;m.ancho=m.xyz[r];m.alto=m.xyz[u];m.prof=m.xyz[fr.eje]}ING.fx[m.nombre]=frenteDe(geos,fr)})}
 /* cinta: grosor (mm), sobrante por lado (mm) y merma (×); se pueden escribir. Grosor por defecto = el del catálogo (si lo trae) */
 const cantoCfg=cod=>{const c=catDe(cod)||{},u=(ING&&ING.cfgC&&ING.cfgC[cod])||{};return{gr:u.gr!=null?u.gr:(+c.calibre||(cod&&ING&&ING.pat?.5:0)),sob:u.sob!=null?u.sob:25.4,mer:u.mer!=null?u.mer:1.075}};
 /* medida de corte: se le resta el grosor de la cinta a cada lado con canto (lados largos bajan el ancho; lados cortos bajan el largo) */
@@ -821,11 +893,12 @@ async function guardaCambiosIng(b){
     ING.sucio=false;toast('Ingeniería guardada en '+D.nombre+'.'+av,av?7000:2500);return abrir(pid,'corte')
   }catch(e){b.disabled=false;b.textContent=txt;alert('No se terminó de guardar: '+e.message+'\n\nTus cambios siguen en pantalla; vuelve a intentar.')}}
 /* ---------- Grosor del dibujo: la melamina se elige por cada grosor que trae el dibujo ---------- */
+const lam2=(e,g)=>Math.abs(g-15)<=.3&&Math.abs(e-17)<=.3; /* 15 mm con laminado por las dos caras se dibuja de 17 */
 const ek=e=>e?String(Math.round(e*10)/10):'',espMat=c=>{const m=catDe(c);return m&&+m.espesor||null};
-const espCerca=(e,c)=>{const g=espMat(c);return !e||!g||Math.abs(g-e)<=1.5}; /* 15 y 16 mm se toman como el mismo tablero, pero se avisa */
+const espCerca=(e,c)=>{const g=espMat(c);return !e||!g||Math.abs(g-e)<=1.5||lam2(e,g)}; /* 15 y 16 mm se toman como el mismo tablero, pero se avisa */
 const espIgual=(e,c)=>{const g=espMat(c);return !!(e&&g)&&Math.abs(g-e)<=.5};
 function optsEsp(e,sel){const L=(ST.cat||[]).filter(x=>x.tipo==='melamina'),o=x=>'<option value="'+esc(x.codigo)+'"'+(x.codigo===sel?' selected':'')+'>'+esc(x.nombre)+'</option>';
-  if(!e)return opts('melamina',sel);const A=[],B=[],C=[],D=[];L.forEach(x=>{const g=+x.espesor||0;(!g?D:Math.abs(g-e)<=.5?A:Math.abs(g-e)<=1.5?B:C).push(o(x))});const G=(t,l)=>l.length?'<optgroup label="'+t+'">'+l.join('')+'</optgroup>':'';
+  if(!e)return opts('melamina',sel);const A=[],B=[],C=[],D=[];L.forEach(x=>{const g=+x.espesor||0;(!g?D:Math.abs(g-e)<=.5?A:Math.abs(g-e)<=1.5||lam2(e,g)?B:C).push(o(x))});const G=(t,l)=>l.length?'<optgroup label="'+t+'">'+l.join('')+'</optgroup>':'';
   return '<option value="">— elegir —</option>'+G('Igual al dibujo: '+f1(e)+' mm',A)+G('Parecido al dibujo',B)+G('El nombre no dice el grosor',D)+G('Otro grosor',C)}
 const matGlob=p=>{const g=ING.glob||{},m=g.me||{};return m[ek(p.espesor)]||(g.mcod&&espCerca(p.espesor,g.mcod)?g.mcod:undefined)};
 function meDe(ps){const c={},me={};ps.forEach(z=>{if(!z.mcod)return;const k=ek(z.espesor);(c[k]=c[k]||{})[z.mcod]=(c[k][z.mcod]||0)+(z.total||1)});Object.keys(c).forEach(k=>me[k]=Object.keys(c[k]).sort((a,b)=>c[k][b]-c[k][a])[0]);return me}
@@ -1631,7 +1704,7 @@ function hojaDibujo(cajas,titulo,sub){
   return cv.toDataURL('image/jpeg',0.82)}
 /* una hoja por mueble del dibujo */
 function dibujosStep(piezas,muebles,frs){
-  return muebles.map(m=>{const cj=cajasDe(piezas,m.nombre,(frs&&frs[m.nombre])||{eje:2,sig:1});if(!cj.length)return null;
+  return muebles.map(m=>{const cj=cajasDe(m.barras&&piezas.some(p=>p.mueble===m.nombre)?piezas.concat({mueble:m.nombre,componente:'PATA',geo:m.barras,cant:m.barras.length}):piezas,m.nombre,(frs&&frs[m.nombre])||{eje:2,sig:1});if(!cj.length)return null;
     const T=[0,1,2].map(k=>Math.round(Math.max(...cj.map(q=>q.mx[k]))));
     const tit=(typeof NOMBRES!=='undefined'&&NOMBRES[nrm(m.nombre)])||m.nombre;
     return{nombre:'Dibujo '+m.nombre,hoja:'STEP',mueble:m.nombre,hash:null,ancho:1600,alto:1200,data:hojaDibujo(cj,tit,m.nombre+' · '+(m.cantidad||1)+' mueble(s) · ancho '+T[0]+' × alto '+T[1]+' × fondo '+T[2]+' mm')}}).filter(Boolean)}
