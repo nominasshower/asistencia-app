@@ -1239,7 +1239,7 @@ async function guardarCotizacion(){
 async function cargarLista(){
   $v('savedEmpty').style.display = 'block'; $v('savedEmpty').textContent = 'Cargando...';
   try {
-    const r = await fetch(`${SUP_URL}/rest/v1/${COTIZ_TABLE}?select=id,nombre,cliente,persona,n_gabinetes,total_usd,updated_at&order=updated_at.desc`, { headers: SUP_HEADERS });
+    const r = await fetch(`${SUP_URL}/rest/v1/${COTIZ_TABLE}?select=id,nombre,cliente,persona,n_gabinetes,total_usd,updated_at&or=(datos->>origen.is.null,datos->>origen.neq.dibujo)&order=updated_at.desc`, { headers: SUP_HEADERS });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     savedRows = await r.json(); renderLista();
   } catch(e){ savedRows = []; renderLista(); $v('savedEmpty').style.display = 'block'; $v('savedEmpty').textContent = 'No se pudo cargar la lista (' + e.message + ').'; }
